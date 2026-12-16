@@ -1,0 +1,4 @@
+# Only the sign-in page at /sign-in may appear in search results; every other path
+# answers with X-Robots-Tag: noindex (scripts/security-headers.mjs).
+User-agent: *
+Allow: /

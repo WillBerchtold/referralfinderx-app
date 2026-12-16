@@ -1,0 +1,49 @@
+ReferralFinderX web app
+Copyright 2026 Will Berchtold
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The name "ReferralFinderX" and its logo are not licensed under the Apache
+License. See TRADEMARKS.md.
+
+This product includes the following third-party material:
+
+Familjen Grotesk (public/fonts/familjen-grotesk-latin-wght-normal.woff2)
+Copyright 2021 The Familjen Grotesk Project Authors
+(github.com/Familjen-Sthlm/Familjen-Grotesk)
+Licensed under the SIL Open Font License, Version 1.1. The full license is in
+public/fonts/LICENSE-familjen-grotesk.txt.
+
+The map
+
+Map data © OpenStreetMap contributors, available under the Open Database
+License (ODbL) 1.0, openstreetmap.org/copyright. Basemap tiles are not part
+of this repository and are not licensed under Apache-2.0. The Protomaps
+basemap builds the sample script cuts from describe themselves, in the tile
+file's own metadata, as "derived from OpenStreetMap and Natural Earth";
+Natural Earth data is in the public domain (naturalearthdata.com). Those builds
+also hold a landcover layer, which this app's map style does not draw. The
+tiles are cut with Protomaps tools (go-pmtiles, BSD-3-Clause), which are not
+part of this repository either.
+
+MapLibre GL JS (maplibre-gl), BSD-3-Clause, Copyright (c) 2023, MapLibre
+contributors. PMTiles (pmtiles), BSD-3-Clause, Copyright (c) Brandon Liu.
+Their full license texts are in THIRD-PARTY-NOTICES.txt (below); pmtiles and
+murmurhash-js ship no license file, so their texts are kept in licenses/.
+
+The map's label glyphs (public/map/glyphs/) are made from Familjen Grotesk
+and carry its license, the SIL Open Font License 1.1.
+
+Sample street names and positions derived from U.S. Census Bureau TIGER/Line
+Shapefiles 2026 (public domain). The house numbers are invented and outside
+every TIGER address range for their street, so no sample address is a real
+one.
+
+The built app also bundles these npm packages, each under its own license
+(MIT unless noted): react, react-dom, scheduler, react-router,
+react-router-dom, cookie, set-cookie-parser, @supabase/supabase-js and its
+@supabase/* packages, iceberg-js, tslib (0BSD), and, loaded only with the map,
+maplibre-gl and pmtiles (BSD-3-Clause) and their own dependencies. Every
+build writes their
+full license texts to THIRD-PARTY-NOTICES.txt beside index.html, so a
+deployed copy of the app serves them at /THIRD-PARTY-NOTICES.txt.

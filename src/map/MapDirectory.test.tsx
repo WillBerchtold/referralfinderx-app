@@ -1,0 +1,361 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
+import { offices } from '../dev/fixtureData'
+import type { MapPanelProps } from './MapPanel'
+import MapDirectory from './MapDirectory'
+import { CAPPED_RINGS, MIDDLE_NOTE, WIDE_NOTE, cappedLine } from './words'
+import { groupPins, place } from './placement'
+import { candidates, letterAt } from './directory'
+import { frame } from './view'
+
+vi.mock('./webgl', () => ({ webglSupported: () => true }))
+vi.mock('./engine', () => ({ loadMapEngine: async () => ({}) }))
+vi.mock('./MapPanel', () => ({
+  default: ({ scene }: MapPanelProps) => scene && <>
+    <button onClick={() => scene.onRadius(1)}>Within 1 mi</button>
+    <button onClick={() => scene.onArea([[-1, -.01], [1, .01]])}>Map area</button>
+    <button onPointerMove={() => scene.onMove({ lat: .04, lon: 0 }, true)}
+      onPointerUp={() => scene.onMove({ lat: .04, lon: 0 }, false)}>Origin</button>
+    <button onClick={e => scene.onOpen(scene.rows.slice(0, 2), e.currentTarget)}>Two suites</button>
+  </>,
+}))
+
+const center = { lat: 0, lon: 0 }
+const list = offices.slice(0, 3).map((office, i) => ({
+  ...office, location: 'Town', provider_name: ['C', 'B', 'A'][i] + ' ' + office.provider_name,
+}))
+const points = list.map((office, i) => ({
+  id: office.id, lon: 0, lat: [.005, .0146, .04][i], townCenter: center,
+  address: i === 2 ? 'Other building' : 'One building, Suite ' + (i + 1),
+}))
+const model = {
+  theme: 'light' as const, onExit: vi.fn(), onClear: vi.fn(), onBrowse: vi.fn(), intakeToggle: null, summary: null,
+  chips: [], filters: null, search: null, notice: null, pagination: null, town: 'Town',
+  session: 'one', active: true, pending: false,
+  offices: list, total: 3, pins: { points, unplaced: 0, total: 3, key: 'one', status: 'ready' as const },
+}
+
+beforeEach(() => vi.stubEnv('VITE_MAP_TILES_URL', '/map/sample.pmtiles'))
+afterEach(() => { cleanup(); vi.unstubAllEnvs() })
+
+async function mount() {
+  render(<MemoryRouter><MapDirectory {...model} /></MemoryRouter>)
+  await screen.findByText('Origin')
+}
+
+function Back() {
+  const navigate = useNavigate()
+  return <button onClick={() => navigate(-1)}>Browser back</button>
+}
+
+const rows = () => Array.from(document.querySelectorAll<HTMLElement>('[data-row]'))
+const ids = () => rows().map(row => Number(row.dataset.row))
+const letters = () => Object.fromEntries(rows().map(row => [row.dataset.row, row.querySelector('.letter')!.textContent]))
+
+function Where() {
+  const location = useLocation()
+  return <output data-testid="where">{location.hash}</output>
+}
+
+describe('directory interactions', () => {
+  it('opening a card is a step Back undoes; the ring and the card are in the address', async () => {
+    render(<MemoryRouter initialEntries={['/?specialty=X']}><MapDirectory {...model} /><Where /><Back /></MemoryRouter>)
+    await screen.findByText('Origin')
+    fireEvent.click(screen.getByText('Within 1 mi'))
+    expect(screen.getByTestId('where')).toHaveTextContent('#within=1')
+    fireEvent.click(within(rows()[0]).getByRole('button'))
+    expect(screen.getByTestId('where')).toHaveTextContent('#within=1&card=' + list[0].id)
+    expect(screen.getByRole('heading', { name: list[0].provider_name })).toBeVisible()
+    fireEvent.click(screen.getByText('Browser back'))
+    await waitFor(() => expect(screen.queryByRole('heading', { name: list[0].provider_name })).toBeNull())
+    expect(screen.getByTestId('where')).toHaveTextContent(/^#within=1$/)
+    expect(rows()).toHaveLength(1)
+  })
+
+  it('the browser\'s Back closes a card and returns focus to what opened it', async () => {
+    render(<MemoryRouter initialEntries={['/?specialty=X']}><MapDirectory {...model} /><Back /></MemoryRouter>)
+    await screen.findByText('Origin')
+    const opener = within(rows()[1]).getByRole('button')
+    opener.focus()
+    fireEvent.click(opener)
+    expect(screen.getByText('Results')).toHaveFocus()
+    // Back from the keyboard: focus is still in the card when it closes.
+    fireEvent.click(screen.getByText('Browser back'))
+    await waitFor(() => expect(screen.queryByRole('heading', { name: list[1].provider_name })).toBeNull())
+    expect(within(rows()[1]).getByRole('button')).toHaveFocus()
+  })
+
+  it('a reload with a card in the address opens it once its office arrives', async () => {
+    render(<MemoryRouter initialEntries={['/#card=' + list[1].id]}><MapDirectory {...model} /></MemoryRouter>)
+    await screen.findByText('Origin')
+    expect(screen.getByRole('heading', { name: list[1].provider_name })).toBeVisible()
+    // Closed from the card itself, with no entry of ours beneath, the address simply loses the card.
+    fireEvent.click(screen.getByText('Results'))
+    expect(screen.queryByRole('heading', { name: list[1].provider_name })).toBeNull()
+  })
+
+  it('keeps letters through a sort, area filter and removal, using numbers after Z', async () => {
+    await mount()
+    const initial = letters()
+    fireEvent.change(screen.getByLabelText('Sort by'), { target: { value: 'name' } })
+    expect(ids()).toEqual(list.map(o => o.id).reverse())
+    expect(letters()).toEqual(initial)
+    fireEvent.click(screen.getByText('Map area'))
+    expect(ids()).toEqual([list[0].id])
+    fireEvent.click(screen.getByLabelText('Remove Map area'))
+    expect(letters()).toEqual(initial)
+    expect([25, 26, 51, 52, 999].map(letterAt)).toEqual(['Z', '27', '52', '53', '1000'])
+  })
+
+  it('starts a new search at A only when the matching list and points arrive', async () => {
+    const page = (session: string, pending: boolean, visible: typeof list) => (
+      <MemoryRouter><MapDirectory {...model} session={session} pending={pending} offices={visible} /></MemoryRouter>
+    )
+    const { rerender } = render(page('one', false, list))
+    await screen.findByText('Origin')
+    expect(letters()[list[1].id]).toBe('B')
+    rerender(page('two', true, list))
+    rerender(page('two', false, list.slice(1)))
+    expect(letters()[list[1].id]).toBe('A')
+    expect(letters()[list[2].id]).toBe('B')
+  })
+
+  it('leaves navigation and notices available and skips past results to map controls', async () => {
+    render(<MemoryRouter>
+      <nav><button>Tickets</button></nav>
+      <main>
+        <div data-notice-holder><button>Dismiss</button></div>
+        <MapDirectory {...model} />
+      </main>
+    </MemoryRouter>)
+    const panel = await screen.findByText('Within 1 mi')
+    expect(screen.getByRole('navigation').closest('[inert]')).toBeNull()
+    expect(screen.getByText('Dismiss').closest('[inert]')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Back to directory' })).toHaveTextContent('Back to directory')
+    const skip = screen.getByText('Skip to map controls')
+    expect(skip.compareDocumentPosition(rows()[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    fireEvent.click(skip)
+    expect(panel).toHaveFocus()
+  })
+
+  it('pairs each full name and specialty with its fax and phone, including missing numbers', async () => {
+    const records = [...list.slice(0, 2), { ...list[2], fax: '', phone: '' }]
+    render(<MemoryRouter><MapDirectory {...model} offices={records} /></MemoryRouter>)
+    await screen.findByText('Origin')
+    rows().forEach((row, i) => {
+      const office = records[i]
+      expect(row.querySelector('.name button')).toHaveTextContent(office.provider_name)
+      expect(row.querySelector('.specialty')).toHaveTextContent(office.specialty)
+      const fax = row.querySelector('.fax strong')!.textContent!
+      if (office.fax) expect(fax.replace(/\D/g, '')).toBe(office.fax.replace(/\D/g, ''))
+      else expect(fax).toBe('Unknown')
+      if (office.phone) expect(row.querySelector('.phone a')?.getAttribute('href')).toContain(office.phone.replace(/\D/g, ''))
+      else expect(row.querySelector('.phone')).toHaveTextContent('Unknown')
+    })
+  })
+
+  it('names the town center, the moved point and a midpoint without a town filter', async () => {
+    const { rerender } = render(<MemoryRouter><MapDirectory {...model} /></MemoryRouter>)
+    const dot = await screen.findByText('Origin')
+    expect(document.querySelector('.mx-distance')).toHaveTextContent('Town center')
+    fireEvent.pointerUp(dot)
+    expect(document.querySelector('.mx-distance')).toHaveTextContent('Custom point')
+    rerender(<MemoryRouter><MapDirectory {...model} town="" /></MemoryRouter>)
+    expect(document.querySelector('.mx-distance')).toHaveTextContent('Middle of results')
+    expect(rows()[0].querySelector('.dist')).toHaveTextContent('0.4 mi')
+  })
+
+  it('uses unrounded miles on a ring and restores every office on removal', async () => {
+    await mount()
+    expect(rows()[1].querySelector('.dist')).toHaveTextContent('1.0 mi')
+    fireEvent.click(screen.getByText('Within 1 mi'))
+    expect(ids()).toEqual([list[0].id])
+    fireEvent.click(screen.getByLabelText('Remove Within 1 mi'))
+    expect(rows()).toHaveLength(3)
+  })
+
+  it('previews distance while dragging and reorders on pointer release', async () => {
+    await mount()
+    const initial = ids()
+    const before = letters()
+    const origin = screen.getByText('Origin')
+    fireEvent.pointerMove(origin)
+    expect(rows()[2].querySelector('.dist')).toHaveTextContent('0.0 mi')
+    expect(ids()).toEqual(initial)
+    fireEvent.pointerUp(origin)
+    expect(ids()).toEqual(initial.reverse())
+    expect(letters()).toEqual(before)
+  })
+
+  it('pairs suite numbers with distinct phone and fax details and opens the chosen record', async () => {
+    await mount()
+    fireEvent.click(screen.getByText('Two suites'))
+    const suites = document.querySelectorAll('.sibling')
+    expect(suites).toHaveLength(2)
+    suites.forEach((suite, i) => {
+      expect(suite).toHaveTextContent('Suite ' + (i + 1))
+      expect(suite.textContent?.replace(/\D/g, '')).toContain(list[i].fax.replace(/\D/g, ''))
+      expect(suite.querySelector('a')?.href).toContain(list[i].phone.replace(/\D/g, ''))
+    })
+    fireEvent.click(suites[1].querySelector('button')!)
+    expect(screen.getByRole('heading', { name: list[1].provider_name })).toBeVisible()
+  })
+
+  it('steps in list order and returns focus and scroll on Escape in the fallback', async () => {
+    vi.stubEnv('VITE_MAP_TILES_URL', '')
+    render(<MemoryRouter><MapDirectory {...model} /></MemoryRouter>)
+    const scroller = document.querySelector('.mx-rows')!
+    scroller.scrollTop = 110
+    const opener = within(rows()[0]).getByRole('button')
+    opener.focus()
+    fireEvent.click(opener)
+    const back = screen.getByText('Results')
+    expect(back).toHaveFocus()
+    fireEvent.keyDown(back, { key: 'ArrowRight' })
+    expect(screen.getByRole('heading', { name: list[1].provider_name })).toBeVisible()
+    fireEvent.keyDown(back, { key: 'Escape' })
+    await waitFor(() => expect(opener).toHaveFocus())
+    expect(scroller.scrollTop).toBe(110)
+  })
+})
+
+it('starts distances from the middle of the answer when the points carry no town center', async () => {
+  const bare = points.map(({ id, lat, lon, address }) => ({ id, lat, lon, address }))
+  render(<MemoryRouter><MapDirectory {...model} town="" pins={{ ...model.pins, points: bare }} /></MemoryRouter>)
+  await screen.findByText('Origin')
+  expect(document.querySelector('.mx-distance')).toHaveTextContent('Straight-line miles from Middle of results')
+  // The middle of 0.005, 0.0146 and 0.04 degrees north is about 0.0199: the nearest office is 0.4 mi off.
+  expect(rows()[0].querySelector('.name')).toHaveTextContent('0.4 mi')
+  // The first letters follow distance from that point: the nearest office is A.
+  expect(rows().map(row => row.querySelector('.letter')!.textContent)).toEqual(['A', 'B', 'C'])
+})
+
+it('distinguishes suites from close points and places a ring button away from the origin', () => {
+  const { rows: records } = candidates(list, points, center, new Map())
+  const visible = records.map((row, i) => ({ x: 100 + i * 2, y: 100, row }))
+  expect(groupPins(visible, 1).map(g => g.rows.length)).toEqual([2, 1])
+  expect(groupPins(visible, 20)).toHaveLength(1)
+  const { pins, labels } = place({ width: 700, height: 500, left: 0, zoom: 12,
+    origin: { x: 350, y: 250 }, radii: [1], ppm: 110, visible, obstacles: [], names: true, measure: () => 100 })
+  expect(pins[0].cluster).toBe(true)
+  expect(labels).toHaveLength(1)
+  expect(Math.hypot(labels[0].x - 350, labels[0].y - 250)).toBeCloseTo(110)
+})
+
+it('draws every office: a pin with no free slot keeps a bare badge on its own point', () => {
+  const { rows: records } = candidates(list, points, center, new Map())
+  const visible = records.map((row, i) => ({ x: 100 + i * 200, y: 100, row }))
+  // Obstacles cover the whole canvas, so no slot is free anywhere.
+  const { pins } = place({ width: 700, height: 500, left: 0, zoom: 16, radii: [], ppm: 110, visible,
+    obstacles: [{ x: 350, y: 250, width: 2000, height: 2000 }], names: true, measure: () => 100 })
+  expect(pins.flatMap(p => p.rows.map(r => r.office.id)).sort()).toEqual(records.map(r => r.office.id).sort())
+  for (const pin of pins) expect([pin.u, pin.v, pin.tag]).toEqual([pin.x, pin.y, ''])
+})
+
+it('fits actual results and keeps the last camera for an empty answer even with an origin', () => {
+  const { rows } = candidates(list, points, center, new Map())
+  const fitBounds = vi.fn()
+  const map = { getContainer: () => ({ clientHeight: 500, clientWidth: 750 }), fitBounds } as unknown as Parameters<typeof frame>[0]
+  frame(map, { rows, street: false, origin: center })
+  expect(fitBounds).toHaveBeenCalledOnce()
+  frame(map, { rows: [], street: false, origin: center })
+  frame(map, { rows: [], street: false, origin: null }, true)
+  expect(fitBounds).toHaveBeenCalledOnce()
+})
+
+it('uses complete names even at phone width and drops the tag when it cannot fit', () => {
+  const { rows } = candidates(list, points, center, new Map())
+  const row = rows[0]
+  const layout = { width: 375, height: 400, left: 0, radii: [], ppm: 80, zoom: 13, names: true,
+    visible: [{ row, x: 180, y: 160 }], obstacles: [], selected: row.office.id }
+  expect(place({ ...layout, measure: () => 150 }).pins[0].tag).toBe(row.office.provider_name)
+  expect(place({ ...layout, measure: () => 400 }).pins[0].tag).toBe('')
+})
+
+describe('what distances start from, when it is only the middle of the results', () => {
+  const note = () => document.querySelector('.mx-note')!
+  const bare = points.map(({ id, lat, lon, address }) => ({ id, lat, lon, address }))
+  const townSeg = vi.fn()
+  const filters = <button data-seg aria-label="Town or county, Any" onClick={townSeg}>Town or county</button>
+
+  it('says so in the list header and on the From control, with one click to the town filter', async () => {
+    render(<MemoryRouter><MapDirectory {...model} town="" filters={filters} pins={{ ...model.pins, points: bare }} /></MemoryRouter>)
+    await screen.findByText('Origin')
+    expect(note()).toHaveTextContent(MIDDLE_NOTE)
+    expect(note()).toHaveAttribute('role', 'status')
+    fireEvent.click(within(note() as HTMLElement).getByRole('button', { name: 'Choose a town' }))
+    expect(screen.getByRole('region', { name: 'Search filters' })).toBeInTheDocument()
+    await waitFor(() => expect(townSeg).toHaveBeenCalledTimes(1))
+  })
+
+  it('says the middle means little when the offices spread past ' + 100 + ' miles', async () => {
+    // Two degrees of latitude apart: about 69 miles each way from the middle, then one farther.
+    const far = bare.map((p, i) => ({ ...p, lat: [0, 1, 3.5][i] }))
+    render(<MemoryRouter><MapDirectory {...model} town="" pins={{ ...model.pins, points: far }} /></MemoryRouter>)
+    await screen.findByText('Origin')
+    expect(note()).toHaveTextContent(WIDE_NOTE)
+  })
+
+  it('is absent with a town filter, and once the person sets the point', async () => {
+    const { rerender } = render(<MemoryRouter><MapDirectory {...model} /></MemoryRouter>)
+    const dot = await screen.findByText('Origin')
+    expect(note()).toBeEmptyDOMElement()
+    rerender(<MemoryRouter><MapDirectory {...model} town="" pins={{ ...model.pins, points: bare }} /></MemoryRouter>)
+    expect(note()).toHaveTextContent(MIDDLE_NOTE)
+    fireEvent.pointerUp(dot)
+    expect(note()).toBeEmptyDOMElement()
+    expect(document.querySelector('.mx-distance')).toHaveTextContent('Custom point')
+  })
+
+  it('shows in the list without a map, where the part about dragging is the one to hide', async () => {
+    vi.stubEnv('VITE_MAP_TILES_URL', '')
+    render(<MemoryRouter><MapDirectory {...model} town="" pins={{ ...model.pins, points: bare }} /></MemoryRouter>)
+    await waitFor(() => expect(note()).toHaveTextContent(MIDDLE_NOTE))
+    expect(document.querySelector('[data-map-stage]')).toHaveAttribute('data-unavailable')
+    expect(note().querySelector('.mx-drag')).toHaveTextContent(', or drag the point,')
+  })
+
+  it('never adds a filter by itself', async () => {
+    const onBrowse = vi.fn()
+    render(<MemoryRouter><MapDirectory {...model} town="" onBrowse={onBrowse} pins={{ ...model.pins, points: bare }} /></MemoryRouter>)
+    await screen.findByText('Origin')
+    fireEvent.click(screen.getByRole('button', { name: 'Choose a town' }))
+    expect(onBrowse).not.toHaveBeenCalled()
+    expect(document.querySelectorAll('.mx-chips .chip')).toHaveLength(0)
+    expect(rows()).toHaveLength(3)
+  })
+})
+
+describe('past the cap, and offices with no point', () => {
+  it('says what the page holds and keeps rings and the map area off until every match fits', async () => {
+    render(<MemoryRouter initialEntries={['/#within=1']}><MapDirectory {...model} total={4200} /></MemoryRouter>)
+    await screen.findByText('Origin')
+    expect(document.querySelector('.mx-note')).toHaveTextContent(cappedLine(3, 4200))
+    expect(cappedLine(1000, 4200)).toBe('Showing the first 1,000 of 4,200 matches. Add a filter to narrow them; distance rings and the map area work once every match fits.')
+    // The ring in the address and a ring asked for from the map change nothing.
+    expect(rows()).toHaveLength(3)
+    fireEvent.click(screen.getByText('Within 1 mi'))
+    fireEvent.click(screen.getByText('Map area'))
+    expect(rows()).toHaveLength(3)
+    expect(screen.queryByLabelText('Remove Within 1 mi')).toBeNull()
+    expect(screen.queryByLabelText('Remove Map area')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
+    expect(screen.getByText(CAPPED_RINGS)).toBeInTheDocument()
+    expect(document.querySelector('.mx-options')).toBeNull()
+    // No page control: the map never pages a list its pins do not follow.
+    expect(document.querySelector('[aria-label*="page" i]')).toBeNull()
+  })
+
+  it('keeps an office with no point in the list and in the unplaced line under a ring', async () => {
+    const placed = points.slice(0, 2)
+    render(<MemoryRouter><MapDirectory {...model} pins={{ ...model.pins, points: placed, unplaced: 1 }} /></MemoryRouter>)
+    await screen.findByText('Origin')
+    fireEvent.click(screen.getByText('Within 1 mi'))
+    expect(ids()).toEqual([list[0].id, list[2].id])
+    expect(screen.getByText('1 office in the list isn’t on the map yet.')).toBeInTheDocument()
+    fireEvent.click(screen.getByText('Map area'))
+    expect(ids()).toContain(list[2].id)
+    expect(screen.getByText('1 office in the list isn’t on the map yet.')).toBeInTheDocument()
+  })
+})

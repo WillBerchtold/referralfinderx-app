@@ -1,0 +1,15 @@
+# One line-ending rule on every OS, so Mac and Windows builds are byte-identical.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.mp4 binary
+*.webm binary
+*.pdf binary
+*.pbf binary
+*.pmtiles binary

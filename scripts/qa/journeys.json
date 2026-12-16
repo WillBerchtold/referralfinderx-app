@@ -1,0 +1,919 @@
+{
+  "about": "Clinic journeys J01-J14, run against the fixture shell of a development build. Nothing signs in, and no real password is typed.",
+  "journeys": [
+    {
+      "id": "J01",
+      "name": "Sign-in screens: the login form and the two-step code",
+      "start": "/ui-signin?screen=login",
+      "steps": [
+        {
+          "expect": {
+            "role": "heading",
+            "name": "Sign in"
+          },
+          "says": "the Sign in heading shows"
+        },
+        {
+          "expect": {
+            "text": "Use the email or username your clinic gave you."
+          },
+          "says": "the lead line shows"
+        },
+        {
+          "type": {
+            "name": "Email or username"
+          },
+          "text": "morgan",
+          "says": "type a made-up username"
+        },
+        {
+          "expect": {
+            "css": "input[type=password]"
+          },
+          "says": "the Password box is there and masks what is typed"
+        },
+        {
+          "expect": {
+            "name": "Forgot password?"
+          },
+          "says": "Forgot password? is visible"
+        },
+        {
+          "goto": "/ui-signin?screen=code",
+          "says": "open the two-step code screen"
+        },
+        {
+          "expect": {
+            "role": "heading",
+            "name": "Enter your code"
+          },
+          "says": "the Enter your code heading shows"
+        },
+        {
+          "expect": {
+            "text": "Open your authenticator app and type the 6-digit code for ReferralFinderX."
+          },
+          "says": "the code lead shows"
+        },
+        {
+          "expect": {
+            "role": "button",
+            "name": "Verify"
+          },
+          "says": "the Verify button is there"
+        },
+        {
+          "expect": {
+            "text": "Lost your phone? A Master at your clinic can reset two-step sign-in for you."
+          },
+          "says": "the lost-phone line shows"
+        }
+      ]
+    },
+    {
+      "id": "J02",
+      "name": "Find offices by specialty",
+      "start": "/ui-shell?role=staff#/",
+      "steps": [
+        {
+          "expect": {
+            "text": "Pick a specialty to start, or open Recent or Saved."
+          },
+          "says": "the empty start text shows"
+        },
+        {
+          "click": {
+            "name": "Specialty, Any"
+          },
+          "says": "press Specialty, Any"
+        },
+        {
+          "type": {
+            "css": "input[placeholder='Type a specialty']"
+          },
+          "text": "Cardio",
+          "says": "type Cardio in the specialty box"
+        },
+        {
+          "click": {
+            "text": "Cardiology"
+          },
+          "says": "pick Cardiology"
+        },
+        {
+          "expect": {
+            "text": "Brindlecove Cardiology Associates"
+          },
+          "says": "Brindlecove Cardiology Associates shows in the results"
+        },
+        {
+          "expect": {
+            "text": "offices"
+          },
+          "says": "the result count line shows"
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Clear Specialty"
+          },
+          "says": "press Clear Specialty",
+          "only": "desktop"
+        },
+        {
+          "expect": {
+            "text": "Pick a specialty to start, or open Recent or Saved."
+          },
+          "says": "the empty start text comes back",
+          "only": "desktop"
+        }
+      ]
+    },
+    {
+      "id": "J03",
+      "name": "Narrow by insurance and town",
+      "start": "/ui-shell?role=staff#/?specialty=Physical%20Therapy",
+      "steps": [
+        {
+          "expect": {
+            "text": "offices"
+          },
+          "says": "the Physical Therapy results show"
+        },
+        {
+          "click": {
+            "text": "Filters"
+          },
+          "says": "press Filters on the phone",
+          "only": "phone"
+        },
+        {
+          "click": {
+            "name": "Insurance, Any"
+          },
+          "says": "press Insurance, Any"
+        },
+        {
+          "expect": {
+            "css": "input[placeholder='Type a plan']"
+          },
+          "says": "the plan box shows"
+        },
+        {
+          "click": {
+            "text": "Medicare"
+          },
+          "says": "pick Medicare"
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Close"
+          },
+          "says": "close the sheet",
+          "only": "phone"
+        },
+        {
+          "click": {
+            "name": "Town or county, Anywhere"
+          },
+          "says": "press Town or county, Anywhere"
+        },
+        {
+          "type": {
+            "css": "input[placeholder='Type a town or county']"
+          },
+          "text": "Caledonia",
+          "says": "type Caledonia"
+        },
+        {
+          "click": {
+            "text": "Caledonia"
+          },
+          "says": "pick Caledonia"
+        },
+        {
+          "press": "Escape",
+          "says": "close the picker",
+          "only": "desktop"
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Close"
+          },
+          "says": "close the sheet",
+          "only": "phone"
+        },
+        {
+          "expect": {
+            "text": "Orrisvale Physical Therapy"
+          },
+          "says": "Orrisvale Physical Therapy, Caledonia is still listed"
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Clear all"
+          },
+          "says": "press Clear all",
+          "only": "desktop"
+        },
+        {
+          "expect": {
+            "text": "Pick a specialty to start, or open Recent or Saved."
+          },
+          "says": "the empty start text comes back",
+          "only": "desktop"
+        }
+      ]
+    },
+    {
+      "id": "J04",
+      "name": "Find offices by tag",
+      "start": "/ui-shell?role=staff#/?specialty=Physical%20Therapy&locations=Caledonia",
+      "steps": [
+        {
+          "expect": {
+            "text": "Orrisvale Physical Therapy"
+          },
+          "says": "the Warrowby Physical Therapy results show"
+        },
+        {
+          "click": {
+            "text": "Filters"
+          },
+          "says": "press Filters on the phone",
+          "only": "phone"
+        },
+        {
+          "click": {
+            "name": "Tags, Any tag"
+          },
+          "says": "press Tags, Any tag"
+        },
+        {
+          "expect": {
+            "css": "input[placeholder='Type a tag']"
+          },
+          "says": "the tag box shows"
+        },
+        {
+          "type": {
+            "css": "input[placeholder='Type a tag']"
+          },
+          "text": "Orthopedic",
+          "says": "type Orthopedic"
+        },
+        {
+          "click": {
+            "text": "Orthopedic Rehab"
+          },
+          "says": "pick Orthopedic Rehab"
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Close"
+          },
+          "says": "close the sheet",
+          "only": "phone"
+        },
+        {
+          "expect": {
+            "text": "Orrisvale Physical Therapy"
+          },
+          "says": "Orrisvale Physical Therapy, Caledonia stays visible"
+        }
+      ]
+    },
+    {
+      "id": "J05",
+      "name": "Open an office and read its record",
+      "start": "/ui-shell?role=staff#/?specialty=Physical%20Therapy&locations=Caledonia",
+      "steps": [
+        {
+          "click": {
+            "text": "Orrisvale Physical Therapy"
+          },
+          "says": "open Orrisvale Physical Therapy, Caledonia"
+        },
+        {
+          "expect": {
+            "text": "How to reach them"
+          },
+          "says": "the How to reach them heading shows"
+        },
+        {
+          "expect": {
+            "role": "button",
+            "name": "Copy fax 920-555-0110"
+          },
+          "says": "the Copy fax button names the fax"
+        },
+        {
+          "expect": {
+            "text": "262-555-0110"
+          },
+          "says": "the phone number shows"
+        },
+        {
+          "expect": {
+            "text": "No website on file."
+          },
+          "says": "the no-website line shows"
+        },
+        {
+          "expect": {
+            "text": "11145 Five and 1/2 Mile Road"
+          },
+          "says": "the street address shows"
+        },
+        {
+          "expect": {
+            "text": "What they told us"
+          },
+          "says": "the What they told us heading shows"
+        },
+        {
+          "expect": {
+            "text": "accepts 6 of 7 plans"
+          },
+          "says": "the insurance summary shows"
+        },
+        {
+          "expect": {
+            "text": "Fax referrals to the Caledonia office; they route to the right site."
+          },
+          "says": "the office note shows"
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Back to search"
+          },
+          "says": "go back to search",
+          "only": "phone"
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Close"
+          },
+          "says": "close the record",
+          "only": "desktop"
+        },
+        {
+          "expect": {
+            "text": "Orrisvale Physical Therapy"
+          },
+          "says": "the result list is back"
+        }
+      ]
+    },
+    {
+      "id": "J06",
+      "name": "Copy the fax for a referral",
+      "start": "/ui-shell?role=staff#/offices/1",
+      "steps": [
+        {
+          "expect": {
+            "role": "heading",
+            "name": "Orrisvale Physical Therapy"
+          },
+          "says": "the office page heading shows"
+        },
+        {
+          "expect": {
+            "role": "link",
+            "name": "Back to search"
+          },
+          "says": "the Back to search link shows"
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Copy fax 920-555-0110"
+          },
+          "says": "press Copy fax"
+        },
+        {
+          "expect": {
+            "text": "Fax 920-555-0110 copied."
+          },
+          "says": "the copied message shows",
+          "settleMs": 6000
+        }
+      ]
+    },
+    {
+      "id": "J07",
+      "name": "Results by group and a group record",
+      "start": "/ui-shell?role=staff&view=group#/?specialty=Cardiology",
+      "steps": [
+        {
+          "expect": {
+            "role": "radiogroup",
+            "name": "Show results"
+          },
+          "says": "the Show results switch shows",
+          "only": "desktop"
+        },
+        {
+          "expect": {
+            "text": "Briarcombe Health"
+          },
+          "says": "the Briarcombe Health group shows"
+        },
+        {
+          "expect": {
+            "text": "On their own"
+          },
+          "says": "the On their own band shows"
+        },
+        {
+          "click": {
+            "role": "link",
+            "name": "Group details for Briarcombe Health"
+          },
+          "says": "press Group details for Briarcombe Health"
+        },
+        {
+          "expect": {
+            "text": "Offered across this group"
+          },
+          "says": "the group record shows what is offered across it"
+        },
+        {
+          "expect": {
+            "text": "Cardiovascular Institute"
+          },
+          "says": "the group's practice shows"
+        }
+      ]
+    },
+    {
+      "id": "J08",
+      "name": "Save, reopen and share a search",
+      "start": "/ui-shell?role=staff#/?specialty=Physical%20Therapy&locations=Caledonia&insurances=6",
+      "steps": [
+        {
+          "expect": {
+            "text": "Orrisvale Physical Therapy"
+          },
+          "says": "the saved-search start results show",
+          "only": "desktop"
+        },
+        {
+          "click": {
+            "text": "Filters"
+          },
+          "says": "press Filters on the phone",
+          "only": "phone"
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Save this search"
+          },
+          "says": "press Save this search"
+        },
+        {
+          "type": {
+            "name": "Name for this search"
+          },
+          "text": "PT Caledonia Medicare",
+          "says": "name the search"
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Save"
+          },
+          "says": "press Save"
+        },
+        {
+          "expect": {
+            "text": "Saved as"
+          },
+          "says": "the saved message shows",
+          "settleMs": 6000
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Clear all"
+          },
+          "says": "press Clear all",
+          "only": "desktop"
+        },
+        {
+          "click": {
+            "name": "Saved searches, 4 of 10"
+          },
+          "says": "open the Saved searches list",
+          "only": "desktop"
+        },
+        {
+          "expect": {
+            "text": "Cardiology"
+          },
+          "says": "the older saved search is listed",
+          "only": "desktop"
+        },
+        {
+          "click": {
+            "text": "PT Caledonia Medicare"
+          },
+          "says": "press the search just saved",
+          "only": "desktop"
+        },
+        {
+          "expect": {
+            "text": "Orrisvale Physical Therapy"
+          },
+          "says": "the same results come back",
+          "only": "desktop"
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Copy this search"
+          },
+          "says": "press Copy this search",
+          "only": "desktop"
+        },
+        {
+          "expect": {
+            "text": "Link to this search copied"
+          },
+          "says": "the link-copied message shows",
+          "only": "desktop",
+          "settleMs": 6000
+        }
+      ]
+    },
+    {
+      "id": "J09",
+      "name": "Report a problem with an office",
+      "start": "/ui-shell?role=lite#/offices/1",
+      "steps": [
+        {
+          "click": {
+            "role": "button",
+            "name": "Report a problem with this office"
+          },
+          "says": "press Report a problem with this office"
+        },
+        {
+          "expect": {
+            "text": "Office, linked for you"
+          },
+          "says": "the office is named and linked"
+        },
+        {
+          "expect": {
+            "text": "Referrals team"
+          },
+          "says": "it goes to the Referrals team"
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Send"
+          },
+          "says": "press Send with nothing chosen"
+        },
+        {
+          "expect": {
+            "text": "Pick what's wrong with this office."
+          },
+          "says": "it asks what is wrong"
+        },
+        {
+          "click": {
+            "role": "radio",
+            "name": "Wrong phone or fax"
+          },
+          "says": "choose Wrong phone or fax"
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Send"
+          },
+          "says": "press Send with no details"
+        },
+        {
+          "expect": {
+            "text": "Say what happened, so someone can act on it without asking first."
+          },
+          "says": "it asks for details"
+        },
+        {
+          "type": {
+            "name": "Details"
+          },
+          "text": "Fax rings as a phone line.",
+          "says": "type the details"
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Send"
+          },
+          "says": "press Send"
+        },
+        {
+          "expect": {
+            "text": "Answers come back to you here, under Tickets, and as a pop-up."
+          },
+          "says": "the sent message shows"
+        },
+        {
+          "expect": {
+            "text": "Sent to Referrals"
+          },
+          "says": "it says it was sent to Referrals"
+        }
+      ]
+    },
+    {
+      "id": "J10",
+      "name": "Suggest a change to an office",
+      "start": "/ui-shell?role=staff#/offices/1",
+      "steps": [
+        {
+          "click": {
+            "role": "button",
+            "name": "Suggest a change"
+          },
+          "says": "press Suggest a change"
+        },
+        {
+          "expect": {
+            "text": "Nothing changed yet."
+          },
+          "says": "the foot says nothing changed yet"
+        },
+        {
+          "type": {
+            "name": "Fax"
+          },
+          "text": "(262) 555-0183",
+          "says": "type a new fax"
+        },
+        {
+          "expect": {
+            "text": "1 change"
+          },
+          "says": "the foot counts 1 change"
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Review changes"
+          },
+          "says": "press Review changes"
+        },
+        {
+          "expect": {
+            "text": "Check your changes"
+          },
+          "says": "the check page shows"
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Submit for review"
+          },
+          "says": "press Submit for review"
+        },
+        {
+          "expect": {
+            "text": "Change sent for review"
+          },
+          "says": "the record says the change was sent for review"
+        },
+        {
+          "expect": {
+            "text": "920-555-0110"
+          },
+          "says": "the record's fax still reads the old number until review"
+        }
+      ]
+    },
+    {
+      "id": "J11",
+      "name": "See each office's answer for a plan (Columns)",
+      "start": "/ui-shell?role=staff#/?specialty=Physical%20Therapy&locations=Caledonia&insurances=6",
+      "steps": [
+        {
+          "expect": {
+            "text": "offices"
+          },
+          "says": "the results show"
+        },
+        {
+          "click": {
+            "text": "Filters"
+          },
+          "says": "press Filters on the phone",
+          "only": "phone"
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Columns"
+          },
+          "says": "press Columns"
+        },
+        {
+          "expect": {
+            "text": "Show on each office"
+          },
+          "says": "the Columns popover shows"
+        },
+        {
+          "expect": {
+            "text": "Insurance plans"
+          },
+          "says": "the Insurance plans section shows"
+        }
+      ]
+    },
+    {
+      "id": "J12",
+      "name": "Change appearance in Settings",
+      "start": "/ui-shell?role=lite#/settings?tab=appearance",
+      "steps": [
+        {
+          "expect": {
+            "role": "tab",
+            "name": "Appearance"
+          },
+          "says": "the Appearance tab shows"
+        },
+        {
+          "click": {
+            "role": "radio",
+            "name": "Light"
+          },
+          "says": "choose Light"
+        },
+        {
+          "expect": {
+            "css": "html[data-theme=\"light\"]"
+          },
+          "says": "the page is in the light theme"
+        },
+        {
+          "expect": {
+            "text": "Saved to your account."
+          },
+          "says": "the saved message shows"
+        },
+        {
+          "click": {
+            "role": "radio",
+            "name": "Dark"
+          },
+          "says": "choose Dark"
+        },
+        {
+          "expect": {
+            "css": "html[data-theme=\"dark\"]"
+          },
+          "says": "the page is back in the dark theme"
+        },
+        {
+          "expect": {
+            "role": "button",
+            "name": "Replay the tour"
+          },
+          "says": "the Replay the tour button shows"
+        }
+      ]
+    },
+    {
+      "id": "J13",
+      "name": "The first-day tour",
+      "start": "/ui-shell?role=lite&tour=1#/",
+      "steps": [
+        {
+          "expect": {
+            "role": "dialog",
+            "name": "Welcome to ReferralFinderX"
+          },
+          "says": "the tour welcome shows"
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Next"
+          },
+          "says": "press Next"
+        },
+        {
+          "expect": {
+            "text": "Your turn"
+          },
+          "says": "the Your turn prompt shows"
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Pause"
+          },
+          "says": "press Pause"
+        },
+        {
+          "expectGone": {
+            "role": "dialog",
+            "name": "Welcome to ReferralFinderX"
+          },
+          "says": "the tour dialog is gone"
+        }
+      ]
+    },
+    {
+      "id": "J14",
+      "name": "A Lite user meets only what Lite allows",
+      "start": "/ui-shell?role=lite#/offices/1",
+      "steps": [
+        {
+          "expect": {
+            "role": "button",
+            "name": "Report a problem with this office"
+          },
+          "says": "Report a problem is there"
+        },
+        {
+          "expectGone": {
+            "role": "button",
+            "name": "Suggest a change"
+          },
+          "says": "Suggest a change is not offered"
+        },
+        {
+          "expectGone": {
+            "role": "button",
+            "name": "Mark verified"
+          },
+          "says": "Mark verified is not offered"
+        },
+        {
+          "expect": {
+            "role": "button",
+            "name": "Copy summary"
+          },
+          "says": "Copy summary is a plain button"
+        },
+        {
+          "expect": {
+            "text": "Tickets"
+          },
+          "says": "Tickets is in the navigation"
+        },
+        {
+          "expect": {
+            "text": "Settings"
+          },
+          "says": "Settings is in the navigation"
+        },
+        {
+          "expectGone": {
+            "text": "Updates"
+          },
+          "says": "Updates is not in the navigation"
+        },
+        {
+          "goto": "/ui-shell?role=lite&go=requests#/requests",
+          "says": "open the review queue address"
+        },
+        {
+          "expect": {
+            "text": "This page needs Basic access"
+          },
+          "says": "the needs-Basic message shows"
+        },
+        {
+          "goto": "/ui-shell?role=lite&go=search#/?specialty=Cardiology",
+          "says": "open a Cardiology search as Lite"
+        },
+        {
+          "expect": {
+            "text": "offices"
+          },
+          "says": "the Cardiology results show"
+        },
+        {
+          "expectGone": {
+            "text": "Add an office"
+          },
+          "says": "Add an office is not offered"
+        }
+      ]
+    }
+  ]
+}

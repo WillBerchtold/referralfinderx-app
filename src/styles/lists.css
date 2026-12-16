@@ -1,0 +1,185 @@
+/* ==========================================================================
+   LISTS -- chips, tags, the state line, tabs, pagination, empty states and
+   loading ledger lines
+
+   On the ReferralFinderX design system.
+   Values come from the generated tokens (`--ds-*`, src/styles/tokens.css);
+   this file declares no colour, no radius and no motion time by value.
+   Type sizes use the app's rem scale (`--fs-*`, the standard's px / 16), so
+   the zoom setting still scales them.
+
+   What is here, and what the standard calls it:
+     .chip, .chip.accent   a removable filter value: radius 6, not a pill
+     .tag (+ kinds)        the five tag kinds: the only pills, with count badges
+     .status               the state line (`.st`): a dot and the word, in the
+                           state's own colour, no wash, no halo
+     .tabs, .tab           folder tabs, filed forward (the page's ground, a
+                           green cap, joined to the green rule); they wrap,
+                           and a wrapped strip is drawn plain (underline)
+     .pager, .pg-n         pagination: the range in words, Next with its word
+     .es-*                 empty, error and nothing-yet states, in words, with
+                           drop-a-filter buttons that say how many offices
+                           they bring back
+     .skel, .skel-row      loading: blank ledger lines, never a shimmer
+
+   Table, list-row, KPI and chart looks stay Tailwind in their components
+   (ui/Table, ListRows, KpiTile, TrendChart): their rules depend on container
+   queries and on the density tokens, and they are token-renamed there.
+
+   Imported by src/index.css into @layer components, after controls.css and
+   overlays.css. Only transform and opacity ever move here (the standard's
+   motion rule); base.css stops every animation under reduced motion.
+   ========================================================================== */
+
+/* ---- chips ------------------------------------------------------------- */
+.chip { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 11px; border-radius: var(--ds-radius-m); font-size: var(--fs-13); font-weight: 500; color: var(--ds-color-muted); border: var(--ds-line-hair) solid var(--ds-color-line-2); background: var(--ds-color-surface-2); width: max-content; max-width: 100%; max-width: -webkit-fill-available; max-width: -moz-available; max-width: stretch; flex-shrink: 0; white-space: normal; overflow-wrap: break-word; }
+.chip .ico { width: 14px; height: 14px; }
+.chip.accent { color: var(--ds-color-accent); background: var(--ds-color-accent-soft); border-color: color-mix(in srgb, var(--ds-color-accent) 36%, transparent); }
+
+/* ---- tags: the five kinds, each its own colour, shape and shade ---------- */
+.tag { --k: var(--ds-color-k-sub); display: inline-flex; align-items: center; gap: 7px; max-width: 100%; min-height: 28px; padding: 0 11px 0 9px; border-radius: var(--ds-radius-pill); font-size: var(--fs-13); font-weight: 500; line-height: 1.25; color: var(--ds-color-ink); background: color-mix(in srgb, var(--k) var(--ds-tag-fill), transparent); border: var(--ds-line-hair) solid color-mix(in srgb, var(--k) var(--ds-tag-edge), transparent); white-space: nowrap; }
+.tag .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tag .from { font-size: var(--fs-12); color: var(--ds-color-muted); white-space: nowrap; }
+.tag.sm { min-height: 24px; font-size: var(--fs-12); }
+.tag.ghost { background: transparent; border-style: dashed; color: var(--ds-color-muted); }
+.tag.more { --k: var(--ds-color-line-2); color: var(--ds-color-muted); background: transparent; padding: 0 8px; }
+.shape { flex: none; width: 8px; height: 8px; background: var(--k); }
+.k-sub { --k: var(--ds-color-k-sub); } .k-sub .shape { border-radius: 50%; }
+.k-proc { --k: var(--ds-color-k-proc); } .k-proc .shape { border-radius: 2px; }
+.k-cond { --k: var(--ds-color-k-cond); } .k-cond .shape { width: 7px; height: 7px; margin: 0 1px; transform: rotate(45deg); border-radius: 1px; }
+.k-test { --k: var(--ds-color-k-test); } .k-test .shape { width: 9px; height: 8px; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.k-serv { --k: var(--ds-color-k-serv); } .k-serv .shape { background: transparent; border: 2px solid var(--k); border-radius: 50%; }
+.tags { display: flex; flex-wrap: wrap; gap: var(--ds-space-1); }
+
+/* ---- the state line: a dot, the word, the state's colour ------------------ */
+/* The standard's `.st`: no pill, no wash, no halo. The dot is the mark and the
+   word is the meaning, so it reads in grey, in print and for a screen reader. */
+.status { --s: var(--ds-color-unknown); display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-15); font-weight: 600; color: var(--s); width: max-content; max-width: 100%; max-width: -webkit-fill-available; max-width: -moz-available; max-width: stretch; flex-shrink: 0; white-space: normal; overflow-wrap: break-word; }
+.status::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--s); }
+.status.ok { --s: var(--ds-color-ok); }
+.status.no { --s: var(--ds-color-no); }
+.status.warn { --s: var(--ds-color-warn); }
+.status.plain::before { display: none; }
+.status b { font-weight: 700; }
+
+/* One that cuts its own text (a .truncate part, with the full text in its
+   title) keeps the one-line, shrinkable layout it was built for. controls.css
+   names this rule for buttons; it is repeated here, after .chip and .status, so
+   it also reaches them (at the same specificity the later rule wins). */
+:is(.chip, .status):where(:has(> .truncate)) { width: auto; flex-shrink: 1; white-space: nowrap; }
+
+/* ---- tabs: filed forward ------------------------------------------------- */
+/* The selected tab is the page's own ground with a green cap on top, joined
+   to the green rule under the row. Tabs wrap; they never scroll sideways. A
+   wrapped row sits 4 apart so each row reads as its own set of tabs. */
+.tabs { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--ds-space-0h) 0; border-bottom: var(--ds-line-rule) solid var(--ds-color-accent); }
+.tab { position: relative; display: inline-flex; flex: none; align-items: center; gap: 0; margin-bottom: calc(-1 * var(--ds-line-rule)); min-height: var(--ds-size-control); padding: 0 var(--ds-space-1h); border: var(--ds-line-hair) solid transparent; border-bottom: 0; border-radius: var(--ds-radius-l) var(--ds-radius-l) 0 0; background: none; font-family: inherit; font-size: var(--fs-15); font-weight: 500; line-height: 1.3; color: var(--ds-color-muted); white-space: nowrap; cursor: pointer; transition: transform var(--ds-motion-fast) var(--ds-ease-out); }
+/* The label is laid over an invisible copy of itself in the selected weight,
+   so choosing a tab never moves the tabs beside it (bold is wider). */
+.tab .tab-label { display: inline-grid; }
+.tab .tab-label::after { content: attr(data-text); grid-area: 1 / 1; height: 0; overflow: hidden; visibility: hidden; font-weight: 700; pointer-events: none; }
+.tab .tab-label > span { grid-area: 1 / 1; }
+/* The count sits 4 from its word (the standard's margin-left: 4px). The icon, when
+   there is one, keeps its own 8. */
+.tab > .icon { margin-right: 8px; }
+.tab .n { margin-left: 4px; font-size: var(--fs-13); font-variant-numeric: tabular-nums; }
+.tab:hover { color: var(--ds-color-ink); transform: translateY(-1px); }
+.tab[aria-selected="true"] { background: var(--ds-color-sheet); border-color: var(--ds-color-line-2); color: var(--ds-color-ink); font-weight: 700; box-shadow: inset 0 var(--ds-line-cap) 0 var(--ds-color-accent); transform: none; }
+.tab[aria-selected="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: var(--ds-line-rule); background: var(--ds-color-sheet); pointer-events: none; }
+.tab:active { transform: translateY(0); }
+.tab[aria-selected="true"] .n { color: var(--ds-color-muted); }
+/* A strip that wraps (ui/tabsWrap marks it `data-wrapped`) is drawn plain:
+   a filed tab on an upper row could not touch the page it heads, and filing
+   its row last moved the tabs under the pointer. The
+   chosen tab is bold in full ink with the green underline (the cap's
+   weight); no raised edge, no ground of its own. Widths do not change, so the
+   wrap it was read from holds. */
+.tabs[data-wrapped] .tab[aria-selected="true"] { background: none; border-color: transparent; box-shadow: inset 0 calc(-1 * var(--ds-line-cap)) 0 var(--ds-color-accent); }
+.tabs[data-wrapped] .tab[aria-selected="true"]::after { content: none; }
+/* On a phone a tab is a 44 target, as every control is (controls.css, "phone
+   targets"). */
+@media (max-width: 30rem) { .tab { min-height: var(--ds-size-touch); } }
+/* A strip that wraps on a phone fills each row edge to edge, two to a row
+   with the split in the same place on every row (the two columns of a 1fr 1fr
+   grid): each tab's basis is half the strip, so a pair always meets at the
+   middle and a lone last tab, growing, takes the whole row. With three tabs
+   or more a label may wrap inside its half (a tab is never wider than its
+   half, so no row splits elsewhere); with two, each keeps the room for its
+   words (a pair that shares a row would unmark the wrap it was read from:
+   ui/tabsWrap measures the rows). Written with flex, not a grid, because a
+   strip may carry its own layout in a Tailwind utility (Settings gives way to
+   flex below 21rem) and the flex basis still reaches it. */
+@media (max-width: 47.5rem) {
+  .tabs[data-wrapped] .tab { flex: 1 1 50%; min-width: max-content; justify-content: center; }
+  .tabs[data-wrapped]:has(> .tab:nth-child(3)) { align-items: stretch; }
+  .tabs[data-wrapped]:has(> .tab:nth-child(3)) > .tab { min-width: 0; white-space: normal; text-align: center; }
+}
+
+/* ---- pagination ---------------------------------------------------------- */
+.pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ds-space-1) var(--ds-space-2); }
+.pager .of { font-size: var(--fs-15); color: var(--ds-color-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pager .of b { font-weight: 700; color: var(--ds-color-ink); font-variant-numeric: tabular-nums; }
+.pager .nums { display: flex; flex-wrap: wrap; gap: var(--ds-space-0h); }
+.pager .pg-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-1); }
+.pg-n { display: inline-grid; place-items: center; min-width: 36px; height: 36px; min-height: 36px; padding: 0 6px; border: var(--ds-line-hair) solid transparent; border-radius: var(--ds-radius-m); background: none; font-size: var(--fs-15); font-weight: 600; color: var(--ds-color-ink); font-variant-numeric: tabular-nums; cursor: pointer; }
+/* The page buttons are Buttons: .btn-sm.btn-ghost's 8 side padding (controls.css)
+   would beat the single-class rule above, so say it again with the button's class. */
+.btn.pg-n { min-height: 36px; padding: 0 6px; }
+.pg-n:hover { border-color: var(--ds-color-line-2); }
+.pg-n[aria-current="page"] { background: var(--ds-color-ink); color: var(--ds-color-sheet); border-color: var(--ds-color-ink); }
+.pg-n.gap { pointer-events: none; color: var(--ds-color-muted); cursor: default; }
+
+/* ---- empty, error and nothing-yet states ---------------------------------- */
+/* In words, in the page's own voice (the standard's `.stbox` and `.em-body`):
+   a solid hairline box on the page ground, a 22 title, a muted line, the
+   buttons that answer it. A filter button says how many offices dropping it
+   brings back. */
+.es { padding: var(--ds-space-2) var(--ds-space-2) var(--ds-space-3); border: var(--ds-line-hair) solid var(--ds-color-line-2); border-radius: var(--ds-radius-m); background: var(--ds-color-sheet); color: var(--ds-color-muted); text-align: left; }
+.es-title { display: flex; align-items: flex-start; gap: var(--ds-space-1h); margin: 0; font-size: var(--fs-22); font-weight: 700; letter-spacing: var(--ds-type-track-title); line-height: var(--ds-type-lh-title); color: var(--ds-color-ink); }
+.es-title .ico { flex: none; margin-top: 4px; color: var(--ds-color-accent); }
+.es-body { margin: var(--ds-space-1) 0 0; font-size: var(--fs-15); color: var(--ds-color-muted); }
+.es-body > :first-child { margin-top: 0; }
+.es-acts { display: flex; flex-wrap: wrap; gap: var(--ds-space-1); margin-top: var(--ds-space-2); }
+.es-acts .n { font-weight: 500; color: var(--ds-color-muted); }
+.es-acts .n b { font-weight: 700; color: var(--ds-color-ink); font-variant-numeric: tabular-nums; }
+.es-note { margin: var(--ds-space-3) 0 0; padding-top: var(--ds-space-2); border-top: var(--ds-line-hair) solid var(--ds-color-line); font-size: var(--fs-15); color: var(--ds-color-muted); }
+.es-note a { font-weight: 600; }
+/* compact: inside a drawer, a card or a popover, where a 22 title is too big */
+.es.compact { padding: var(--ds-space-1h) var(--ds-space-2) var(--ds-space-2); }
+.es.compact .es-title { font-size: var(--fs-17); letter-spacing: 0; }
+.es.compact .es-title .ico { margin-top: 2px; }
+.es.compact .es-body { font-size: var(--fs-14); }
+.es.compact .es-acts { margin-top: var(--ds-space-1h); }
+
+/* ---- loading: blank ledger lines ------------------------------------------ */
+/* Rows ruled on hairlines with nothing written on them yet (the standard's
+   `.ghostrow`): a dashed mark, a line of the name's length, a short line at
+   the end. Each slot keeps the height the real row will have, so nothing moves
+   when the data arrives. The only movement is a slow breathe of opacity. */
+.skel { display: block; border-radius: var(--ds-radius-xs); background: var(--ds-color-line); animation: skel-breathe 1600ms var(--ds-ease-in-out) infinite; }
+.skel-rows { display: flex; flex-direction: column; }
+.skel-row { container-type: size; width: 100%; border-bottom: var(--ds-line-hair) solid var(--ds-color-line); animation: skel-breathe 1600ms var(--ds-ease-in-out) infinite; }
+.skel-row:nth-child(4n + 2) { animation-delay: 120ms; }
+.skel-row:nth-child(4n + 3) { animation-delay: 240ms; }
+.skel-row:nth-child(4n + 4) { animation-delay: 360ms; }
+.skel-row:last-child { border-bottom-color: transparent; }
+.skel-grid { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; column-gap: var(--ds-space-2); height: 100%; }
+.skel-mark { display: none; width: 16px; height: 16px; border: var(--ds-line-hair) dashed var(--ds-color-line-2); border-radius: 50%; }
+.skel-name { display: flex; align-items: center; gap: var(--ds-space-1h); min-width: 0; }
+.skel-line { display: block; flex: none; max-width: 100%; height: 10px; border-radius: var(--ds-radius-xs); background: var(--ds-color-line); }
+.skel-lead { display: none; flex: 1; min-width: 18px; height: 0; border-bottom: var(--ds-line-leader) var(--ds-color-line); }
+.skel-end { display: none; justify-self: end; width: 96px; }
+/* The container is the row, which has an explicit height. A slot tall enough
+   for a real row (32 and up) gets a mark, a leader and a short end line; a
+   shorter one (a text line) is just the line. */
+@container (min-height: 32px) {
+  .skel-grid { grid-template-columns: 16px minmax(0, 1fr) 96px; }
+  .skel-mark, .skel-end { display: block; }
+  .skel-lead { display: block; }
+}
+/* A narrow box (a drawer, a popover) drops the end line. */
+@container (max-width: 240px) {
+  .skel-grid { grid-template-columns: 16px minmax(0, 1fr); }
+  .skel-end { display: none; }
+}
+@keyframes skel-breathe { 50% { opacity: 0.45; } }

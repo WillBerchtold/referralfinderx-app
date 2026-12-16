@@ -1,0 +1,3964 @@
+/* ============================================================================
+ * The compact results: a port of the design mock-ups' CSS, then the design
+ * system's rows and cards.
+ * Translated with a cr- prefix and px to rem at 16 (1px hairlines stay px),
+ * with the numbered exceptions noted below.
+ * ========================================================================== */
+
+/* ---- twist reset and the fold chevron -------------------------------------
+ * (the mock-up's `summary` and `summary::-webkit-details-marker` rules are
+ * dropped: exception 1 — no details/summary elements in the port). */
+.cr-tw {
+  width: 1rem;
+  height: 1rem;
+  color: var(--muted);
+  transition: transform var(--t-mid) var(--ease);
+}
+.cr-orow:not([data-open]) > .cr-oline .cr-tw.cr-row,
+.cr-others:not([data-open]) > .cr-o-sum .cr-tw.cr-row {
+  transform: rotate(-90deg);
+}
+
+/* ---- the folder tab over each group ----------------------------------------
+ * The design system's "Folder tab": the group's name once, on a tab filed
+ * over its offices -- the page's own ground, a hairline edge, the 8 px tab
+ * corners and the 3 px green cap -- touching the green rule that runs under
+ * the whole group head, with no line between tab and page. The fold chevron
+ * and the office count sit on the tab; the kind, the former name and the
+ * site follow in the muted ink; the counts, the oldest check, Group details
+ * and the pencil at the end. "On their own" takes a grey cap. A folded
+ * group's rule turns grey. The tab rises 2 px under the pointer. */
+.cr-gband {
+  position: sticky;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.25rem var(--ds-space-2);
+  min-height: 2.5rem;
+  padding: 0;
+  cursor: pointer;
+  background: var(--ds-color-sheet);
+  border-bottom: var(--ds-line-rule) solid var(--ds-color-accent);
+}
+.cr-grp:not([data-open]) > .cr-gband {
+  border-bottom-color: var(--ds-color-line-2);
+}
+.cr-grp:not([data-open]) > .cr-gband .cr-tw {
+  transform: rotate(-90deg);
+}
+.cr-g-nm {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  font-size: var(--fs-17);
+  font-weight: 700;
+  letter-spacing: -0.012em;
+  line-height: var(--ds-type-lh-title);
+}
+.cr-g-nm > button {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-width: 0;
+  min-height: 2.5rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+}
+.cr-ftab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 2.5rem;
+  margin-bottom: -2px;
+  padding: 0 var(--ds-space-2);
+  border: var(--ds-line-hair) solid var(--ds-color-line-2);
+  border-bottom: 0;
+  border-radius: var(--ds-radius-l) var(--ds-radius-l) 0 0;
+  background: var(--ds-color-sheet);
+  box-shadow: inset 0 var(--ds-line-cap) 0 var(--ds-color-accent);
+  color: var(--ds-color-ink);
+  font: inherit;
+  transition: transform var(--ds-motion-fast) var(--ds-ease-out);
+}
+/* The tab covers the rule under it, so it touches the page. */
+.cr-ftab::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--ds-color-sheet);
+}
+.cr-grp:not([data-group]) .cr-ftab {
+  box-shadow: inset 0 var(--ds-line-cap) 0 var(--ds-color-line-2);
+}
+@media (hover: hover) {
+  .cr-gband:hover .cr-ftab {
+    transform: translateY(-2px);
+  }
+}
+.cr-ftab .cr-tw {
+  flex: none;
+  margin-left: -0.25rem;
+  color: var(--ds-color-muted);
+}
+.cr-ftab-t {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cr-ftab-n {
+  flex: none;
+  font-size: var(--fs-13);
+  font-weight: 650;
+  color: var(--ds-color-muted);
+  font-variant-numeric: tabular-nums;
+}
+.cr-g-meta {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+  padding-bottom: 0.625rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-14);
+  color: var(--ds-color-muted);
+}
+/* One line of words that ends in "…" where it must: the kind, ", formerly
+   …", then " · " and the site. */
+.cr-g-meta > .cr-mchip,
+.cr-g-meta > .cr-g-site {
+  display: inline;
+}
+.cr-g-meta > .cr-g-site:not(:first-child)::before {
+  content: "\00b7";
+  display: inline-block;
+  margin: 0 0.5rem;
+  color: var(--ds-color-muted);
+  text-decoration: none;
+}
+/* Short of room (below 1920: the band also carries the oldest check and the
+   pencil): the former name gives way so the site shows whole (the
+   mock-up's `.fm-t`); it stays in the line's title. */
+@container cr-res (max-width: 93.6875rem) {
+  .cr-g-meta > .cr-fm-t {
+    display: none;
+  }
+}
+/* At a desk the kind and the site read whole --
+   the line takes its own width and never ends in "…"; where the band has
+   no room for it and the counts, the counts, the oldest check, Group
+   details and the pencil move to a second line at the right. (A phone keeps
+   the one cut line beside the tab; see the phone rules below.) */
+@container cr-res (min-width: 37.5rem) {
+  .cr-g-meta {
+    flex: 1 0 auto;
+    max-width: 100%;
+  }
+}
+.cr-g-meta .ico {
+  vertical-align: -0.125em;
+}
+.cr-mchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3125rem;
+  min-width: 0;
+  font-size: var(--fs-14);
+  font-weight: 500;
+  color: var(--ds-color-muted);
+  white-space: nowrap;
+}
+.cr-mchip .ico {
+  width: 0.8125rem;
+  height: 0.8125rem;
+}
+.cr-g-site {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+  font-size: var(--fs-14);
+  font-weight: 500;
+  color: var(--ds-color-ink);
+  text-decoration: underline 1px var(--ds-color-line-2);
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+.cr-g-site .ico {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+.cr-g-right {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem var(--ds-space-2);
+  padding-bottom: 0.5rem;
+  font-size: var(--fs-14);
+  color: var(--ds-color-muted);
+}
+.cr-g-right b {
+  color: var(--ds-color-ink);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.cr-g-ck {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  white-space: nowrap;
+}
+.cr-g-right .cr-g-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3125rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.cr-g-right .cr-g-link .ico {
+  width: 0.8125rem;
+  height: 0.8125rem;
+}
+/* Group details' trailing arrow (the mock-up's "Group details →"): drawn,
+   not said. */
+.cr-g-right .cr-g-arrow::after {
+  content: "\2192" / "";
+  margin-left: 0.125rem;
+}
+/* Room between groups: a folder needs its own air (40, 24 on a short screen). */
+.cr-grp + .cr-grp {
+  margin-top: var(--ds-space-5);
+}
+@media (max-height: 48rem) {
+  .cr-grp + .cr-grp {
+    margin-top: var(--ds-space-3);
+  }
+}
+
+/* ---- compact.css:65-77 — small facts used in rows and cards -------------- */
+.cr-np {
+  --cr-s: var(--unknown);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4375rem;
+  font-size: var(--fs-13);
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.cr-np::before {
+  content: "";
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--cr-s);
+  box-shadow: 0 0 0 0.1875rem color-mix(in srgb, var(--cr-s) 22%, transparent);
+}
+.cr-np.cr-ok {
+  --cr-s: var(--ok);
+}
+.cr-np.cr-no {
+  --cr-s: var(--no);
+}
+.cr-np.cr-unk {
+  --cr-s: var(--unknown);
+  color: var(--muted);
+}
+.cr-age {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.375rem;
+  padding: 0 0.5rem;
+  /* A badge, never a pill (the design system's radii: 4 for badges). */
+  border-radius: var(--ds-radius-s);
+  font-size: var(--fs-12);
+  font-weight: 650;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--surface-2) 70%, transparent);
+  border: 1px solid var(--line-strong);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.cr-age.cr-warn {
+  color: var(--warn);
+  background: var(--warn-soft);
+  border-color: color-mix(in srgb, var(--warn) 34%, transparent);
+}
+.cr-num-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+  min-width: 0;
+  white-space: nowrap;
+}
+.cr-num-cell .cr-k {
+  width: 1.75rem;
+  flex: none;
+  font-size: var(--fs-12);
+  font-weight: 600;
+  color: var(--ds-color-muted);
+}
+.cr-num-cell .cr-v {
+  font-size: var(--fs-14);
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+  text-decoration: none;
+}
+.cr-cp {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  flex: none;
+  border-radius: 0.5rem;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+}
+.cr-cp .ico {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+@media (hover: hover) {
+  .cr-cp:hover {
+    color: var(--accent);
+    border-color: var(--line-strong);
+    background: var(--surface-2);
+  }
+}
+.cr-ppl-n {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3125rem;
+  font-size: var(--fs-13);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.cr-ppl-n .ico {
+  width: 0.875rem;
+  height: 0.875rem;
+  color: var(--muted);
+}
+
+/* ---- compact.css:84-116 — details on demand (same block in A and B) ------ */
+.cr-odet {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  grid-template-areas: "office people" "foot foot";
+  gap: 1.25rem 2.5rem;
+}
+.cr-d-office {
+  grid-area: office;
+}
+.cr-d-people {
+  grid-area: people;
+}
+.cr-d-h {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin: 0 0 0.625rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--line);
+  font-size: var(--fs-11);
+  font-weight: 700;
+  color: var(--muted);
+}
+.cr-d-h span {
+  letter-spacing: 0;
+  font-size: var(--fs-12);
+  font-weight: 700;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.cr-kv {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.5rem 1.375rem;
+  margin: 0;
+  font-size: var(--fs-14);
+  line-height: 1.375rem;
+}
+.cr-kv dt {
+  color: var(--muted);
+  font-size: var(--fs-13);
+  line-height: 1.375rem;
+}
+.cr-kv dd {
+  margin: 0;
+  color: var(--ink);
+  min-width: 0;
+}
+.cr-kv .cr-np {
+  font-size: var(--fs-14);
+  font-weight: 600;
+  line-height: 1.375rem;
+  vertical-align: top;
+}
+.cr-d-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3125rem;
+  max-width: 100%;
+  font-weight: 600;
+  white-space: nowrap;
+  vertical-align: top;
+}
+.cr-d-link .cr-t {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cr-d-link .ico {
+  width: 0.8125rem;
+  height: 0.8125rem;
+}
+.cr-ptab {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cr-ptab li {
+  display: grid;
+  grid-template-columns: 1.75rem minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.5rem;
+  padding: 0.25rem 0.5rem 0.25rem 0.25rem;
+  border-radius: 0.625rem;
+}
+.cr-ptab li + li {
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+}
+.cr-ptab .avatar {
+  width: 1.75rem;
+  height: 1.75rem;
+  font-size: 0.625rem;
+}
+.cr-p-nm {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-14);
+}
+.cr-p-nm b {
+  font-weight: 700;
+}
+.cr-p-nm .cr-c {
+  margin-left: 0.375rem;
+  font-size: var(--fs-12);
+  color: var(--muted);
+}
+.cr-p-sp {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-13);
+  color: var(--muted);
+}
+
+/* ---- the specialties line ------------------------------------------------
+ * The mock-ups' `.spl`: the names " · ", main first. The line is its own
+ * size container, so where the full list does not fit it reads "Hematology +1" instead (the full list stays in the title).
+ * The flip lands when the line itself is under ~10.5rem: the mock-up's
+ * "Hematology · Oncology" needs 167px at the card size, and a longer list
+ * keeps its ellipsis with the full list in the title. */
+.spl {
+  container-type: inline-size;
+  display: block;
+  min-width: 0;
+}
+.spl .full,
+.spl .short {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.spl .short {
+  display: none;
+  align-items: baseline;
+}
+.spl .plus1 {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-height: 1.125rem;
+  margin-left: 0.25rem;
+  padding: 0 0.375rem;
+  border-radius: var(--r-pill);
+  font-size: var(--fs-11);
+  font-weight: 700;
+  color: var(--muted);
+  border: 1px solid var(--line-strong);
+  vertical-align: 1px;
+}
+/* The short form's name takes the ellipsis; the +N pill never shrinks, so a
+   narrow line cuts "Hematology" before it ever touches "+1".
+   It does not grow (flex 0 1 auto), so on a wide second line the pill sits
+   right after the name, not at the far edge. */
+.spl .short-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@container (max-width: 10.5rem) {
+  .spl:not([data-live]) .full {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .spl:not([data-live]) .short {
+    display: flex;
+  }
+}
+/* The measured cut (RecordParts' shared observer): the full list's own width
+   decides, so a long list reads "+N" instead of ending in "…". The full list
+   hides on screen only (visually hidden, still in the accessibility tree), so
+   a screen reader hears the specialties once in every state; the short form
+   is aria-hidden. */
+.spl[data-cut] .full {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.spl[data-cut] .short {
+  display: flex;
+}
+/* "Main" after the main name in the opened office (the mock-up's `.mainw`). */
+.mainw {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.125rem;
+  margin-left: 0.375rem;
+  padding: 0 0.375rem;
+  border-radius: var(--r-pill);
+  font-size: var(--fs-11);
+  font-weight: 700;
+  color: var(--accent);
+  background: var(--accent-soft);
+  vertical-align: 1px;
+}
+
+/* ---- the NPI at a people line's end ---------------------------------------
+ * As the mock-up draws it: the list shares its columns (subgrid)
+ * so the specialties line up row to row; the NPI is faint figures plus a
+ * copy button like the phone's. No NPI: nothing is drawn and the specialty
+ * takes the space. */
+.cr-ptab.cr-npi {
+  grid-template-columns: 1.75rem minmax(0, 1fr) minmax(0, 1fr) auto;
+  column-gap: 0.75rem;
+  container: cr-ppl / inline-size;
+}
+.cr-ptab.cr-npi li {
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+.cr-ptab.cr-npi li.cr-no-npi .cr-p-sp {
+  grid-column: 3 / -1;
+}
+.cr-p-npi {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+  justify-self: start;
+  /* With no specialty the NPI would auto-place into its column; it ends the
+     line instead (the narrow and phone rules below still move it). */
+  grid-column: -2 / -1;
+  margin-right: -0.25rem;
+}
+.cr-p-npi .cr-v {
+  font-size: var(--fs-12);
+  font-weight: 500;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+/* A narrow people column (under 540px inside): the NPI drops to a second
+   line under the name, so names and specialties are never cut. */
+@container cr-ppl (max-width: 33.6875rem) {
+  .cr-ptab.cr-npi li {
+    grid-template-columns: 1.75rem minmax(0, 1fr) minmax(0, 1fr);
+    row-gap: 0;
+  }
+  .cr-ptab.cr-npi li.cr-no-npi .cr-p-sp {
+    grid-column: 3;
+  }
+  .cr-ptab.cr-npi .cr-p-npi {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: start;
+    margin: -0.375rem 0 0 0;
+  }
+}
+@media (hover: hover) {
+  .cr-ptab li:hover {
+    background: color-mix(in srgb, var(--surface-2) 60%, transparent);
+    cursor: pointer;
+  }
+}
+.cr-others {
+  margin-top: 0.625rem;
+}
+.cr-others > .cr-o-sum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  min-height: 2.25rem;
+  padding: 0 0.625rem 0 0.375rem;
+  border-radius: 0.625rem;
+  border: 1px dashed var(--line-strong);
+  font-size: var(--fs-13);
+  font-weight: 650;
+  color: var(--muted);
+  cursor: pointer;
+}
+.cr-others > .cr-o-sum .ico {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+.cr-others .cr-o-why {
+  font-weight: 500;
+  color: var(--muted);
+}
+@media (hover: hover) {
+  .cr-others > .cr-o-sum:hover {
+    color: var(--ink);
+    border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+}
+.cr-others ul {
+  display: grid;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-13);
+}
+.cr-others li {
+  display: grid;
+  grid-template-columns: 9.5rem 2rem minmax(0, 1fr);
+  gap: 0.75rem;
+  padding: 0.4375rem 0.5rem 0.4375rem 1.875rem;
+  color: var(--muted);
+}
+.cr-others li + li {
+  border-top: 1px solid var(--line);
+}
+.cr-others li b {
+  color: var(--ink);
+  font-weight: 650;
+}
+.cr-others .cr-o-n {
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  text-align: right;
+}
+.cr-d-foot {
+  grid-area: foot;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding-top: 0.875rem;
+  border-top: 1px solid var(--line);
+}
+.cr-d-foot .btn {
+  min-height: 2.125rem;
+  padding: 0 0.875rem;
+  font-size: var(--fs-13);
+}
+.cr-d-foot .btn .ico {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+/* ---- the Referral desk row (List) -----------------------------------------
+ * The design system's "Row", value for value:
+ * one 40 px line per office on hairlines (no box around the list), the seal
+ * of its last check first, then the name in full, its specialty, its town
+ * and the dotted leader running to the bold fax, then the phone, new
+ * patients, ages, insurance, Spanish and Last checked, and the Details
+ * chevron at the end. The columns follow the results' own width (the
+ * page's full column at a desk):
+ *   900 and up   fax, phone, new patients, ages, Last checked (1280)
+ *   1060 and up  adds Insurance (1366, 1440)
+ *   1180 and up  adds Spanish (1536)
+ *   1500 and up  adds Tags as chips, and People in By group (1920)
+ *   under 900    two lines a row: ages, insurance and Last checked under
+ *                the name (1024)
+ *   under 600    three short lines a row (a phone)
+ * Below 1500 a row's tags are their kinds' shapes, names on hover. */
+.cr-a.cr-res {
+  container: cr-res / inline-size;
+  padding: 0;
+  overflow: clip;
+}
+.cr-a.cr-res::before {
+  display: none;
+}
+/* The results sit on the page's own ground: rows on hairlines, no card. */
+.panel.cr-a.cr-res {
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.cr-tbl {
+  --cr-colh: 2rem;
+  /* The phone's column keeps to the number (its copy
+     button shows on the row's hover or focus, over the number's end), and
+     the Ages column takes the short forms whole ("No children"). */
+  /* The fax column keeps to its bold
+     number (105 at most: 6.75rem), so the name cell has 16 more at 1280
+     and 1366 and long names keep to one line; Insurance (5rem) and, at
+     1536, Spanish (5.25rem) hold "Not recorded" whole, so it never runs
+     into Last checked. */
+  --cr-cols: 1rem minmax(17.5rem, 1fr) 6.75rem 7.25rem 5.25rem 5.5rem 4.75rem 1.25rem;
+  --cr-areas: "seal name fx ph np age ck tw";
+}
+.cr-colh,
+.cr-oline {
+  display: grid;
+  grid-template-columns: var(--cr-cols);
+  grid-template-areas: var(--cr-areas);
+  align-items: center;
+  /* 6 between columns below 1500 (so each office keeps one line at 1280 and
+     1366), 8 above. */
+  column-gap: 0.375rem;
+  padding: 0 var(--ds-space-1);
+}
+.cr-colh {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  min-height: var(--cr-colh);
+  align-items: end;
+  padding-bottom: 0.375rem;
+  background: var(--ds-color-sheet);
+  font-size: var(--fs-13);
+  font-weight: 600;
+  color: var(--ds-color-muted);
+  white-space: nowrap;
+}
+.cr-colh > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cr-colh .cr-h-fx {
+  color: var(--ds-color-ink);
+  font-weight: 700;
+}
+.cr-colh .cr-r {
+  text-align: right;
+}
+.cr-h-seal { grid-area: seal; }
+.cr-h-nm { grid-area: name; }
+.cr-h-fx { grid-area: fx; }
+.cr-h-ph { grid-area: ph; }
+.cr-h-np { grid-area: np; }
+.cr-h-ag { grid-area: age; }
+.cr-h-ck { grid-area: ck; }
+.cr-h-tw { grid-area: tw; }
+.cr-h-tg,
+.cr-h-in,
+.cr-h-es,
+.cr-h-ppl {
+  display: none;
+}
+.cr-tbl .cr-gband {
+  top: var(--cr-colh);
+}
+.cr-rows {
+  box-shadow: none;
+}
+.cr-oline {
+  position: relative;
+  isolation: isolate;
+  min-height: var(--ds-size-row);
+  border-bottom: var(--ds-line-hair) solid var(--ds-color-line);
+  cursor: pointer;
+  transition: transform var(--ds-motion-fast) var(--ds-ease-out);
+}
+/* The lift under the pointer (the design system's "lift" elevation): a
+   surface card behind the row fades in, the row rises 1 px and the leader
+   draws in green. Transform and opacity only. */
+.cr-oline::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -1px;
+  z-index: -1;
+  border-radius: var(--ds-radius-s);
+  background: var(--ds-color-surface);
+  box-shadow: var(--ds-elev-lift);
+  opacity: 0;
+  transition: opacity var(--ds-motion-fast) var(--ds-ease-out);
+  pointer-events: none;
+}
+@media (hover: hover) {
+  .cr-orow:not([data-open]) > .cr-oline:hover {
+    transform: translateY(-1px);
+  }
+  .cr-oline:hover::before {
+    opacity: 1;
+  }
+  .cr-oline:hover .cr-c-name a {
+    text-decoration: underline 1.5px;
+    text-underline-offset: 4px;
+  }
+  .cr-oline:hover .cr-lead::after {
+    transform: scaleX(1);
+  }
+}
+/* The docked record's row: the accent wash with its green edge. */
+.cr-orow[data-selected] > .cr-oline::before {
+  opacity: 1;
+  background: var(--ds-color-accent-soft);
+  box-shadow: inset 3px 0 0 var(--ds-color-accent);
+}
+.cr-orow[data-open] > .cr-oline {
+  border-bottom-style: dashed;
+}
+.cr-orow[data-open] > .cr-oline::before {
+  opacity: 1;
+  background: color-mix(in srgb, var(--ds-color-accent-soft) 55%, transparent);
+  box-shadow: none;
+}
+/* On the open row's wash the number keys ("Ph",
+   "Fax") a narrow List shows take muted. scripts/validate-contrast.mjs
+   checks this rule is here. */
+.cr-orow[data-open] > .cr-oline .cr-num-cell .cr-k {
+  color: var(--muted);
+}
+.cr-c-seal {
+  grid-area: seal;
+  display: inline-grid;
+  place-items: center;
+  width: 1rem;
+  height: 1rem;
+}
+/* The name cell: the name in full, the specialty, the town (the part that
+   shortens first), the tag shapes, then the leader to the fax. nameFit.ts
+   sets data-fit: short swaps the specialty's short form in, wrap puts the
+   specialty and town on a second small line. */
+.cr-c-namebox {
+  grid-area: name;
+  display: flex;
+  align-items: baseline;
+  gap: 0.375rem;
+  min-width: 0;
+  overflow: hidden;
+}
+.cr-c-name {
+  flex: none;
+  max-width: 100%;
+  margin: 0;
+  font-size: var(--fs-15);
+  font-weight: 700;
+  line-height: var(--ds-type-lh-ui);
+  white-space: nowrap;
+  color: var(--ds-color-ink);
+}
+.cr-c-sub,
+.cr-c-tail {
+  display: contents;
+}
+.cr-sp {
+  flex: none;
+  font-size: var(--fs-14);
+  color: var(--ds-color-muted);
+  white-space: nowrap;
+}
+.cr-sp-short,
+.cr-c-namebox[data-fit="short"] .cr-sp-full {
+  display: none;
+}
+.cr-c-namebox[data-fit="short"] .cr-sp-short {
+  display: inline;
+}
+.cr-sp-n {
+  font-weight: 600;
+  color: var(--ds-color-ink);
+}
+.cr-c-town {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-14);
+  color: var(--ds-color-muted);
+}
+.cr-sp + .cr-c-town::before {
+  content: "\00b7";
+  margin-right: 0.375rem;
+}
+/* The last resort:
+   the cell runs as wrapped lines -- the name in full (breaking between its
+   words), the specialty after it and the tag shapes, then the town on a
+   line of its own, whole and never cut mid-word. The specialty is never cut
+   either. A long name takes two lines, never four. The specialty and the
+   town keep their one-line size here: nameFit.ts measures them in it, so a
+   cell decided again while it wraps reads the same widths (a 13 px read made
+   a wrapped row choose "full" and cut its town). */
+.cr-c-namebox[data-fit="wrap"] {
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.375rem;
+  row-gap: 0;
+  padding: 0.375rem 0;
+  line-height: 1.35;
+}
+.cr-c-namebox[data-fit="wrap"] .cr-c-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.cr-c-namebox[data-fit="wrap"] .cr-c-tail {
+  display: contents;
+}
+.cr-c-namebox[data-fit="wrap"] .cr-sp {
+  flex: none;
+}
+.cr-c-namebox[data-fit="wrap"] .cr-c-town {
+  order: 3;
+  flex: 1 0 100%;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+.cr-c-namebox[data-fit="wrap"] .cr-sp + .cr-c-town::before {
+  content: none;
+}
+/* At least the design system's 18 (`.spt .lead`), the figure nameFit.ts
+   counts (more here leaves a row short of its measured width). */
+.cr-lead {
+  position: relative;
+  flex: 1 0 1.125rem;
+  min-width: 1.125rem;
+  height: 0;
+  align-self: center;
+  border-bottom: var(--ds-line-leader) var(--ds-color-line-2);
+}
+.cr-lead::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1.5px;
+  border-bottom: var(--ds-line-leader) var(--ds-color-accent);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  /* A repeated small action: the fast time (160 ms). */
+  transition: transform var(--ds-motion-fast) var(--ds-ease-out);
+}
+.cr-c-namebox[data-fit="wrap"] .cr-lead {
+  display: none;
+}
+/* Below 1500: the tags as their kinds' shapes (lists.css .k-* and .shape). */
+.cr-tg-mini {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  gap: 0.3125rem;
+  padding: 0.1875rem 0.375rem;
+  border-radius: var(--ds-radius-pill);
+  border: var(--ds-line-hair) solid var(--ds-color-line-2);
+  cursor: help;
+}
+.cr-tg-mini > span {
+  display: inline-flex;
+}
+.cr-tg-more {
+  font-size: var(--fs-12);
+  font-weight: 600;
+  color: var(--ds-color-muted);
+}
+.k-none .shape {
+  background: var(--ds-color-muted);
+  border-radius: 50%;
+}
+.cr-c-namebox[data-fit="wrap"] .cr-tg-mini {
+  align-self: center;
+}
+/* At 1500 and up: the first tag as its chip, then "+N". */
+.cr-c-tg {
+  grid-area: tg;
+  display: none;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+}
+.cr-c-tg .tag {
+  min-height: 1.5rem;
+  min-width: 0;
+  font-size: var(--fs-13);
+}
+.cr-c-tg .tag .t {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cr-c-tg .cr-tg-n {
+  flex: none;
+  padding: 0 0.5rem;
+  color: var(--ds-color-muted);
+  background: none;
+  border-color: var(--ds-color-line-2);
+}
+.cr-c-tg .cr-none,
+.cr-ckd.cr-none {
+  color: var(--ds-color-muted);
+}
+.cr-c-fx {
+  grid-area: fx;
+}
+.cr-c-ph {
+  grid-area: ph;
+}
+.cr-c-np {
+  grid-area: np;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+/* Ages, Insurance, Spanish and Last checked: their own grid cells at a desk
+   (the wrapper is not a box), one muted line under the name at 1024. */
+.cr-c-more {
+  display: contents;
+}
+.cr-c-age {
+  grid-area: age;
+  display: flex;
+  align-items: center;
+}
+.cr-c-in {
+  grid-area: in;
+  display: none;
+  min-width: 0;
+}
+.cr-c-es {
+  grid-area: es;
+  display: none;
+  min-width: 0;
+}
+.cr-c-ck {
+  grid-area: ck;
+  min-width: 0;
+  white-space: nowrap;
+}
+.cr-c-ppl {
+  grid-area: ppl;
+  justify-self: end;
+  display: none;
+}
+.cr-c-tw {
+  grid-area: tw;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  max-width: 1.5rem;
+  height: 1.5rem;
+  border-radius: var(--ds-radius-s);
+}
+.cr-oline .cr-num-cell .cr-k {
+  display: none;
+}
+.cr-oline .cr-cp {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+.cr-c-fx .cr-v {
+  font-size: var(--fs-16);
+  font-weight: 700;
+  letter-spacing: var(--ds-type-track-number);
+}
+/* The fax is its own copy control: the bold number, a press copies it. */
+.cr-v-copy {
+  padding: 0;
+  border: 0;
+  border-radius: var(--ds-radius-xs);
+  background: none;
+  font: inherit;
+  color: var(--ds-color-ink);
+  cursor: copy;
+  white-space: nowrap;
+}
+@media (hover: hover) {
+  .cr-v-copy:hover {
+    color: var(--ds-color-accent);
+  }
+}
+.cr-c-ph .cr-v {
+  font-size: var(--fs-14);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+/* The facts' own marks (faceParts.tsx `Mark`), 14 px, always beside a word. */
+.cr-fm {
+  flex: none;
+  width: 0.875rem;
+  height: 0.875rem;
+}
+.cr-oline .cr-np {
+  gap: 0.375rem;
+  font-size: var(--fs-14);
+}
+.cr-oline .cr-np::before {
+  display: none;
+}
+.cr-oline .cr-np.cr-ok {
+  color: var(--ds-color-ok);
+}
+.cr-oline .cr-np.cr-no {
+  color: var(--ds-color-no);
+}
+.cr-oline .cr-np.cr-unk {
+  color: var(--ds-color-muted);
+  font-weight: 500;
+}
+.cr-ins,
+.cr-es {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  max-width: 100%;
+  font-size: var(--fs-14);
+  white-space: nowrap;
+}
+.cr-ins .cr-w {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cr-ins.cr-ok {
+  color: var(--ds-color-ink);
+  font-weight: 550;
+}
+.cr-ins.cr-ok .cr-fm {
+  color: var(--ds-color-ok);
+}
+.cr-ins.cr-unk,
+.cr-es.cr-unk,
+.cr-es .cr-fm {
+  color: var(--ds-color-muted);
+}
+.cr-ins.cr-no {
+  color: var(--ds-color-no);
+}
+.cr-ckd {
+  font-size: var(--fs-13);
+  color: var(--ds-color-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.cr-oline .cr-age {
+  min-height: 1.375rem;
+  padding: 0 0.375rem;
+  border-radius: var(--ds-radius-s);
+  border-color: var(--ds-color-line-2);
+  background: none;
+  font-size: var(--fs-13);
+  font-weight: 600;
+}
+.cr-oline .cr-age.cr-warn {
+  color: var(--ds-color-warn);
+  border-color: color-mix(in srgb, var(--ds-color-warn) 55%, transparent);
+  background: color-mix(in srgb, var(--ds-color-warn) 9%, transparent);
+}
+.cr-orow > .cr-odet {
+  padding: 1.125rem 1.5rem 1.125rem 2rem;
+  background: var(--ds-color-surface-2);
+  border-bottom: var(--ds-line-hair) solid var(--ds-color-line);
+  box-shadow: inset 3px 0 0 var(--ds-color-accent);
+}
+
+/* 1366 and 1440: Insurance joins. */
+@container cr-res (min-width: 66.25rem) {
+  .cr-tbl {
+    --cr-cols: 1rem minmax(18.75rem, 1fr) 6.75rem 7.25rem 5.25rem 5.5rem 5rem 4.75rem 1.25rem;
+    --cr-areas: "seal name fx ph np age in ck tw";
+  }
+  .cr-h-in {
+    display: block;
+    grid-area: in;
+  }
+  .cr-c-in {
+    display: flex;
+    align-items: center;
+  }
+}
+/* 1536: Spanish joins. */
+@container cr-res (min-width: 73.75rem) {
+  .cr-tbl {
+    --cr-cols: 1rem minmax(20rem, 1fr) 6.75rem 7.5rem 5.25rem 5.5rem 5rem 5.25rem 5rem 1.25rem;
+    --cr-areas: "seal name fx ph np age in es ck tw";
+  }
+  .cr-h-es {
+    display: block;
+    grid-area: es;
+  }
+  .cr-c-es {
+    display: flex;
+    align-items: center;
+  }
+}
+/* 1920: a Tags column of chips (the shapes leave the name cell). No People
+   column (the mock-up has none). */
+@container cr-res (min-width: 93.75rem) {
+  .cr-tbl {
+    --cr-cols: 1rem minmax(26rem, 3fr) minmax(11rem, 1.1fr) 8.25rem 8.5rem 5.5rem 5.75rem 5.5rem 5.25rem 6rem 1.5rem;
+    --cr-areas: "seal name tg fx ph np age in es ck tw";
+  }
+  .cr-colh,
+  .cr-oline {
+    column-gap: 0.5rem;
+  }
+  .cr-h-tg {
+    display: block;
+    grid-area: tg;
+  }
+  .cr-c-tg {
+    display: flex;
+  }
+  .cr-c-namebox .cr-tg-mini,
+  .cr-c-namebox[data-fit="wrap"] .cr-tg-mini {
+    display: none;
+  }
+}
+
+/* 1024: two lines a row. The name, its leader and the bold fax first; the
+   ages, insurance and Last checked under the name, the phone and new
+   patients under the fax. No column heads. */
+@container cr-res (max-width: 56.1875rem) {
+  .cr-tbl {
+    --cr-colh: 0rem;
+    --cr-cols: 1rem minmax(0, 1fr) auto auto 1.5rem;
+    --cr-areas: "seal name fx fx tw" "seal more ph np tw";
+  }
+  .cr-colh {
+    display: none;
+  }
+  .cr-oline {
+    row-gap: 0.125rem;
+    min-height: 4rem;
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+  }
+  .cr-c-seal {
+    grid-row: 1;
+    align-self: center;
+  }
+  .cr-c-tw {
+    grid-row: 1 / span 2;
+  }
+  .cr-c-fx {
+    justify-self: end;
+  }
+  .cr-c-ph,
+  .cr-c-np {
+    justify-self: end;
+  }
+  .cr-c-np .cr-np {
+    font-size: var(--fs-13);
+  }
+  .cr-c-more {
+    grid-area: more;
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-width: 0;
+    overflow: hidden;
+    font-size: var(--fs-13);
+    color: var(--ds-color-muted);
+  }
+  .cr-c-more > .cr-c-age,
+  .cr-c-more > .cr-c-in,
+  .cr-c-more > .cr-c-ck {
+    display: inline-flex;
+    align-items: center;
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+  .cr-c-more > .cr-c-es,
+  .cr-c-more > :empty {
+    display: none;
+  }
+  .cr-c-more > :not(:empty) ~ :not(:empty):not(.cr-c-es)::before {
+    content: "\00b7";
+    margin-right: 0.375rem;
+  }
+  .cr-c-more .cr-ins,
+  .cr-c-more .cr-ckd {
+    font-size: var(--fs-13);
+  }
+  .cr-c-more .cr-age {
+    min-height: 1.25rem;
+    font-size: var(--fs-12);
+  }
+  .cr-oline .cr-num-cell .cr-k {
+    display: block;
+    width: auto;
+    margin-right: 0.25rem;
+  }
+  .cr-oline .cr-c-fx .cr-k {
+    display: none;
+  }
+  .cr-oline .cr-cp {
+    width: 1.375rem;
+    height: 1.375rem;
+  }
+  .cr-orow > .cr-odet {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "office" "people" "foot";
+    padding: 1rem 1.125rem;
+  }
+}
+
+/* A phone: three short lines a row -- the name, then the facts, then the
+   two numbers with their keys (each a 44 px copy target in the record). */
+@container cr-res (max-width: 37.4375rem) {
+  .cr-tbl {
+    --cr-cols: 1rem minmax(0, 1fr) auto auto;
+    --cr-areas: "seal name name tw" "seal more more np" "seal fx ph ph";
+  }
+  .cr-oline {
+    column-gap: 0.5rem;
+    row-gap: 0.25rem;
+    min-height: 0;
+    padding: 0.625rem 0.5rem 0.625rem 0.25rem;
+  }
+  .cr-c-tw {
+    grid-row: 1;
+  }
+  .cr-c-name {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.35;
+  }
+  /* Under 600px the name
+     box wraps, so a long name never takes the whole box and hides the line. */
+  .cr-c-namebox {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .cr-c-namebox .cr-lead {
+    display: none;
+  }
+  .cr-c-namebox .cr-c-sub {
+    display: flex;
+    flex: 1 0 100%;
+    align-items: baseline;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+  /* The specialty stays whole on its line (wrapping only past the line's
+     own width); the town after it is what shortens. */
+  .cr-c-namebox .cr-sp {
+    flex: 0 0 auto;
+    max-width: 100%;
+    white-space: normal;
+  }
+  /* The second line: ages and insurance (the seal at the row's start says
+     the check); the age chip never takes the whole line. */
+  .cr-c-more > .cr-c-ck {
+    display: none;
+  }
+  .cr-c-more > .cr-c-age {
+    max-width: 55%;
+  }
+  .cr-c-more > .cr-c-in {
+    flex: none;
+  }
+  /* No hover on a phone, so no shapes whose names live in a hover: the
+     phone row keeps to its name, its facts and its numbers. */
+  .cr-c-namebox .cr-tg-mini,
+  .cr-c-namebox[data-fit="wrap"] .cr-tg-mini {
+    display: none;
+  }
+  .cr-c-namebox .cr-sp-full {
+    display: inline;
+  }
+  .cr-c-namebox .cr-sp-short {
+    display: none;
+  }
+  .cr-c-fx {
+    justify-self: start;
+  }
+  .cr-c-ph {
+    justify-self: end;
+  }
+  .cr-oline .cr-c-fx .cr-k {
+    display: block;
+  }
+  .cr-oline .cr-cp {
+    width: 1.75rem;
+    height: 1.75rem;
+  }
+  .cr-orow > .cr-odet {
+    padding: 1rem 0.875rem 1rem 1rem;
+    gap: 1.125rem;
+  }
+  .cr-kv {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .cr-kv dt {
+    margin-top: 0.625rem;
+    line-height: 1.125rem;
+  }
+  .cr-kv dt:first-child {
+    margin-top: 0;
+  }
+  .cr-d-link {
+    white-space: normal;
+  }
+  .cr-d-link .cr-t {
+    overflow-wrap: anywhere;
+  }
+  .cr-ptab li {
+    grid-template-columns: 1.75rem minmax(0, 1fr);
+    column-gap: 0.625rem;
+    row-gap: 0;
+    padding: 0.375rem 0.25rem;
+  }
+  .cr-ptab .avatar {
+    grid-row: 1 / span 2;
+  }
+  .cr-p-nm,
+  .cr-p-sp {
+    grid-column: 2;
+    white-space: normal;
+  }
+  .cr-others li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.125rem 0.75rem;
+    padding: 0.5rem 0.5rem 0.5rem 1.75rem;
+  }
+  .cr-others > .cr-o-sum {
+    padding: 0.375rem 0.625rem 0.375rem 0.375rem;
+  }
+  .cr-others .cr-o-why {
+    flex-basis: 100%;
+    padding-left: 1.375rem;
+  }
+  .cr-others .cr-o-ps {
+    grid-column: 1 / -1;
+  }
+  .cr-d-foot .btn {
+    min-height: 2.375rem;
+    padding: 0 0.75rem;
+  }
+}
+/* Narrow phones (360 at 125 % text): the phone under the fax. */
+@container cr-res (max-width: 22.0625rem) {
+  .cr-tbl {
+    --cr-areas: "seal name name tw" "seal more more np" "seal fx fx fx" "seal ph ph ph";
+  }
+  .cr-c-ph {
+    justify-self: start;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cr-oline,
+  .cr-oline::before,
+  .cr-lead::after,
+  .cr-ftab {
+    transition: none;
+  }
+  .cr-orow:not([data-open]) > .cr-oline:hover {
+    transform: none;
+  }
+}
+
+/* ---- compact cards: two a row, one per office ----------------------------- */
+.cr-b.cr-res {
+  container: cr-res / inline-size;
+  display: grid;
+  gap: 0.75rem;
+}
+.cr-grpb > .cr-gband {
+  top: 0;
+}
+.cr-cgrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 0.625rem;
+  margin: 0.625rem 0 0.25rem 0.8125rem;
+  padding-left: 0.8125rem;
+  border-left: 0.125rem solid color-mix(in srgb, var(--accent) 40%, transparent);
+}
+/* The Cards face is the design system's `.oc`, index-card dense -- a hairline box with 6
+   corners on the surface; it lifts 2 px under the pointer (transform and a
+   shadow layer's opacity only). Inside: the name in full; the specialty
+   before the town on one line (the town and street give way first); the
+   bold fax first on its dotted leader, then the phone; the facts as marks
+   and words; the foot. */
+.cr-ocard {
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  border: var(--ds-line-hair) solid var(--ds-color-line-2);
+  border-radius: var(--ds-radius-m);
+  background: var(--ds-color-surface);
+  transition: transform var(--ds-motion-fast) var(--ds-ease-out);
+}
+.cr-ocard::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  border-radius: inherit;
+  box-shadow: var(--ds-elev-lift);
+  opacity: 0;
+  transition: opacity var(--ds-motion-fast) var(--ds-ease-out);
+  pointer-events: none;
+}
+@media (hover: hover) {
+  .cr-ocard:not([data-open]):hover {
+    transform: translateY(-2px);
+  }
+  .cr-ocard:hover::before {
+    opacity: 1;
+  }
+  .cr-ocard:hover .cr-k-lead::after {
+    transform: scaleX(1);
+  }
+}
+.cr-ocard[data-selected] {
+  border-color: var(--ds-color-accent);
+  background: var(--ds-color-accent-soft);
+}
+.cr-ocard[data-open] {
+  grid-column: 1 / -1;
+  border-color: var(--ds-color-accent);
+}
+.cr-ctop {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.375rem;
+  padding: var(--ds-space-2) var(--ds-space-2) var(--ds-space-1h);
+  cursor: pointer;
+}
+.cr-k-name {
+  min-width: 0;
+  margin: 0;
+  font-size: var(--fs-17);
+  font-weight: 700;
+  line-height: var(--ds-type-lh-ui);
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+/* The specialty, then the town and street: one line. The specialty keeps
+   its clean short form ("Cardiology +1", SpecialtyLine's measured cut); the
+   town gives way first (its shrink weight), ending in "…" with the whole
+   line in the title. */
+.cr-k-spt {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+  font-size: var(--fs-14);
+  line-height: var(--ds-type-lh-ui);
+  color: var(--ds-color-muted);
+  white-space: nowrap;
+}
+/* No minimum width of its own: a 4.5rem floor
+   left "Cardiology" a box wider than its word, and the separator stood off
+   from it. The town shrinks a thousand times faster, so the specialty only
+   gives way once the town is at its own floor. */
+.cr-k-spec {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ds-color-ink);
+  font-weight: 500;
+}
+/* The specialties line sizes to its words here (it is no size container
+   inside the card's one line), so the town beside it gives way first; only
+   a list wider than the whole line takes its measured "+N" form. */
+.cr-k-spec .spl {
+  container-type: normal;
+}
+.cr-k-where {
+  flex: 0 1000 auto;
+  min-width: 3rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cr-k-spec + .cr-k-where::before {
+  content: "\00b7";
+  padding: 0 0.375rem;
+}
+.cr-k-lines {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.125rem;
+  margin-top: 0.125rem;
+}
+.cr-k-lines .cr-num-cell {
+  display: flex;
+  align-items: baseline;
+  gap: var(--ds-space-1);
+  min-width: 0;
+  min-height: 1.625rem;
+  font-size: var(--fs-14);
+}
+.cr-k-lines .cr-num-cell .cr-k {
+  flex: none;
+  width: 2.75rem;
+  font-size: var(--fs-14);
+  font-weight: 400;
+  color: var(--ds-color-muted);
+}
+.cr-k-lines .cr-k-lead {
+  flex: 1 1 1.125rem;
+  min-width: 1.125rem;
+  align-self: center;
+  transform: translateY(0.125rem);
+}
+.cr-k-lines .cr-num-cell .cr-v {
+  flex: none;
+  font-size: var(--fs-14);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+.cr-k-lines .cr-k-fx .cr-v {
+  font-size: var(--fs-17);
+  font-weight: 700;
+  letter-spacing: var(--ds-type-track-number);
+}
+.cr-k-lines .cr-cp {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  align-self: center;
+}
+.cr-k-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem var(--ds-space-2);
+  min-height: 1.5rem;
+  margin: 0.125rem 0 0;
+  font-size: var(--fs-14);
+}
+.cr-k-facts .cr-np {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-weight: 600;
+}
+.cr-k-facts .cr-np::before {
+  display: none;
+}
+.cr-k-facts .cr-np.cr-ok {
+  color: var(--ds-color-ok);
+}
+.cr-k-facts .cr-np.cr-no {
+  color: var(--ds-color-no);
+}
+.cr-k-facts .cr-np.cr-unk {
+  color: var(--ds-color-muted);
+  font-weight: 500;
+}
+.cr-k-facts .cr-es {
+  color: var(--ds-color-ink);
+}
+.cr-k-facts .cr-es .cr-fm {
+  color: var(--ds-color-muted);
+}
+.cr-k-age {
+  display: inline-flex;
+  min-width: 0;
+}
+/* Badges, never pills (the standard's `.age`): 4 corners, the hairline. */
+.cr-k-facts .cr-age {
+  min-height: 1.375rem;
+  padding: 0 0.375rem;
+  border-radius: var(--ds-radius-s);
+  border: var(--ds-line-hair) solid var(--ds-color-line-2);
+  background: none;
+  font-size: var(--fs-13);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.cr-k-facts .cr-age.cr-warn {
+  color: var(--ds-color-warn);
+  border-color: color-mix(in srgb, var(--ds-color-warn) 55%, transparent);
+  background: color-mix(in srgb, var(--ds-color-warn) 9%, transparent);
+}
+.cr-k-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 0.625rem;
+  margin-top: 0.25rem;
+  padding-top: var(--ds-space-1);
+  border-top: var(--ds-line-hair) solid var(--ds-color-line);
+}
+.cr-k-foot .cr-more {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: var(--fs-13);
+  font-weight: 700;
+  color: var(--ds-color-accent);
+}
+.cr-k-foot .cr-more .ico {
+  width: 0.9375rem;
+  height: 0.9375rem;
+  transition: transform var(--ds-motion-fast) var(--ds-ease-out);
+}
+.cr-ocard[data-open] .cr-k-foot .cr-more .ico {
+  transform: rotate(180deg);
+}
+.cr-ocard[data-open] .cr-k-foot .cr-more .cr-lbl-show,
+.cr-ocard:not([data-open]) .cr-k-foot .cr-more .cr-lbl-hide {
+  display: none;
+}
+.cr-faces {
+  display: flex;
+}
+.cr-faces .avatar {
+  width: 1.375rem;
+  height: 1.375rem;
+  margin-left: -0.375rem;
+  font-size: 0.53125rem;
+  border: 0.125rem solid var(--surface);
+}
+.cr-faces .avatar:first-child {
+  margin-left: 0;
+}
+.cr-ocard > .cr-odet {
+  margin: 0 var(--ds-space-2) var(--ds-space-2);
+  padding: 1.125rem 1.25rem;
+  border-radius: var(--ds-radius-m);
+  background: var(--ds-color-surface-2);
+  border: var(--ds-line-hair) solid var(--ds-color-line);
+}
+
+/* ---- 1280 and 1024: the open card's sections stack ------------------------ */
+@container cr-res (max-width: 66.1875rem) {
+  .cr-ocard > .cr-odet {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+@container cr-res (max-width: 49.9375rem) {
+  .cr-ocard > .cr-odet {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "office" "people" "foot";
+  }
+}
+
+/* ---- phone: one card a row, laid out sideways ----------------------------- */
+@container cr-res (max-width: 37.4375rem) {
+  .cr-cgrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cr-cgrid {
+    gap: 0.625rem;
+    margin: 0.5rem 0 0.25rem 0.375rem;
+    padding-left: 0.625rem;
+  }
+  .cr-ctop {
+    padding: 0.75rem 0.75rem 0.625rem 0.875rem;
+  }
+  .cr-k-name {
+    font-size: var(--fs-16);
+    line-height: 1.35;
+  }
+  /* No hover on a phone: the line wraps rather than ends in "…". */
+  .cr-k-spt {
+    flex-wrap: wrap;
+    white-space: normal;
+  }
+  /* The place keeps the line it starts on, after the specialty and its
+     separator, and wraps inside itself (so the separator never starts a
+     line of its own). */
+  .cr-k-where {
+    flex: 1 1 8rem;
+    min-width: 0;
+    overflow-wrap: break-word;
+  }
+  .cr-k-lines .cr-num-cell {
+    min-height: 2.75rem;
+    align-items: center;
+  }
+  .cr-k-lines .cr-k-lead {
+    transform: none;
+  }
+  .cr-ocard > .cr-odet {
+    margin: 0 0.625rem 0.625rem;
+    padding: 1rem 0.875rem;
+    gap: 1.125rem;
+  }
+  .cr-kv {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .cr-kv dt {
+    margin-top: 0.625rem;
+    line-height: 1.125rem;
+  }
+  .cr-kv dt:first-child {
+    margin-top: 0;
+  }
+  .cr-d-link {
+    white-space: normal;
+  }
+  .cr-d-link .cr-t {
+    overflow-wrap: anywhere;
+  }
+  .cr-ptab li {
+    grid-template-columns: 1.75rem minmax(0, 1fr);
+    column-gap: 0.625rem;
+    row-gap: 0;
+    padding: 0.375rem 0.25rem;
+  }
+  .cr-ptab .avatar {
+    grid-row: 1 / span 2;
+  }
+  .cr-p-nm,
+  .cr-p-sp {
+    grid-column: 2;
+    white-space: normal;
+  }
+  .cr-others li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.125rem 0.75rem;
+    padding: 0.5rem 0.5rem 0.5rem 1.75rem;
+  }
+  .cr-others > .cr-o-sum {
+    padding: 0.375rem 0.625rem 0.375rem 0.375rem;
+  }
+  .cr-others .cr-o-why {
+    flex-basis: 100%;
+    padding-left: 1.375rem;
+  }
+  .cr-others .cr-o-ps {
+    grid-column: 1 / -1;
+  }
+  .cr-d-foot .btn {
+    min-height: 2.375rem;
+    padding: 0 0.75rem;
+  }
+}
+
+/* ---- added rules: exceptions 4-5, 7-9 to the port -------------------------
+ * Exception 4's intrinsic sizes are a closed face's CONTENT box (the card's
+ * 1px border sits outside it): 151 - 2 = 149px, 177 - 2 = 175px. */
+.cr-orow:not([data-open]) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 2.5rem;
+}
+.cr-ocard:not([data-open]) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 11.25rem;
+}
+@container cr-res (max-width: 56.1875rem) {
+  .cr-orow:not([data-open]) {
+    contain-intrinsic-size: auto 4rem;
+  }
+}
+@container cr-res (max-width: 37.4375rem) {
+  .cr-ocard:not([data-open]) {
+    contain-intrinsic-size: auto 13.5rem;
+  }
+}
+.cr-orow:hover,
+.cr-orow:focus-within,
+.cr-ocard:hover,
+.cr-ocard:focus-within {
+  content-visibility: visible;
+}
+/* Exception 5: the band writes its own measured height to
+ * --cr-band-h on its group box (GroupBand, ResizeObserver). */
+.cr-gband,
+.cr-gband :is(a, button) {
+  scroll-margin-top: var(--cr-colh, 0rem);
+}
+.cr-orow,
+.cr-orow :is(a, button, [role="button"]),
+.cr-ocard,
+.cr-ocard :is(a, button, [role="button"]) {
+  scroll-margin-top: calc(var(--cr-band-h, 3.5rem) + var(--cr-colh, 0rem) + 0.5rem);
+}
+/* Exception 7: a closed card keeps one height
+ * whatever it holds -- each line keeps the height the full card gives it
+ * (the facts line, a number's line, the foot), also when a part is
+ * missing. */
+.cr-k-foot .cr-more {
+  min-height: 1.375rem;
+}
+/* Exception 9: under 900 inside, the New patients and Ages cells are
+ * flex boxes, so their chips set the line's height (no inline line box
+ * around a 22px chip): two lines a row at 52px. */
+@container cr-res (max-width: 56.1875rem) {
+  .cr-c-np,
+  .cr-c-age {
+    display: flex;
+    align-items: center;
+  }
+}
+/* Exception 8: on a phone the band's right side wraps under the name;
+ * its lines sit at the right edge, as the mock-up draws them. */
+@container cr-res (max-width: 37.4375rem) {
+  .cr-g-right {
+    justify-content: flex-end;
+  }
+}
+
+/* ---- the NPI on a phone ---------------------------------------------------
+ * The people lines stack (above), and the NPI sits under the name and
+ * specialty (the mock-up's `res` query). Last in the file so
+ * it wins the ties with the narrower-people-column query above. */
+@container cr-res (max-width: 37.4375rem) {
+  .cr-ptab.cr-npi li {
+    grid-template-columns: 1.75rem minmax(0, 1fr);
+  }
+  .cr-ptab.cr-npi li.cr-no-npi .cr-p-sp {
+    grid-column: 2;
+  }
+  .cr-ptab.cr-npi .cr-p-npi {
+    grid-column: 2;
+    grid-row: auto;
+    justify-self: start;
+    margin: 0;
+  }
+}
+
+/* ---- Search's page, counts and the card's check ---------------------------
+ * Search takes the page's full column at a desk, so the rows get the widths
+ * the design gives each screen (1536 adds Spanish, 1920 the Tags
+ * column); the page's title follows it so the two left edges stay one. The
+ * finder section marks Search's page (its root keeps the bare `page` class). */
+.page:has(> section[data-tour="finder"]) {
+  width: 100%;
+}
+main:has(.page > section[data-tour="finder"]) .page-head {
+  width: 100%;
+}
+/* A filter's count on the empty directory: " · 312 offices". */
+.cr-chip-n {
+  font-weight: 500;
+  color: var(--ds-color-muted);
+  white-space: nowrap;
+}
+.cr-chip-n b {
+  font-weight: 700;
+  color: var(--ds-color-ink);
+}
+/* A card's Last checked, at the start of its foot: the seal and the day. */
+.cr-k-ck {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+}
+.cr-k-ck .cr-c-seal {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+}
+.cr-k-ck .cr-ckd {
+  font-size: var(--fs-13);
+}
+/* Short screens (the mock-up's `.short`: 768
+   tall or less at a desk -- 1366x768, 1280x720, 1024x768): Search's title
+   row leaves the screen (its h1 stays, for a screen reader: the page keeps
+   its one h1) and Recent, Saved and Save this search end the results bar
+   (Search.tsx draws them there). At 1280 and narrower Recent and Saved show
+   as their icons -- their names stay their accessible names, and Saved
+   keeps its count. */
+@media (min-width: 761px) and (max-height: 800px) {
+  main:has(.page > section[data-tour="finder"]) .page-head {
+    position: absolute;
+    top: 0;
+    left: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+  /* The title itself says it is not drawn: the row's
+     opacity is not the h1's own computed opacity, so the layout check read
+     the hidden "Find an office" as text over the filters' "Office or
+     doctor" (1024x768, 1280x720, 1366x768). */
+  main:has(.page > section[data-tour="finder"]) .page-head .page-title {
+    opacity: 0;
+  }
+}
+/* The results bar keeps to one line on a short screen (1366x768,
+   1280x720), as the mock-up's `.short .rd-bar` does:
+   List | Cards leaves the bar (`.seg + .seg`; the remembered layout still
+   applies), "Show results" stays the switch's name only, and Recent and
+   Saved show as their icons at every short width. */
+@media (min-width: 761px) and (max-height: 800px) {
+  .page [data-tour="results-layout"] {
+    display: none !important;
+  }
+  /* The bar's own gaps close to the mock-up's 8 (`.rd-bar` gap --s1),
+     16 between the count side and the switches (layer: components, so the
+     page's utility gaps are outranked here only). */
+  .cr-bar {
+    column-gap: var(--ds-space-2) !important;
+  }
+  .cr-bar > .cr-bar-r {
+    column-gap: var(--ds-space-1) !important;
+  }
+  /* The switch keeps "Show results" as its name. */
+  .page [data-tour="results-view"] > .cr-view-l {
+    display: none;
+  }
+  .page .cr-tools :is([data-search-tool="recent"], [data-search-tool="saved"]) {
+    font-size: 0;
+    gap: 0.375rem;
+  }
+  .page .cr-tools [data-search-tool="recent"] .chev,
+  .page .cr-tools [data-search-tool="saved"] .chev {
+    display: none;
+  }
+}
+/* 1280 and narrower, short: Save this search shows "Save" (its name stays
+   whole), so Every office's bar -- the count, Sort, Columns, the switch and
+   the three tools -- still keeps to one line at 1280x720. */
+@media (min-width: 761px) and (max-width: 1300px) and (max-height: 800px) {
+  .cr-tools [data-search-tool="save"] {
+    position: relative;
+  }
+  .cr-tools .cr-save-rest {
+    /* Out of the line, still read out: opacity, as the short screen's
+       title row does (a 1 px clip reads as cut text to the layout check). */
+    position: absolute;
+    top: 0;
+    left: 0;
+    opacity: 0;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+}
+
+/* ---- Search's title row ---------------------------------------------------
+ * "Find an office" with Recent, Saved and Save this search at its end (the
+ * mock-up's `.rd-head`): the shell's title row turns into a flex line on
+ * Search only; on a phone the three wrap under the title, side by side. */
+main:has(.page > section[data-tour="finder"]) .page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-1) var(--ds-space-2);
+}
+main:has(.page > section[data-tour="finder"]) .page-head .page-title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.cr-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-1);
+  min-width: 0;
+}
+.cr-tools-rs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-1);
+  min-width: 0;
+}
+/* A phone: one line under the title -- Recent and Saved as their icons
+   (their names stay their accessible names; Saved keeps its count), then
+   Save this search across the rest. */
+@media (max-width: 760px) {
+  .page-head > .cr-tools {
+    flex: 1 1 100%;
+    flex-wrap: nowrap;
+  }
+  .page-head > .cr-tools > .cr-tools-rs {
+    flex: none;
+    flex-wrap: nowrap;
+  }
+  .page-head > .cr-tools :is([data-search-tool="recent"], [data-search-tool="saved"]) {
+    width: auto;
+    font-size: 0;
+    gap: 0.375rem;
+  }
+  .page-head > .cr-tools :is([data-search-tool="recent"], [data-search-tool="saved"]) .chev {
+    display: none;
+  }
+  .page-head > .cr-tools > :last-child:not(.cr-tools-rs),
+  .page-head > .cr-tools > :last-child:not(.cr-tools-rs) .btn {
+    flex: 1 1 auto;
+    width: 100%;
+  }
+  /* With a search on, the phone's title leaves the screen (the phone
+     mock-up draws none; the bar's Search tab and the fax
+     row say where you are) and stays the page's h1 for a screen reader, so
+     the first result reaches the first screen. */
+  main:has(.page > section[data-tour="finder"][data-searching]) .page-head .page-title {
+    /* Out of the line, still read out: opacity, as the short screen's
+       title row does (a 1 px clip reads as cut text to the layout check). */
+    position: absolute;
+    top: 0;
+    left: 0;
+    opacity: 0;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+  /* "Save" on the line, "this search" kept for a
+     screen reader, so the button never takes two lines (360, 125 % text). */
+  .cr-tools [data-search-tool="save"] {
+    position: relative;
+    white-space: nowrap;
+  }
+  .cr-tools .cr-save-rest {
+    /* Out of the line, still read out: opacity, as the short screen's
+       title row does (a 1 px clip reads as cut text to the layout check). */
+    position: absolute;
+    top: 0;
+    left: 0;
+    opacity: 0;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+}
+
+/* ---- the intake form ------------------------------------------------------
+ * The design system's "The intake form" and the mock-up's `.rd-form`, value
+ * for value: one box, 6 corners, the 1.5 form edge, on the surface; its
+ * cells on hairlines, each a paper form's box -- the label (13, 600, muted)
+ * on top, the value (16) under it, a chevron at the right. A chosen value is
+ * bold after a green tick. Under the cells, a row of plain outline
+ * checkboxes with Clear all at its end. The cells follow the form's own
+ * width (container `ff`):
+ *   860 and up   one row: the name 1.3, Specialty 1.3, Tags .9, Insurance
+ *                1.8, Town or county 1, Patient's age 1 (near the mock-up's
+ *                widths; Tags beside Specialty)
+ *   520 to 859   three a row
+ *   under 520    two a row; the name and a chosen value take the whole
+ *                row, and the checkboxes stack one to a line (a phone)
+ * The hover tone appears with no transition: only transform and opacity
+ * move (the tick's opacity, at the tap time). */
+.ff-form {
+  container: ff / inline-size;
+  min-width: 0;
+  border: var(--ds-line-strong) solid var(--ds-color-form);
+  border-radius: var(--ds-radius-m);
+  background: var(--ds-color-surface);
+}
+.ff-cells {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  border-bottom: var(--ds-line-hair) solid var(--ds-color-line-2);
+}
+.ff-form[data-cells="6"] .ff-cells {
+  /* Nearly the mock-up's widths (1.4 1.1 2.2 1 1 .8): Specialty a little
+     wider and Insurance a little narrower, so a chosen specialty reads whole
+     at 1280 while no plan is set. Its order:
+     the name, Specialty, Tags, Insurance, Town or county, Patient's age --
+     Tags beside Specialty, each field at its own width. */
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.3fr) minmax(0, 0.9fr) minmax(0, 1.8fr) minmax(0, 1fr) minmax(0, 1fr);
+}
+.ff-form[data-cells="5"] .ff-cells {
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr);
+}
+.ff-cell {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  border-right: var(--ds-line-hair) solid var(--ds-color-line-2);
+}
+.ff-cell:last-child {
+  border-right: 0;
+}
+.ff-cell:first-child,
+.ff-cell:first-child .ff-seg {
+  border-top-left-radius: calc(var(--ds-radius-m) - 1.5px);
+}
+.ff-cell:last-child,
+.ff-cell:last-child .ff-seg {
+  border-top-right-radius: calc(var(--ds-radius-m) - 1.5px);
+}
+/* The cell's own box: the picker's trigger fills it. */
+.ff-cell > div {
+  display: flex;
+  width: 100%;
+}
+.ff-seg {
+  position: relative;
+  display: grid;
+  align-content: center;
+  gap: 0.125rem;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--ds-size-field);
+  padding: 0.375rem 1.75rem 0.375rem var(--ds-space-1h);
+  border: 0;
+  background: var(--ds-color-surface);
+  color: var(--ds-color-ink);
+  text-align: left;
+  cursor: pointer;
+}
+.ff-seg:hover,
+.ff-seg[aria-expanded="true"] {
+  background: var(--ds-color-surface-2);
+}
+.ff-seg[aria-expanded="true"] {
+  box-shadow: inset 0 calc(var(--ds-line-rule) * -1) 0 var(--ds-color-accent);
+}
+.ff-l {
+  display: block;
+  min-width: 0;
+  /* The label line sits above the chevron: it may run a little past the
+     value's room ("Town or county" whole at 1280). */
+  margin-right: -0.75rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-13);
+  font-weight: 600;
+  line-height: var(--ds-type-lh-ui);
+  color: var(--ds-color-muted);
+}
+.ff-v {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-1);
+  min-width: 0;
+  font-size: var(--fs-16);
+  font-weight: 400;
+  line-height: var(--ds-type-lh-ui);
+  white-space: nowrap;
+  color: var(--ds-color-muted);
+}
+.ff-vt {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+[data-set] > div > .ff-seg .ff-v,
+.ff-cell[data-set] .ff-v {
+  font-weight: 650;
+  color: var(--ds-color-ink);
+}
+.ff-tick {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  border: var(--ds-line-strong) solid var(--ds-color-accent);
+  border-radius: var(--ds-radius-xs);
+  color: var(--ds-color-accent);
+}
+.ff-tick .ico {
+  width: 0.75rem;
+  height: 0.75rem;
+  stroke-width: 3.2;
+}
+.ff-dd {
+  position: absolute;
+  top: 50%;
+  right: 0.625rem;
+  width: 1rem;
+  height: 1rem;
+  margin-top: -0.5rem;
+  color: var(--ds-color-muted);
+  pointer-events: none;
+}
+/* A chosen cell's clear: a small square button where the chevron sits. */
+.ff-x {
+  position: absolute;
+  top: 50%;
+  right: 0.375rem;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-top: -0.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ds-radius-s);
+  background: none;
+  color: var(--ds-color-muted);
+  cursor: pointer;
+}
+.ff-x:hover {
+  background: var(--ds-color-line);
+  color: var(--ds-color-ink);
+}
+/* The name cell: its label line (with the Search by choice at its end) over
+   the glyph and the box; focused, the accent's inset edge and soft ring. */
+.ff-name {
+  display: grid;
+  align-content: center;
+  gap: 0.125rem;
+  min-height: var(--ds-size-field);
+  padding: 0.25rem var(--ds-space-1) 0.375rem var(--ds-space-1h);
+  background: var(--ds-color-surface);
+}
+.ff-name:focus-within {
+  z-index: 2;
+  box-shadow: inset 0 0 0 2px var(--ds-color-accent), 0 0 0 4px var(--ds-color-accent-soft);
+}
+.ff-name-l {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-1);
+  /* Not the label's -0.75rem (`.ff-l`): the Search by control stays inside
+     the cell's own padding, so its chevron has the same inset as the glyph
+     at the other end. */
+  margin-right: 0;
+  overflow: visible;
+}
+.ff-name-t {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ff-by {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+  min-height: 1.25rem;
+  padding: 0 0.25rem;
+  border: 0;
+  border-radius: var(--ds-radius-s);
+  background: none;
+  font-size: var(--fs-12);
+  font-weight: 600;
+  color: var(--ds-color-muted);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ff-by:hover,
+.ff-by[aria-expanded="true"] {
+  background: var(--ds-color-surface-2);
+  color: var(--ds-color-ink);
+}
+.ff-name-v {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-1);
+  min-width: 0;
+  color: var(--ds-color-muted);
+}
+.ff-name-g {
+  flex: none;
+  width: 1rem !important;
+  height: 1rem !important;
+}
+.ff-name-in {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 1.5rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: var(--fs-16);
+  font-weight: 600;
+  line-height: var(--ds-type-lh-ui);
+  color: var(--ds-color-ink);
+  text-overflow: ellipsis;
+  outline: none;
+  box-shadow: none;
+}
+.ff-name-in:focus-visible {
+  outline: none !important;
+}
+.ff-name-in::placeholder {
+  color: var(--ds-color-muted);
+  font-weight: 400;
+  opacity: 1;
+}
+.ff-name-in:placeholder-shown::-webkit-search-cancel-button {
+  display: none;
+}
+/* The checkbox row: the toggles, then Clear all and the page's actions. */
+.ff-checks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-1) var(--ds-space-3);
+  min-height: var(--ds-space-6);
+  padding: var(--ds-space-0h) var(--ds-space-1h);
+}
+.ff-tgl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--ds-space-3);
+  min-width: 0;
+}
+.ff-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-1);
+  margin-left: auto;
+}
+.ff-clear {
+  min-height: 2rem;
+  font-size: var(--fs-15);
+  font-weight: 650;
+}
+.ff-chk {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-1);
+  min-height: 2.25rem;
+  max-width: 100%;
+  padding: 0 0.25rem 0 0;
+  border: 0;
+  border-radius: var(--ds-radius-s);
+  background: none;
+  font-size: var(--fs-15);
+  font-weight: 500;
+  color: var(--ds-color-ink);
+  text-align: left;
+  cursor: pointer;
+}
+.ff-chk-t {
+  min-width: 0;
+}
+/* A checkbox's count on the empty directory ("Taking new patients · 678
+   offices"): the words and the count are two pieces of one wrapping line,
+   the count never broken. Where the count has to take a line of its own
+   (390 at 125 % text), it starts that line at the label's left edge and its
+   dot, drawn in the gap before it, falls outside the clip: no line starts
+   with "·". */
+.ff-chk-t:has(> .cr-chip-n) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.75em;
+  overflow-x: clip;
+}
+/* The "·" before the count is read but not drawn (an sr-only span in
+   ChipCount) and the space after it, starting the count's line, is dropped,
+   so the count's box starts at its digits and never crosses the clip; the dot on screen is drawn in the gap before it, unread (the `/ ''`
+   alt text), and on a line of its own it falls outside the clip (a second
+   count, "· 233 not recorded", wraps on a phone). Same place as before: 0.51em before the
+   digits, the middle of the 0.75em gap. */
+.ff-chk-t > .cr-chip-n {
+  position: relative;
+}
+.ff-chk-t > .cr-chip-n::before {
+  content: '·' / '';
+  position: absolute;
+  left: -0.51em;
+}
+.ff-box {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  border: var(--ds-line-strong) solid var(--ds-color-form);
+  border-radius: var(--ds-radius-xs);
+  background: var(--ds-color-surface);
+  color: var(--ds-color-accent);
+}
+.ff-box .ico {
+  width: 0.8125rem;
+  height: 0.8125rem;
+  stroke-width: 3;
+  opacity: 0;
+  transition: opacity var(--ds-motion-tap) var(--ds-ease-out);
+}
+.ff-box.ff-on {
+  border-color: var(--ds-color-accent);
+}
+.ff-box.ff-on .ico {
+  opacity: 1;
+}
+@media (hover: hover) {
+  .ff-chk:hover .ff-box {
+    border-color: var(--ds-color-accent);
+  }
+}
+.ff-chkm {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+  max-width: 100%;
+}
+.ff-chk-dd {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ds-radius-s);
+  background: none;
+  color: var(--ds-color-muted);
+  cursor: pointer;
+}
+.ff-chk-dd .ico {
+  width: 0.875rem;
+  height: 0.875rem;
+  transition: transform var(--ds-motion-fast) var(--ds-ease-out);
+}
+.ff-chk-dd[aria-expanded="true"] .ico {
+  transform: rotate(180deg);
+}
+.ff-chk-dd:hover,
+.ff-chk-dd[aria-expanded="true"] {
+  background: var(--ds-color-surface-2);
+  color: var(--ds-color-ink);
+}
+/* 520 to 859 (a 1024 screen): three cells a row. */
+@container ff (max-width: 53.6875rem) {
+  .ff-form[data-cells] .ff-cells {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .ff-form[data-cells] .ff-cell {
+    border-right: var(--ds-line-hair) solid var(--ds-color-line-2);
+    border-bottom: var(--ds-line-hair) solid var(--ds-color-line-2);
+  }
+  .ff-form[data-cells] .ff-cell:nth-child(3n) {
+    border-right: 0;
+  }
+  .ff-form[data-cells] .ff-cells > .ff-cell:nth-last-child(-n + 3) {
+    border-bottom: 0;
+  }
+  .ff-form[data-cells] .ff-cell:last-child,
+  .ff-form[data-cells] .ff-cell:last-child .ff-seg {
+    border-top-right-radius: 0;
+  }
+  .ff-form[data-cells] .ff-cell:nth-child(3),
+  .ff-form[data-cells] .ff-cell:nth-child(3) .ff-seg {
+    border-top-right-radius: calc(var(--ds-radius-m) - 1.5px);
+  }
+}
+/* Under 520 (a phone): two a row. The name and a chosen value take the
+   whole row, so a value reads whole without a hover; the gaps a wide cell
+   leaves are filled by the next one (dense), the line between two cells is
+   the 1 px gap over the hairline ground. The checkboxes stack one to a
+   line, each a 44 target, with Clear all under them at the right. */
+@container ff (max-width: 32.4375rem) {
+  .ff-form[data-cells] .ff-cells {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: row dense;
+    column-gap: 1px;
+    background: linear-gradient(var(--ds-color-line-2), var(--ds-color-line-2)) 50% 0 / 1px 100% no-repeat;
+  }
+  .ff-form[data-cells] .ff-cell {
+    border-right: 0;
+    border-bottom: var(--ds-line-hair) solid var(--ds-color-line-2);
+    border-radius: 0;
+  }
+  .ff-form[data-cells] .ff-cell .ff-seg {
+    border-radius: 0;
+  }
+  .ff-form[data-cells] .ff-cells > .ff-cell:last-child {
+    border-bottom: 0;
+  }
+  .ff-form[data-cells] .ff-cells > .ff-name,
+  .ff-form[data-cells] .ff-cells > .ff-cell[data-set] {
+    grid-column: 1 / -1;
+  }
+  .ff-form[data-cells] .ff-cells > .ff-name {
+    border-radius: calc(var(--ds-radius-m) - 1.5px) calc(var(--ds-radius-m) - 1.5px) 0 0;
+  }
+  .ff-seg,
+  .ff-name {
+    min-height: 3.25rem;
+  }
+  .ff-l {
+    white-space: normal;
+    overflow: visible;
+    text-wrap: balance;
+  }
+  .ff-name-l {
+    white-space: nowrap;
+  }
+  /* The checkboxes take the row's whole width, so
+     "Taking new patients" never wraps beside Clear all (it did at 390 with
+     125 % text). Clear all ends the last line, at the right, beside the
+     shortest checkbox; the lines stay 44 targets. */
+  .ff-checks {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 0 var(--ds-space-1);
+    padding: 0 var(--ds-space-1) 0 var(--ds-space-1h);
+  }
+  .ff-tgl {
+    flex-direction: column;
+    grid-row: 1;
+    grid-column: 1 / -1;
+    align-items: flex-start;
+    gap: 0;
+  }
+  .ff-chk {
+    min-height: 2.75rem;
+  }
+  /* The last checkbox leaves Clear all its room. Clear all (`.ff-acts`) is
+     the only thing that can follow the checkboxes in the row, so "not the
+     last child" says it is there. Written as
+     `.ff-checks:has(> .ff-acts) .ff-tgl > :last-child`, a :has() before a
+     bare :last-child, the browser answered every change anywhere in
+     <main> -- a picker opening, each frame of its rows -- by restyling the
+     whole of <main> (247 to 311 elements a frame; 65 to 77 without it).
+     No :has() here, ever (compact.intakeForm.css.test.ts). */
+  .ff-checks > .ff-tgl:not(:last-child) > :last-child {
+    max-width: calc(100% - 5.5rem);
+  }
+  .ff-acts {
+    grid-row: 1;
+    grid-column: 2;
+    position: relative;
+    z-index: 1;
+    min-height: 2.75rem;
+    margin-left: 0;
+  }
+}
+
+/* ---- the phone's folded form ----------------------------------------------
+ * The phone mock-up (`.ph-filters`, `.ph-set`): with a search on, the
+ * form keeps its name box and folds the rest into one line -- "Filters N"
+ * (a 32 secondary button with the sliders mark), then each value that is
+ * set after its tick, on a hairline badge -- so the first result is on the
+ * first screen at 360x780. "Filters" opens the whole form again (and closes
+ * it). Only where the form is two cells a row; never while the tour runs
+ * (its steps point into the cells). */
+.ff-fold {
+  display: none;
+}
+@container ff (max-width: 32.4375rem) {
+  .ff-fold {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ds-space-1);
+    padding: var(--ds-space-1) var(--ds-space-1h);
+  }
+  .ff-form:not([data-folded]) .ff-fold {
+    border-bottom: var(--ds-line-hair) solid var(--ds-color-line-2);
+  }
+  .ff-fold-b {
+    min-height: var(--ds-size-touch);
+    gap: 0.375rem;
+  }
+  .ff-fold-b b {
+    font-weight: 700;
+  }
+  .ff-set {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 2rem;
+    padding: 0 0.625rem 0 0.5rem;
+    border: var(--ds-line-hair) solid var(--ds-color-line-2);
+    border-radius: var(--ds-radius-xs);
+    font-size: var(--fs-14);
+    font-weight: 600;
+    color: var(--ds-color-ink);
+  }
+  .ff-set .ff-tick {
+    width: 0.875rem;
+    height: 0.875rem;
+  }
+  .ff-set .ff-tick .ico {
+    width: 0.625rem;
+    height: 0.625rem;
+  }
+  .ff-set-t {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  :root:not([data-touring]) .ff-form[data-folded] .ff-cells > :not(.ff-name),
+  :root:not([data-touring]) .ff-form[data-folded] .ff-checks {
+    display: none;
+  }
+  :root:not([data-touring]) .ff-form[data-folded] .ff-cells > .ff-name {
+    border-bottom: 0;
+  }
+}
+
+/* ---- the row's quiet parts and motion -------------------------------------
+ * At a desk the phone's copy button waits for the row's hover or
+ * focus, drawn over the number's end on the surface, so the Phone column
+ * keeps to the number. A value the office has no answer on file
+ * for says "Not recorded" in the muted ink. The two motion
+ * moments the row owns -- the "Copied" stamp pressing onto the fax line
+ * (the design system's motion "stamp": 260 ms in, rests 1.5 s, fades) and the
+ * re-sort (resort.ts: leaving rows slide out in 160 ms, the rest glide,
+ * arriving rows come in 34 ms apart, eight at most). Transform and opacity
+ * only; none of it plays under reduced motion. */
+@container cr-res (min-width: 56.25rem) {
+  .cr-oline .cr-c-ph {
+    position: relative;
+  }
+  .cr-oline .cr-c-ph .cr-cp {
+    position: absolute;
+    top: 50%;
+    right: -0.25rem;
+    margin-top: -0.75rem;
+    background: var(--ds-color-surface);
+    opacity: 0;
+    transition: opacity var(--ds-motion-fast) var(--ds-ease-out);
+  }
+  .cr-oline:hover .cr-c-ph .cr-cp,
+  .cr-oline:focus-within .cr-c-ph .cr-cp {
+    opacity: 1;
+  }
+}
+.cr-oline .cr-none {
+  font-size: var(--fs-13);
+  font-weight: 400;
+  color: var(--ds-color-muted);
+  white-space: nowrap;
+}
+.cr-press,
+.cr-num-cell {
+  position: relative;
+}
+/* In a card the number ends the line: the stamp lands on the leader before it. */
+.cr-k-lines .cr-stamp {
+  top: 0;
+  right: 8.25rem;
+}
+/* The stamp lands on the leader just before the number, so it never covers
+   a digit or rides past the row. */
+.cr-stamp {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  right: calc(100% + 0.25rem);
+  padding: 0.0625rem 0.4375rem;
+  border: var(--ds-line-strong) solid var(--ds-color-accent);
+  border-radius: var(--ds-radius-s);
+  background: var(--ds-color-surface);
+  color: var(--ds-color-accent);
+  font-size: var(--fs-12);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: rotate(-6deg);
+  animation: cr-stamp 1820ms var(--ds-ease-out) both;
+}
+/* Where the row's leader is shorter than the stamp, the stamp lifts above
+   the number's end (faceParts `liftStampOffText`): its bottom edge at the digits' top, clear of the town before it
+   and of the number in the row above. */
+.cr-oline .cr-stamp[data-lift] {
+  top: -1.125rem;
+  right: 0;
+}
+/* The first row's lifted stamp reaches the column heads' band: its row
+   draws over the sticky heads (4) while the stamp rests, never under them. */
+.cr-oline:has(> .cr-c-fx .cr-stamp[data-lift]) {
+  z-index: 5;
+}
+@keyframes cr-stamp {
+  0% { opacity: 0; transform: rotate(-6deg) scale(1.6); }
+  11% { opacity: 1; transform: rotate(-6deg) scale(0.94); }
+  15% { transform: rotate(-6deg) scale(1); }
+  84% { opacity: 1; transform: rotate(-6deg) scale(1); }
+  100% { opacity: 0; transform: rotate(-6deg) scale(1); }
+}
+.cr-stamp.cr-still {
+  animation: none;
+}
+[data-cr-arrive] {
+  animation: cr-arrive var(--ds-motion-base) var(--ds-ease-out) both;
+  animation-delay: calc(var(--cr-i, 0) * var(--ds-motion-stagger));
+}
+@keyframes cr-arrive {
+  from { opacity: 0; transform: translateY(0.375rem); }
+  to { opacity: 1; transform: none; }
+}
+[data-cr-leave] {
+  pointer-events: none;
+  animation: cr-leave var(--ds-motion-fast) var(--ds-ease-out) forwards;
+}
+@keyframes cr-leave {
+  to { opacity: 0; transform: translateX(-0.75rem); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cr-stamp,
+  [data-cr-arrive],
+  [data-cr-leave] {
+    animation: none;
+  }
+}
+
+/* ---- the empty search -----------------------------------------------------
+ * The mock-up's "Empty search": a grey folder tab over the empty file
+ * ("No offices match", 0), the search in words as a 22 heading,
+ * one muted line, the filters to take off as secondary buttons with their
+ * counts, and Add an office under a hairline. No green button. */
+.cr-empty {
+  margin-top: var(--ds-space-1);
+}
+.cr-empty-band {
+  position: static;
+  cursor: default;
+  border-bottom-color: var(--ds-color-line-2);
+}
+.cr-ftab.cr-loose {
+  box-shadow: inset 0 var(--ds-line-cap) 0 var(--ds-color-line-2);
+}
+.cr-empty-band .cr-ftab-t {
+  font-size: var(--fs-17);
+  font-weight: 700;
+  letter-spacing: -0.012em;
+}
+.cr-empty-body {
+  max-width: 45rem;
+  padding: var(--ds-space-4) var(--ds-space-1) var(--ds-space-3);
+}
+.cr-empty-h {
+  margin: 0;
+  font-size: var(--fs-22);
+  font-weight: 700;
+  letter-spacing: var(--ds-type-track-title);
+  line-height: var(--ds-type-lh-title);
+  color: var(--ds-color-ink);
+  text-wrap: balance;
+}
+.cr-empty-p {
+  margin: var(--ds-space-1) 0 0;
+  font-size: var(--fs-15);
+  color: var(--ds-color-muted);
+}
+.cr-empty-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-1);
+  margin: var(--ds-space-2) 0 0;
+}
+.cr-empty-acts .n {
+  font-weight: 500;
+  color: var(--ds-color-muted);
+}
+.cr-empty-acts .n b {
+  font-weight: 700;
+  color: var(--ds-color-ink);
+  font-variant-numeric: tabular-nums;
+}
+/* The mock-up's `.em-add`: under a hairline, the line with
+   Add an office as its green link, then the hint, 4 under it. */
+.cr-empty-add {
+  padding: var(--ds-space-2) var(--ds-space-1);
+  border-top: var(--ds-line-hair) solid var(--ds-color-line);
+  font-size: var(--fs-15);
+  color: var(--ds-color-muted);
+}
+.cr-empty-add p {
+  margin: 0;
+}
+.cr-addlink {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 650;
+  color: var(--ds-color-accent);
+  cursor: pointer;
+}
+.cr-addlink:hover {
+  text-decoration: underline;
+}
+.cr-empty-add .cr-empty-hint {
+  margin-top: 0.25rem;
+  font-size: var(--fs-13);
+}
+@media (max-height: 800px) and (min-width: 761px) {
+  .cr-empty-body {
+    padding-top: var(--ds-space-3);
+  }
+}
+/* The start page's mark sits on the middle of the title's first line, not
+   its top: Icon draws `.icon`, which the design system's
+   `.es-title .ico` rule never reached. */
+.page > [data-tour="results"] > .es > .es-title > .icon {
+  margin-top: calc((1lh - var(--icon-md)) / 2);
+}
+
+/* "Not recorded": a column says it alone; the muted
+   line of a 1024 or phone row names the fact ("Insurance not recorded"). */
+.cr-nr-n {
+  display: none;
+}
+@container cr-res (max-width: 56.1875rem) {
+  .cr-nr-d {
+    display: none;
+  }
+  .cr-nr-n {
+    display: inline;
+  }
+}
+.cr-num-cell .cr-v-none,
+.cr-c-fx .cr-v-none {
+  font-size: var(--fs-13);
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--ds-color-muted);
+}
+
+/* ---- Search on a phone ----------------------------------------------------
+ * The design system's phone search steps and the phone mock-up
+ * (`.sheet`, `.pc-t`, `.tap`), value for value:
+ *   - a picker's search box is the design system's `.pop-search` at every width
+ *     (the 1.5 form edge, 6 corners; it had 12, which only a phone sheet
+ *     may have);
+ *   - on a phone each filter opens as the bottom sheet (PickerSheet): the
+ *     flat wash, the surface sheet with its 2 px green top rule and 12
+ *     corners, the grab mark, the field's name and a 44 Close, a 48 search
+ *     box and 48 rows at 17, clear of the home bar; only its list scrolls;
+ *   - with a search on, the folded form is the one "Filters N" line;
+ *   - a card's fax and phone are its two big targets, side by side: "Fax ·
+ *     tap to copy" (the 1.5 form edge) and "Call", each a 48 box that is
+ *     wholly the control. The facts come before them, as the mock-up draws.
+ * Only transform and opacity move; reduced motion stills it all (base.css). */
+.ff-psearch {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-1);
+  min-height: var(--ds-size-control);
+  margin: 0.25rem 0.25rem 0.375rem;
+  padding: 0 0.625rem;
+  border: var(--ds-line-strong) solid var(--ds-color-form);
+  border-radius: var(--ds-radius-m);
+  background: var(--ds-color-surface);
+  color: var(--ds-color-muted);
+  font-size: var(--fs-15);
+}
+.ff-psearch .ico {
+  flex: none;
+  width: 0.9375rem;
+  height: 0.9375rem;
+}
+.ff-psearch input {
+  align-self: stretch;
+  color: var(--ds-color-ink);
+  font-size: inherit;
+}
+.ff-psearch input::placeholder {
+  color: var(--ds-color-muted);
+}
+.ff-psearch:focus-within {
+  border-color: var(--ds-color-accent);
+  box-shadow: 0 0 0 4px var(--ds-color-accent-soft);
+}
+
+/* The bottom sheet. */
+.psheet-root {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+}
+.psheet-wash {
+  position: absolute;
+  inset: 0;
+  background: var(--ds-color-scrim);
+  touch-action: none;
+  animation: psheet-fade var(--ds-motion-base) var(--ds-ease-out) both;
+}
+.psheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  height: 62dvh;
+  max-height: calc(100dvh - 3.5rem);
+  border-top: var(--ds-line-rule) solid var(--ds-color-accent);
+  border-radius: var(--ds-radius-xl) var(--ds-radius-xl) 0 0;
+  background: var(--ds-color-surface);
+  box-shadow: var(--ds-elev-float);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  outline: none;
+  animation: psheet-rise var(--ds-motion-mid) var(--ds-ease-out) both;
+}
+.psheet[data-fit] {
+  height: auto;
+}
+.psheet-grab {
+  flex: none;
+  align-self: center;
+  width: 2.5rem;
+  height: 0.25rem;
+  margin: var(--ds-space-1) 0 0.25rem;
+  border-radius: var(--ds-radius-xs);
+  background: var(--ds-color-line-2);
+}
+.psheet-h {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-1);
+  padding: 0.25rem var(--ds-space-1) var(--ds-space-1) var(--ds-space-2);
+}
+.psheet-h h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--fs-19);
+  font-weight: 700;
+  line-height: var(--ds-type-lh-ui);
+  color: var(--ds-color-ink);
+}
+.psheet-h .psheet-x {
+  width: var(--ds-size-touch);
+  height: var(--ds-size-touch);
+}
+.psheet-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0 var(--ds-space-1) var(--ds-space-1);
+}
+/* The list runs the sheet's whole width, so a row's own 16 starts its
+   words, as the phone mock-up's `.sheet-list .mi`. */
+.psheet-body > .ff-plist {
+  margin-inline: calc(var(--ds-space-1) * -1);
+}
+.psheet-body > :not(.ff-plist) {
+  flex: none;
+}
+.psheet .ff-psearch {
+  min-height: var(--ds-size-phoneTap);
+  margin: 0 var(--ds-space-1) var(--ds-space-1);
+  font-size: var(--fs-17);
+}
+.psheet .ff-psearch .ico {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+.psheet .opt {
+  min-height: var(--ds-size-phoneTap);
+  font-size: var(--fs-17);
+}
+/* The other controls a sheet holds take the phone's 44 (the Patient's age
+   box and its years | months, the Tags type row); the age box's own height
+   is a utility, so it is marked important. */
+.psheet .input {
+  min-height: var(--ds-size-phoneTap) !important;
+}
+.psheet :is(.seg button, .btn, .tyrow .tag) {
+  min-height: var(--ds-size-touch);
+}
+.psheet .tyrow .tag {
+  min-width: var(--ds-size-touch);
+  justify-content: center;
+}
+/* A phone sheet never shows a dead button: a
+   picker's Clear waits until there is something to clear. */
+.psheet button[aria-label^="Clear"]:disabled {
+  display: none;
+}
+/* The sheet's head names the field; a picker's own small head would say it twice. */
+.psheet .pop-h {
+  display: none;
+}
+@keyframes psheet-rise {
+  from { transform: translateY(100%); }
+  to { transform: none; }
+}
+@keyframes psheet-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* The folded form is its one line; the name box stays only while it holds a
+   name. A chosen cell's clear is a 44 target on a phone. */
+@container ff (max-width: 32.4375rem) {
+  :root:not([data-touring]) .ff-form[data-folded]:not([data-keep-lead]) .ff-cells {
+    display: none;
+  }
+  /* The tour sees the whole form, so the fold's line would say it twice. */
+  :root[data-touring] .ff-fold {
+    display: none;
+  }
+  .ff-x {
+    right: 0;
+    width: var(--ds-size-touch);
+    height: var(--ds-size-touch);
+    margin-top: calc(var(--ds-size-touch) / -2);
+  }
+  .ff-seg.ff-clearable {
+    padding-right: 3rem;
+  }
+}
+
+/* A group band's Group details and pencil: their own pair only on a phone. */
+.cr-g-acts {
+  display: contents;
+}
+
+/* A card's two targets. The tap key shows only on a phone. */
+.cr-kt {
+  display: none;
+}
+@container cr-res (max-width: 37.4375rem) {
+  .cr-ocard .cr-k-lines {
+    order: 1;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    gap: var(--ds-space-1);
+    margin-top: var(--ds-space-1);
+  }
+  .cr-ocard .cr-k-foot {
+    order: 2;
+  }
+  .cr-ocard .cr-k-lines .cr-num-cell {
+    display: grid;
+    align-content: center;
+    gap: 0.125rem;
+    min-width: 0;
+    min-height: var(--ds-size-phoneTap);
+    padding: 0.25rem var(--ds-space-1h);
+    border: var(--ds-line-hair) solid var(--ds-color-line-2);
+    border-radius: var(--ds-radius-m);
+    background: var(--ds-color-surface);
+    transition: transform var(--ds-motion-tap) var(--ds-ease-out);
+  }
+  .cr-ocard .cr-k-lines .cr-k-fx {
+    border: var(--ds-line-strong) solid var(--ds-color-form);
+  }
+  .cr-ocard .cr-k-lines .cr-k-lead,
+  .cr-ocard .cr-k-lines .cr-cp,
+  .cr-ocard .cr-k-lines .cr-num-cell:not(:has(> .cr-v-none)) > .cr-k {
+    display: none;
+  }
+  .cr-ocard .cr-k-lines .cr-num-cell > .cr-k {
+    width: auto;
+    font-size: var(--fs-12);
+    font-weight: 600;
+  }
+  .cr-ocard .cr-k-lines .cr-num-cell:not(:has(> .cr-v-none)) > .cr-kt {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-width: 0;
+    font-size: var(--fs-12);
+    font-weight: 600;
+    line-height: var(--ds-type-lh-ui);
+    color: var(--ds-color-muted);
+  }
+  .cr-ocard .cr-kt .ico {
+    flex: none;
+    width: 0.875rem;
+    height: 0.875rem;
+  }
+  .cr-ocard .cr-k-fx .cr-kt .ico {
+    color: var(--ds-color-accent);
+  }
+  .cr-ocard .cr-k-lines .cr-num-cell .cr-v {
+    min-width: 0;
+    font-size: var(--fs-16);
+    font-weight: 600;
+    letter-spacing: var(--ds-type-track-number);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    color: var(--ds-color-ink);
+    text-align: left;
+    justify-self: start;
+    text-decoration: none;
+  }
+  .cr-ocard .cr-k-lines .cr-k-fx .cr-v {
+    font-size: var(--fs-16);
+    font-weight: 700;
+  }
+  /* The whole box is the control: its hit area is the box. */
+  .cr-ocard .cr-k-lines .cr-num-cell > :is(a, button, [role="button"]).cr-v::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: var(--ds-radius-m);
+  }
+  .cr-ocard .cr-k-lines .cr-num-cell > .cr-v:focus-visible {
+    outline: none;
+  }
+  .cr-ocard .cr-k-lines .cr-num-cell:has(> .cr-v:focus-visible) {
+    outline: var(--focus-w) solid var(--accent);
+    outline-offset: 2px;
+  }
+  .cr-ocard .cr-k-lines .cr-num-cell:has(> .cr-v:active) {
+    transform: scale(0.98);
+    background: var(--ds-color-surface-2);
+  }
+  /* "Copied" presses onto the fax box's top edge, at its right, where the
+     hint's words were: they give way while it shows. */
+  .cr-ocard .cr-k-lines .cr-stamp {
+    top: -0.625rem;
+    right: 0.375rem;
+  }
+  .cr-ocard .cr-k-lines .cr-num-cell:has(> .cr-stamp) .cr-kt-h {
+    visibility: hidden;
+  }
+}
+/* A 360 phone: the two boxes share the line equally, so each number fits
+   whole. Narrower still in the page's own units (a phone with 125 % text;
+   the design's 359 rule): one above the other. */
+@container cr-res (max-width: 21.5rem) {
+  .cr-ocard .cr-k-lines {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .cr-ocard .cr-k-lines .cr-num-cell {
+    padding-inline: var(--ds-space-1);
+  }
+  .cr-ocard .cr-k-lines .cr-num-cell .cr-v {
+    font-size: var(--fs-15);
+  }
+}
+@container cr-res (max-width: 17rem) {
+  .cr-ocard .cr-k-lines {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Search's own targets on a phone (the design system's phone rule: 44
+   targets, 48 for the main ones). Where a small control sits in a line of
+   words (the Search by choice, a group's website, Add an office), its box
+   grows to 44 round the same line (negative margins), so nothing moves. A
+   card is one target to its record, as the phone mock-up's `.pc-a`: the
+   name's link covers the card's face; its Fax and Call boxes and Details
+   stay above it. */
+@media (max-width: 47.5rem) {
+  main:has(.page > section[data-tour="finder"]) > .page-head :is(.btn, .seg button),
+  .page:has(> section[data-tour="finder"]) > :is(section[data-tour="finder"], .cr-bar, [data-tour="results"]) :is(.btn, .seg button) {
+    /* Important: a few buttons carry a smaller height utility (an open
+       card's Suggest a change, 38). */
+    min-height: var(--ds-size-touch) !important;
+  }
+  /* The main ones take 48 (the 44 rule above is important, so this one must
+     be too, or Save this search stays 44). */
+  main:has(.page > section[data-tour="finder"]) > .page-head .btn.btn-primary,
+  .page:has(> section[data-tour="finder"]) > :is(section[data-tour="finder"], .cr-bar, [data-tour="results"]) .btn.btn-primary {
+    min-height: var(--ds-size-phoneTap) !important;
+  }
+  .page:has(> section[data-tour="finder"]) :is(.cr-addlink, [data-tour="add-office"]) {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--ds-size-touch);
+    margin-block: -0.75rem;
+    vertical-align: middle;
+  }
+}
+@container ff (max-width: 32.4375rem) {
+  .ff-by {
+    min-height: var(--ds-size-touch);
+    margin-block: -0.75rem;
+  }
+  .ff-name-in {
+    min-height: var(--ds-size-touch);
+    margin-block: -0.625rem;
+  }
+  .ff-chk-dd {
+    min-width: var(--ds-size-touch);
+    min-height: var(--ds-size-touch);
+    margin: -0.625rem;
+  }
+}
+@container cr-res (max-width: 37.4375rem) {
+  .cr-ocard .cr-ctop {
+    position: relative;
+  }
+  .cr-ocard .cr-k-name a::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: var(--ds-radius-m);
+  }
+  .cr-ocard .cr-k-lines .cr-num-cell,
+  .cr-ocard .cr-k-foot .cr-more {
+    position: relative;
+    z-index: 1;
+  }
+  .cr-ocard .cr-k-foot .cr-more {
+    min-height: var(--ds-size-touch);
+    margin-block: -0.6875rem;
+    margin-right: -0.5rem;
+    padding-inline: 0.5rem;
+  }
+  /* An open card's links in its lines (the website) and a read's Try again. */
+  .cr-odet .cr-d-link {
+    min-height: var(--ds-size-touch);
+    margin-block: -0.6875rem;
+  }
+  .cr-odet [role="alert"] > button {
+    min-height: var(--ds-size-touch);
+    margin-block: -0.75rem;
+  }
+  .cr-gband .cr-g-nm > button {
+    min-height: var(--ds-size-touch);
+  }
+  /* Group details and the band's pencil (its 24 floor is a utility, so
+     the phone's 44 is marked important); the pencil keeps the room it took. */
+  .cr-gband .cr-g-right .cr-g-link {
+    min-height: var(--ds-size-touch) !important;
+    justify-content: center;
+    margin-block: -0.625rem;
+  }
+  .cr-gband .cr-g-right .cr-g-link:not(.cr-g-arrow) {
+    min-width: var(--ds-size-touch) !important;
+    margin-inline: -0.625rem;
+  }
+  /* The band on a phone: no
+     hover to read a cut line, so the tab's name wraps whole, and the kind
+     and the site take their own line under the tab and wrap (a long site
+     breaks anywhere). The site link's box is 44 tall round its line
+     (inline padding moves nothing). */
+  .cr-gband .cr-g-nm > button {
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+  }
+  .cr-gband .cr-ftab-t {
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: break-word;
+  }
+  .cr-gband .cr-g-meta {
+    flex: 1 0 100%;
+    padding-bottom: 0.25rem;
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+  }
+  .cr-gband .cr-ftab {
+    padding-block: 0.25rem;
+  }
+  /* The site has a line of its own after the kind: no separator to start
+     a line. Its box is 44 tall round that line (negative margins move
+     nothing). */
+  .cr-gband .cr-g-meta > .cr-g-site {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+    padding-block: 0.75rem;
+    margin-block: -0.75rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .cr-gband .cr-g-meta > .cr-g-site:not(:first-child)::before {
+    display: none;
+  }
+  /* Group details and its pencil wrap as one pair. */
+  .cr-gband .cr-g-acts {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem var(--ds-space-2);
+    white-space: nowrap;
+  }
+}
+
+/* ---- Search as the phone mock-up draws it --------------------------------
+ * The phone mock-up's search steps, value for value (`.p-name`, `.p-spec`,
+ * `.p-more`, `.p-checks`, `.p-start`, `.chips`, `.chip-x`, `.pc`, `.pc-t`,
+ * `.tap`, `.rec`, `.rec-top`):
+ *   - the form on a phone has no box: the name box and each cell are their
+ *     own boxes (1.5 form edge, 6 corners). Before a search: the one-line
+ *     name box, a full-width Specialty, then "More filters" with Recent and
+ *     Saved, then two checkboxes; the other cells and the third checkbox
+ *     wait behind "More filters";
+ *   - with a search on, the folded line is the chips, each 44 with its own
+ *     remove, then "Filters N" last; Recent, Saved, Save this search, Sort
+ *     and Columns join the form's tool row, shown once "Filters" opens it;
+ *     the results bar keeps the count and By group | Every office;
+ *   - a result is the mock-up's `.pc` row: unboxed on a hairline, the seal
+ *     before the name, the tags, the two 48 targets indented 26;
+ *   - the record is its own page down to the phone bar's top, with Back to
+ *     search.
+ * The tour sees the whole form (`:root[data-touring]`), as before.
+ * Asked as the page's phone query (`data-phone` is set only there), not as
+ * the form's own width: the form box is the size container, and a
+ * container's own box cannot answer its own query. */
+@media (max-width: 47.5rem) {
+  .ff-form[data-phone] {
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+  .ff-form[data-phone][data-cells] .ff-cells {
+    gap: var(--ds-space-1h) var(--ds-space-1);
+    background: none;
+    border-bottom: 0;
+  }
+  .ff-form[data-phone][data-cells] .ff-cells > .ff-cell {
+    border: var(--ds-line-strong) solid var(--ds-color-form);
+    border-radius: var(--ds-radius-m);
+    background: var(--ds-color-surface);
+  }
+  .ff-form[data-phone][data-cells] .ff-cells > .ff-cell .ff-seg {
+    border-radius: calc(var(--ds-radius-m) - 1.5px);
+  }
+  /* The name box: one 48 line, the glyph and the box, then Search by at its
+     end, inside the box's inset. Its label is the box's own name
+     (the input's whole sentence), so its line is not drawn. */
+  .ff-form[data-phone][data-cells] .ff-cells > .ff-name {
+    display: flex;
+    align-items: center;
+    gap: var(--ds-space-1);
+    min-height: var(--ds-size-phoneTap);
+    /* The right padding is the Search by button's own 8, so its chevron sits
+       as far from the edge as the glyph does at the left. */
+    padding: 0 0.25rem 0 var(--ds-space-1h);
+  }
+  .ff-form[data-phone] .ff-name-v {
+    order: 1;
+    flex: 1 1 auto;
+    gap: var(--ds-space-1);
+  }
+  .ff-form[data-phone] .ff-name-l {
+    order: 2;
+    flex: none;
+  }
+  .ff-form[data-phone] .ff-name-t {
+    display: none;
+  }
+  .ff-form[data-phone] .ff-name-g {
+    width: 1.125rem !important;
+    height: 1.125rem !important;
+  }
+  .ff-form[data-phone] .ff-name-in {
+    min-height: var(--ds-size-touch);
+    margin-block: 0;
+  }
+  .ff-form[data-phone] .ff-by {
+    min-height: var(--ds-size-touch);
+    margin: 0;
+    padding: 0 var(--ds-space-1);
+    font-size: var(--fs-13);
+  }
+  /* Before a search: Specialty across the line, 64 tall, its value at 19. */
+  .ff-form[data-start][data-cells] .ff-cells > .ff-cell:nth-child(2) {
+    grid-column: 1 / -1;
+  }
+  .ff-form[data-start][data-cells] .ff-cells > .ff-cell:nth-child(2) .ff-seg {
+    min-height: 4rem;
+    padding: var(--ds-space-1) 2.5rem var(--ds-space-1) var(--ds-space-1h);
+  }
+  .ff-form[data-start] .ff-cells > .ff-cell:nth-child(2) .ff-v {
+    font-size: var(--fs-19);
+  }
+  .ff-form[data-start] .ff-cells > .ff-cell:nth-child(2) .ff-dd {
+    right: 0.75rem;
+    width: 1.125rem;
+    height: 1.125rem;
+    margin-top: -0.5625rem;
+  }
+  /* "More filters" holds the other cells and the third checkbox. */
+  :root:not([data-touring]) .ff-form[data-start]:not([data-more]) .ff-cells > .ff-cell:nth-child(n + 3),
+  :root:not([data-touring]) .ff-form[data-start]:not([data-more]) .ff-tgl > :nth-child(n + 3) {
+    display: none;
+  }
+  /* The tool row: "More filters", Recent, Saved (and with a search on,
+     Save this search, Sort and Columns), wrapping, 44 each. */
+  .ff-more {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ds-space-1);
+    margin-top: var(--ds-space-1h);
+  }
+  .ff-more > .cr-tools {
+    display: contents;
+  }
+  .ff-more .btn {
+    min-height: var(--ds-size-touch);
+  }
+  /* One line at 360 too: no chevrons, and Saved as its mark and its count
+     (its name stays "Saved searches, 3 of 10"); Recent keeps its word, as
+     the phone mock-up draws it. */
+  .ff-more :is([data-search-tool="recent"], [data-search-tool="saved"]) .chev {
+    display: none;
+  }
+  .ff-more [data-search-tool="saved"] {
+    gap: 0.375rem;
+    font-size: 0;
+  }
+  .ff-more :is(.ff-more-b, [data-search-tool="recent"], [data-search-tool="saved"]) {
+    padding-inline: 0.75rem;
+  }
+  /* Before a search the three share
+     the row evenly wherever it wraps. "More filters" and the pair Recent and
+     Saved each take their share of a line, and Recent and Saved split theirs
+     in two; at 125 % text, where the pair no longer fits beside "More
+     filters", each stands as a full line, so no line leaves room empty. */
+  .ff-form[data-start] .ff-more > .ff-more-b {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+  .ff-form[data-start] .ff-more .cr-tools-rs {
+    flex: 1 1 auto;
+    flex-wrap: nowrap;
+  }
+  .ff-form[data-start] .ff-more .cr-tools-rs > * {
+    flex: 1 1 0;
+    min-width: min-content;
+  }
+  .ff-form[data-start] .ff-more .cr-tools-rs > * > * {
+    display: flex;
+    width: 100%;
+  }
+  .ff-form[data-start] .ff-more .cr-tools-rs .btn {
+    width: 100%;
+    justify-content: center;
+  }
+  /* "More filters" open: Tags and Insurance, then Town or county and the
+     Patient's age, two a row (Specialty already takes its whole line here,
+     so the two-to-a-row rule's odd last cell is not odd). */
+  .ff-form[data-start] .ff-cells > .ff-cell:last-child:not([data-set]) {
+    grid-column: auto !important;
+  }
+  /* With a search on, the title row holds nothing a phone shows (the title
+     is read out, not drawn; the tools are in the form): its top inset goes
+     too, so the chips start under the page's own 12. */
+  main:has(.page > section[data-tour="finder"][data-searching]) > .page-head {
+    padding-top: 0;
+  }
+  .ff-more-b {
+    gap: 0.375rem;
+  }
+  :root:not([data-touring]) .ff-form[data-folded] .ff-more {
+    display: none;
+  }
+  .ff-form[data-phone] .ff-checks {
+    min-height: 0;
+    margin-top: var(--ds-space-1);
+    padding: 0;
+  }
+  .ff-form[data-phone] .ff-chk {
+    font-size: var(--fs-16);
+  }
+  /* The folded line: the chips, then "Filters N"; no box, no rule. */
+  .ff-form[data-phone] .ff-fold {
+    padding: 0;
+    border-bottom: 0;
+  }
+  .ff-form[data-phone]:not([data-folded]) .ff-fold {
+    margin-top: var(--ds-space-1h);
+  }
+  .ff-form[data-phone][data-keep-lead] .ff-fold {
+    margin-top: var(--ds-space-1h);
+  }
+  .ff-set.ff-chipx {
+    gap: 0.375rem;
+    min-height: var(--ds-size-touch);
+    padding: 0 0 0 var(--ds-space-1h);
+    border: var(--ds-line-strong) solid var(--ds-color-form);
+    border-radius: var(--ds-radius-m);
+    background: var(--ds-color-surface);
+    font-size: var(--fs-15);
+  }
+  .ff-chipx .ff-tick {
+    width: 1rem;
+    height: 1rem;
+  }
+  .ff-chipx .ff-tick .ico {
+    width: 0.75rem;
+    height: 0.75rem;
+  }
+  .ff-chipx-x {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: var(--ds-size-touch);
+    height: var(--ds-size-touch);
+    margin: -1.5px -1.5px -1.5px 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--ds-radius-m);
+    background: none;
+    color: var(--ds-color-muted);
+    cursor: pointer;
+  }
+  .ff-chipx-x:hover {
+    background: var(--ds-color-surface-2);
+    color: var(--ds-color-ink);
+  }
+}
+/* The sheet's counts: "12 offices" at the row's end (the phone mock-up's `.mi .end`). */
+.ff-pcount {
+  flex: none;
+  margin-left: auto;
+  font-size: var(--fs-14);
+  color: var(--ds-color-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+@media (max-width: 47.5rem) {
+  /* Before a search, nothing under the form but the phone mock-up's start line:
+     no results bar (it comes with the results), and the start words as
+     a plain line under a hairline, not a box. */
+  :root:not([data-touring]) .page:has(> section[data-tour="finder"]:not([data-searching])) > .cr-bar {
+    display: none !important;
+  }
+  .page:has(> section[data-tour="finder"]:not([data-searching])) [data-tour="results"] > .es {
+    padding: var(--ds-space-2) 0 0;
+    border: 0;
+    border-top: var(--ds-line-hair) solid var(--ds-color-line);
+    border-radius: 0;
+    background: none;
+  }
+  .page:has(> section[data-tour="finder"]:not([data-searching])) [data-tour="results"] > .es .es-title {
+    font-size: var(--fs-15);
+    font-weight: 400;
+    letter-spacing: 0;
+    line-height: var(--ds-type-lh-body);
+    color: var(--ds-color-muted);
+    /* The start line never ends on a one-word orphan ("... Recent or" /
+       "Saved."). */
+    text-wrap: pretty;
+  }
+  .page:has(> section[data-tour="finder"]:not([data-searching])) [data-tour="results"] > .es .es-title > svg {
+    display: none;
+  }
+  .page:has(> section[data-tour="finder"]:not([data-searching])) [data-tour="results"] > .es .es-body {
+    font-size: var(--fs-14);
+  }
+}
+
+/* A result on a phone: the phone mock-up's `.pc` row. */
+.cr-cgrid:has(> .cr-pc) {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  border-left: 0;
+}
+.cr-pc {
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  padding: var(--ds-space-1h) 0 var(--ds-space-2);
+  border-bottom: var(--ds-line-hair) solid var(--ds-color-line);
+}
+.cr-pc[data-selected]::before {
+  content: "";
+  position: absolute;
+  inset: 0 calc(var(--ds-space-1) * -1);
+  z-index: -1;
+  border-radius: var(--ds-radius-s);
+  background: var(--ds-color-accent-soft);
+}
+.cr-pc-a {
+  display: grid;
+  grid-template-columns: 1rem minmax(0, 1fr);
+  column-gap: 0.625rem;
+  row-gap: 0.125rem;
+  align-items: start;
+  min-height: var(--ds-size-touch);
+  border-radius: var(--ds-radius-s);
+  color: inherit;
+  text-decoration: none;
+}
+.cr-pc-a:hover {
+  text-decoration: none;
+}
+.cr-pc-a:hover .cr-pc-nm {
+  text-decoration: underline;
+}
+.cr-pc-a > .cr-c-seal {
+  grid-area: auto;
+  grid-column: 1;
+  margin-top: 0.1875rem;
+}
+.cr-pc-nm {
+  grid-column: 2;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--fs-17);
+  font-weight: 700;
+  line-height: var(--ds-type-lh-ui);
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+/* The subtitle: the specialty is always whole.
+   The town sits after it, behind a dot, while it fits whole on the line;
+   when it does not it takes a line of its own, breaking between words, and
+   is never cut mid-word. The dot hangs just before the town in the gap, so
+   on a line of its own it falls outside the box and is clipped: no line
+   starts on a dot. */
+.cr-pc-spt {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.875rem;
+  min-width: 0;
+  overflow: clip;
+  font-size: var(--fs-15);
+  line-height: var(--ds-type-lh-ui);
+  color: var(--ds-color-muted);
+  white-space: nowrap;
+}
+.cr-pc-sp {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--ds-color-ink);
+  font-weight: 500;
+}
+.cr-pc-sp .spl {
+  container-type: normal;
+  /* One px of spare width: the line's cut test compares the text's width
+     rounded up with the box's rounded width, so a box exactly as wide as its
+     text could read as one px short and swap to the short form. */
+  padding-right: 1px;
+}
+.cr-pc-where {
+  position: relative;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+.cr-pc-sp + .cr-pc-where::before {
+  content: "\00b7";
+  position: absolute;
+  right: 100%;
+  margin-right: 0.3125rem;
+}
+.cr-k-facts.cr-pc-f {
+  grid-column: 2;
+  gap: 0.25rem var(--ds-space-2);
+  min-height: 0;
+  margin: 0.375rem 0 0;
+}
+.cr-pc-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  min-width: 0;
+  margin: var(--ds-space-1) 0 0 1.625rem;
+}
+.cr-pc-t {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: var(--ds-space-1);
+  margin: var(--ds-space-1h) 0 0 1.625rem;
+}
+.cr-tap {
+  position: relative;
+  display: grid;
+  align-content: center;
+  gap: 0.125rem;
+  min-width: 0;
+  min-height: var(--ds-size-phoneTap);
+  padding: 0.25rem var(--ds-space-1h);
+  border: var(--ds-line-hair) solid var(--ds-color-line-2);
+  border-radius: var(--ds-radius-m);
+  background: var(--ds-color-surface);
+  color: var(--ds-color-ink);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform var(--ds-motion-tap) var(--ds-ease-out);
+}
+.cr-tap:hover {
+  text-decoration: none;
+}
+.cr-tap.cr-tap-fx {
+  border: var(--ds-line-strong) solid var(--ds-color-form);
+}
+.cr-tap.cr-tap-off {
+  cursor: default;
+}
+.cr-tap:not(.cr-tap-off):active {
+  transform: scale(0.98);
+  background: var(--ds-color-surface-2);
+}
+.cr-tap-k {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+  font-size: var(--fs-12);
+  font-weight: 600;
+  line-height: var(--ds-type-lh-ui);
+  color: var(--ds-color-muted);
+  white-space: nowrap;
+}
+.cr-tap-k .ico {
+  flex: none;
+  width: 0.875rem;
+  height: 0.875rem;
+}
+.cr-tap-fx .cr-tap-k .ico {
+  color: var(--ds-color-accent);
+}
+.cr-tap-v {
+  min-width: 0;
+  font-size: var(--fs-16);
+  font-weight: 600;
+  line-height: var(--ds-type-lh-ui);
+  letter-spacing: var(--ds-type-track-number);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.cr-tap-fx .cr-tap-v {
+  font-weight: 700;
+}
+.cr-tap-v.cr-v-none {
+  font-size: var(--fs-14);
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--ds-color-muted);
+}
+/* "Copied" presses onto the fax box's top edge, at its right, where the
+   hint's words were: they give way while it shows. */
+.cr-tap .cr-stamp {
+  top: -0.625rem;
+  right: 0.375rem;
+}
+.cr-tap:has(> .cr-stamp) .cr-kt-h {
+  visibility: hidden;
+}
+/* A 360 phone: the two boxes share the line equally, so each number fits
+   whole; narrower still (a phone with 125 % text), one above the other. */
+@container cr-res (max-width: 21.5rem) {
+  .cr-pc-t {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .cr-tap {
+    padding-inline: var(--ds-space-1);
+  }
+  .cr-tap-v {
+    font-size: var(--fs-15);
+  }
+}
+@container cr-res (max-width: 17rem) {
+  .cr-pc-t {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The record on a phone: its own page from the top to the phone bar. */
+.cr-prec {
+  position: fixed;
+  z-index: 50;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--ds-color-sheet);
+  outline: none;
+  animation: cr-prec-in var(--ds-motion-slow) var(--ds-ease-out) both;
+}
+.cr-prec-top {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--ds-space-1);
+  min-height: 3.25rem;
+  padding: 0 var(--ds-space-1);
+  border-bottom: var(--ds-line-hair) solid var(--ds-color-line-2);
+}
+.cr-prec-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: var(--ds-size-touch);
+  padding: 0 var(--ds-space-1);
+  border: 0;
+  border-radius: var(--ds-radius-s);
+  background: none;
+  color: var(--ds-color-accent);
+  font-size: var(--fs-16);
+  font-weight: 600;
+  cursor: pointer;
+}
+.cr-prec-of {
+  margin-left: auto;
+  padding-right: var(--ds-space-1);
+  font-size: var(--fs-13);
+  color: var(--ds-color-muted);
+  white-space: nowrap;
+}
+.cr-prec-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* The drawer's own inset, so the record's bar (phone-record's
+   RecordPhoneBar, which pulls itself out over this inset) runs edge to
+   edge as it does in the drawer. */
+.cr-prec-in {
+  padding: 1.5rem;
+}
+@media (max-width: 30rem) {
+  .cr-prec-in {
+    padding: var(--ds-size-gutterPhone);
+  }
+}
+/* The record's two acts are the page's main targets: 48. */
+.cr-prec [data-record-bar] .btn {
+  min-height: var(--ds-size-phoneTap) !important;
+}
+/* Over the phone bar, the record's bar keeps 8 under its buttons: the home
+   bar's safe area is the phone bar's, not the record's. */
+.cr-prec[data-over-bar] [data-record-bar] {
+  padding-bottom: var(--ds-space-1) !important;
+}
+@keyframes cr-prec-in {
+  from { opacity: 0; transform: translateY(2.5rem); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ---- the phone's filter cells, two to a row -------------------------------
+ * On a phone the filter cells sit two to a row; the name and any chosen
+ * value take a whole row. Where that leaves an odd number of half cells, the
+ * last one (the Patient's age, with nothing chosen) takes the whole row too, so every row
+ * is full and no cell stands beside an empty half. Counted with the
+ * `of S` form of :nth-child, so the whole-row cells never upset the count. */
+@container ff (max-width: 32.4375rem) {
+  .ff-form[data-cells] .ff-cells > .ff-cell:nth-child(odd of .ff-cell:not(.ff-name, [data-set])):nth-last-child(1 of .ff-cell:not(.ff-name, [data-set])) {
+    grid-column: 1 / -1;
+  }
+}

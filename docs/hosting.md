@@ -1,0 +1,106 @@
+# Running ReferralFinderX for your own team
+
+This page is for a team that wants to run the app itself. Nobody runs a hosted copy for you, and there is no support contract. Read the whole page before you put real users on it.
+
+## The pieces
+
+| Piece | What it is | In this repository? |
+| --- | --- | --- |
+| Web app | A static site: HTML, JavaScript, CSS and a font, built by `npm run build` | Yes |
+| API | A Python (FastAPI) service that holds the directory, the users and the rules about who may change what | No. It is not included in this repository; it has its own, [referralfinderx-server](https://github.com/WillBerchtold/referralfinderx-server). |
+| Database | Postgres, used by the API | No (the API's concern) |
+| Sign-in | Supabase Auth: password sign-in and two-step codes (TOTP) | No. You create a Supabase project. |
+
+The browser talks to two places: your API and your Supabase project. The web app holds no secrets. Everything it needs is set at build time and ends up in the public JavaScript bundle.
+
+How sign-in works, in short: a person signs in with a username or email and a password, then a six-digit code from an authenticator app. Every account must set up the two-step code. There is no self sign-up: a Master (the highest access level) creates accounts inside the app, and the API does the work with the Supabase service key, which never leaves the API. The app sends the signed-in session's token to the API on every call.
+
+Without an API, the web app runs only in sample mode (see the README), which needs neither the API nor Supabase.
+
+## Build settings
+
+Set these when you build. Vite reads them from the environment or from a `.env` file in the project folder; `.env.example` lists them with placeholders. Every `VITE_` value is visible to anyone who loads the app, so never put a secret in one.
+
+| Setting | What it does | If you leave it unset |
+| --- | --- | --- |
+| `VITE_API_URL` | The address of your API. Every call goes to this address plus a path. | Calls go nowhere useful. The security headers allow `http://localhost:8000`. |
+| `VITE_SUPABASE_URL` | Your Supabase project's address, for sign-in. | The app stops at load with an error. |
+| `VITE_SUPABASE_ANON_KEY` | Your Supabase project's public "anon" key. It is public by design. Never use the service-role key here. | The app stops at load with an error. |
+| `VITE_APP_ORIGIN` | The address your app is served from, used in the link-preview tags in `index.html`. Must be a bare origin such as `https://directory.example.org`. | `http://localhost:5173` |
+| `VITE_APP_NAME` | The product name shown in the page title, the installed app, the loading screen, the in-app text and the guides. See [TRADEMARKS.md](../TRADEMARKS.md). | `ReferralFinderX` |
+| `VITE_CONTACT_EMAIL` | The address the loading screen offers if the app is slow to start. One plain address. | `hello@example.com`, which reaches no one |
+| `VITE_ENGINE_HIDDEN_WORDS` | Extra words a data engine's history note must never show, separated by commas, for example the names of the tools your own engine uses. Matched as whole words, ignoring case. See "What an engine note shows" below. | None. The built-in rule still applies. |
+| `VITE_AUTH_EMAIL_DOMAIN` | The sign-in domain of accounts made with a username and no email: the API signs them in as `username@` this domain, and the sign-in screen adds it to a bare username. Must equal the domain your API uses. | `users.referralfinderx.internal`, the API's own default. It sits under `.internal`, a name reserved for private use that never resolves, so no host answers it and no mail is sent to it. |
+| `VITE_TURNSTILE_SITE_KEY` | Turns on the Cloudflare Turnstile check on the sign-in screens. The matching secret key belongs to the API. | No check on sign-in |
+| `VITE_MAP_TILES_URL` | The map's basemap: one PMTiles file, as a path on your site (`/map/sample.pmtiles`) or a full `https` address. See "The map" below. | No basemap. The search page shows one line where the map would be. |
+| `CSP_CONNECT_EXTRA` | Extra origins, separated by spaces, that the security policy lets the app connect to. | None |
+
+A value the build cannot use (an origin with a path, a name with markup, more than one address, a hidden word with punctuation, a sign-in domain with a space) stops the build with a message that names the setting.
+
+### What an engine note shows
+
+When your API records a change made by a data engine rather than a person, the history shows the reader the value, the engine's name and the day. If the API's note says more than that, the app holds it back:
+
+- **Always, with nothing set:** a credit to anyone other than the engine ("collected by …", "checked by …"), a batch or trial label ("trial-12", "batch 3") and a web address. A bracket that holds one of these is dropped; if one is left anywhere else in the note, the whole note is replaced by "Applied by the (app name) data hygiene engine. Not a user-submitted request."
+- **Also, if you set `VITE_ENGINE_HIDDEN_WORDS`:** each word you list, in the same way.
+
+A change made by a person always prints exactly as the API sent it.
+
+## A production build
+
+You need Node.js 22.12 or newer.
+
+```sh
+npm ci
+cp .env.example .env        # then fill in your own values
+npm run build
+```
+
+`npm run build` runs, in order: the in-app guide check, the color contrast check, the type check, the Vite build (which also writes `THIRD-PARTY-NOTICES.txt`, the bundled packages' licenses), two output checks, the security header file and a build id. Any failure stops it. The result is the `dist/` folder.
+
+To look at the built app on your own machine before you deploy it: `npm run preview`.
+
+Serve `dist/` from any static web host or CDN, with two rules:
+
+1. Any path that is not a file must return `index.html` (the app handles its own routes, such as `/search`).
+2. Files under `/assets/` have a content hash in their names, so they can be cached for a long time. `index.html` must not be cached for long, or people keep an old version.
+
+Your API must accept requests from the app's address (CORS).
+
+## The map
+
+For an organization with the map, the search page is a map page: the search, filters and lettered results in a rail, the offices on a full map, mile rings around a starting point that work as filters, and an office card. It shows only when your API turns the map on for the organization (`map_view: true` on `/me`); everyone else gets the ordinary search page, and on the map page "Back to directory" switches to it.
+
+- **Turning it on.** Your API sets `map_view` for the organization and answers `GET /offices/points` with each placed office's `id`, `lat` and `lon`, for the same filters as the office list (up to 1,000). Two optional fields make it better: `address` (the street line with its unit; without it the map's rows and card show the street only if the office list sends one, and offices in one building are not grouped) and `townCenter` (`{lat, lon}` of the office's town, such as the internal point of its Census place, which is what sample mode sends; without it distances start from the middle of the answered offices). Set `VITE_MAP_TILES_URL` to the basemap file below.
+- **What it asks for.** The map page asks the office list for up to 1,000 offices at once, the same cap as the points, because it sorts and filters by distance in the browser. With more matches it says how many it shows and has no further pages, and the distance rings and the map-area search stay off until a filter brings every match onto the page. In sample mode an office row is about 1 kB of JSON, so a full answer is about 1 MB before compression (about 65 kB gzipped for the sample's repetitive rows; real rows compress less). Serve the API with compression on.
+- **Fonts.** The map page's text uses the app's own Familjen Grotesk from `public/fonts/`. Map labels use the Familjen Grotesk glyphs in `public/map/glyphs/`. Nothing is loaded from a font service.
+
+- **The file.** The basemap is one [PMTiles](https://github.com/protomaps/PMTiles) file of OpenStreetMap data. It is not in this repository. `npm run map:sample -- --into-repo` cuts one for the sample places from a current Protomaps build into `public/map/sample.pmtiles` (every sample town, about 400 MB; `--small` stops at zoom 14, about 165 MB; `--only columbus,milwaukee-southeast-wisconsin` cuts just those two areas, about 70 MB). The file holds only the areas it was cut for, at every zoom: outside them the map is blank close in and patchy zoomed out, and pins there draw on plain ground with the credit still shown. For your own area, pass `--region` a GeoJSON file of your own (see `scripts/map/sample-tiles.sh --help`). The script needs `curl` and the `pmtiles` command.
+- **Hosting it.** Serve the file from your own site or storage. The host must answer HTTP byte-range requests (`Range:` headers, `206 Partial Content`), because the browser reads only the parts of the file it needs. Most static hosts and object stores do. On another origin, the host must also allow your app's origin (CORS) and expose the `Range` and `ETag` headers.
+- **What the tile host can see.** Each byte range the browser asks for is one tile, or a directory of where tiles sit, so the host's logs show which areas a person looked at, at which zoom and when. At the closest zoom a tile is about 1 km across, close enough to suggest which office someone opened. The host also gets the person's IP address and browser, and your app's origin (the referrer policy sends no path). It never sees the search text, the filters, or any office's name or id: those go only to your API. For that reason, serve the tile file from the app's own origin or from storage you control, not from a third party. The sample needs no third-party host: the development server serves `public/map/sample.pmtiles` itself.
+- **Do not point the app at build.protomaps.com.** Those builds are for downloading and cutting, not for serving maps to users.
+- **The credit must stay visible.** The map shows "© OpenStreetMap contributors", linked to openstreetmap.org/copyright, whenever it draws a basemap. The Open Database License requires it. Do not hide, shrink or cover it.
+- **License.** The tile file is OpenStreetMap data under the Open Database License 1.0, not under this repository's Apache-2.0 license. See [NOTICE](../NOTICE).
+- **Security headers.** When the file is on another origin, the build adds that origin to `connect-src`. The policy also carries `worker-src 'self'` (the map draws in a worker served from `/assets/`) and `blob:` in `img-src` (the map's own images). See [security-headers.md](security-headers.md).
+- **Without it.** With no tile address, in a browser without WebGL, when the tile file or the style fails to load, or when tiles keep failing (eight in a row with none loading in between, over ten seconds or more), the map page shows one line where the map would be ("The map isn't available right now." or "This browser can't draw the map."). One tile that fails is asked for again once and costs only its square of the map. Search, the list, the letters, the distances and the card keep working. The map page's code and stylesheet load only for an organization with the map; the map engine loads only when the map is drawn; the rest of the app never downloads either.
+- **Screenshots.** `node scripts/screens/map.mjs --base <sample server>` takes the map page's pictures (see the file's header). The ones in `docs/screens/map/` show invented offices over the real OpenStreetMap basemap.
+
+## Security headers
+
+The build writes `dist/_headers`: a strict Content-Security-Policy built from the same settings as the bundle, HSTS, framing and sniffing protection, and referrer and permissions policies. Some static hosts read this file as it is (Cloudflare Pages and Netlify do). On any other host, copy the same headers into its configuration. Check them after each deploy with your browser's developer tools.
+
+Details, and a command to print the policy without building: [security-headers.md](security-headers.md).
+
+## What your organization must decide for itself
+
+The code cannot make these choices for you.
+
+- **No patient information, ever.** The directory is about offices: names, addresses, fax and phone numbers, specialties, insurance, ages seen. It is not built to hold anything about patients. The app warns when someone types what looks like patient information into a free-text field, but it only warns; it cannot stop it. Train your staff, and decide what you will do if it happens.
+- **Who may sign in.** Decide who gets an account, at which access level (Lite, Basic, Advanced, Master), and who removes accounts when people leave. Keep the number of Masters small.
+- **Your sign-in settings.** In Supabase: turn off public sign-ups, require two-step codes, and set password and session rules that match your organization's policy.
+- **Backups.** The directory lives in the API's Postgres database. Decide how often it is backed up, where the backups go, and test a restore before you depend on it.
+- **Where it runs and who can reach it.** Decide whether the app should be reachable from the internet or only from your network, and who looks after the servers, updates and certificates.
+- **Updates.** Decide who watches this repository and your API for fixes, and who applies them.
+- **Your own data.** No real directory data comes with this repository. The sample data is invented. Your team builds and keeps its own directory, and is responsible for checking it.
+- **Your name and logo** if anyone outside your team will use it (see [TRADEMARKS.md](../TRADEMARKS.md)).
+- **Your own review.** If your organization requires a security review before new software goes live, do it on your own deployment. Nothing in this repository replaces it.

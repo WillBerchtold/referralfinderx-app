@@ -1,0 +1,48 @@
+{
+  "about": "Signed-in journeys against a local stack: the app and its API on 127.0.0.1, with made-up data and one made-up account. The prelude signs in through the real form; the address and password come from QA_EMAIL and QA_PASSWORD, set in memory by the driver, never written.",
+  "prelude": {
+    "start": "/",
+    "steps": [
+      {
+        "type": {
+          "css": "input[autocomplete=username]"
+        },
+        "env": "QA_EMAIL",
+        "says": "type the account's address"
+      },
+      {
+        "type": {
+          "css": "input[autocomplete=current-password]"
+        },
+        "env": "QA_PASSWORD",
+        "says": "type the run's password"
+      },
+      {
+        "press": "Enter",
+        "says": "send the sign-in form"
+      },
+      {
+        "expectGone": {
+          "css": "input[autocomplete=current-password]"
+        },
+        "says": "the sign-in form closes",
+        "settleMs": 1500
+      }
+    ]
+  },
+  "journeys": [
+    {
+      "id": "J01",
+      "name": "Signed in, the search page opens",
+      "start": "/",
+      "steps": [
+        {
+          "expect": {
+            "text": "Find an office"
+          },
+          "says": "the Find an office page shows"
+        }
+      ]
+    }
+  ]
+}

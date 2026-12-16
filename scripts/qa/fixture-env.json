@@ -1,0 +1,7 @@
+{
+  "_note": "Fictional build values for the QA fixture build (scripts/qa/build-fixture.mjs). Hosts are under the reserved .example domain and the keys are labels, not keys. The journeys check refuses every request that leaves the fixture origin, so none of these is ever reached.",
+  "VITE_API_URL": "https://api.qa-fixture.example",
+  "VITE_SUPABASE_URL": "https://db.qa-fixture.example",
+  "VITE_SUPABASE_ANON_KEY": "qa-fixture-not-a-key",
+  "VITE_TURNSTILE_SITE_KEY": "qa-fixture-not-a-key"
+}

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+<title>ReferralFinderX</title>
+<defs>
+<linearGradient id="g" gradientUnits="userSpaceOnUse" x1="7.75" y1="0" x2="92.25" y2="0">
+<stop offset="0" stop-color="#5B9FE3"/>
+<stop offset=".22" stop-color="#5B9FE3"/>
+<stop offset=".5" stop-color="#77C86D"/>
+<stop offset=".8" stop-color="#E8B85C"/>
+<stop offset="1" stop-color="#E8B85C"/>
+</linearGradient>
+</defs>
+<rect width="100" height="100" rx="22" fill="#111411"/>
+<circle cx="50" cy="21.77" r="15.5" fill="#fff"/>
+<circle cx="50" cy="21.77" r="8.4" fill="#111411"/>
+<circle cx="50" cy="21.77" r="5.2" fill="#77C86D"/>
+<path d="M50 64C58.85 55.41 61.75 49.02 71.27 49.02C79.24 49.02 86 55.54 86 64C86 72.46 79.24 78.98 71.27 78.98C61.75 78.98 58.85 72.59 50 64C41.15 55.41 38.25 49.02 28.73 49.02C20.76 49.02 14 55.54 14 64C14 72.46 20.76 78.98 28.73 78.98C38.25 78.98 41.15 72.59 50 64Z" fill="none" stroke="url(#g)" stroke-width="12.5" stroke-linejoin="round"/>
+</svg>

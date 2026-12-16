@@ -1,0 +1,4 @@
+{
+  "about": "Dated passes for the high-severity dependency audit. Each entry: the advisory id, the package, the reason (build or test tools only), the day it was added and the last day it passes (Eastern). scripts/audit-high.mjs refuses an entry that ends more than 14 days after it was added, names a package that ships, or has a patched release.",
+  "passes": []
+}

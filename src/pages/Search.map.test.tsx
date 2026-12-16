@@ -1,0 +1,387 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
+import type { MutableRefObject } from 'react'
+import Search from './Search'
+import type { OfficeFilters } from '../lib/types'
+import { DEFAULT_SETTINGS } from '../lib/settingsStorage'
+import { resetPrefQueueForTests } from '../lib/uiPrefs'
+import { PaletteContext, type PagePaletteHandlers } from '../lib/palette'
+import { fixtureApi } from '../dev/fixtureApi'
+import { insurancePlans } from '../dev/fixtureData'
+
+/**
+ * The map on the real Search page, answered by the sample data (`src/dev/fixtureApi.ts`):
+ *  - only a person whose organization has the map on (`/me` `map_view`) gets the map stage; everyone else
+ *    gets the page without it, with no map code fetched and no extra request;
+ *  - the list and the pins come from one filter state: each filter change sends both, with the same query
+ *    (the list's page aside), and the older pins request is aborted;
+ *  - the list's count is unchanged, and the pins' total is the same number;
+ *  - with no tile address or no WebGL, the list works and one line stands where the map would be.
+ */
+
+const { api, profileRef, panel, gl, engine } = vi.hoisted(() => ({
+  api: {
+    listSpecialties: vi.fn(() => Promise.resolve([{ value: 'Cardiology', count: 12 }])),
+    listInsurancePlans: vi.fn(() => Promise.resolve(insurancePlans)),
+    listPlaces: vi.fn(() => Promise.resolve({ options: [], legacy: {} })),
+    listSubspecialties: vi.fn(() => Promise.resolve([])),
+    listSavedFilters: vi.fn(() => Promise.resolve([])),
+    listOffices: vi.fn(),
+    listOfficePoints: vi.fn(),
+    directorySearch: vi.fn(() => Promise.reject(new Error('not in this test'))),
+    directoryLayerMatches: vi.fn(() => Promise.resolve({ rows: [], total: 0 })),
+    getFilterCounts: vi.fn(() => Promise.reject(new Error('no counts here'))),
+    updateMe: vi.fn(() => Promise.resolve({})),
+    logEvent: vi.fn(() => Promise.resolve()),
+  },
+  profileRef: { current: {} as Record<string, unknown> },
+  panel: { imported: 0 },
+  gl: { ok: true },
+  engine: { loads: 0 },
+}))
+
+vi.mock('../lib/api', async () => {
+  const actual = await vi.importActual<typeof import('../lib/api')>('../lib/api')
+  return {
+    api,
+    ApiError: actual.ApiError,
+    NO_MAP: actual.NO_MAP,
+    isNoMap: actual.isNoMap,
+    directoryApiLoaders: { loadGroup: vi.fn(), loadPlace: vi.fn(), loadPerson: vi.fn() },
+    warnLogFailure: vi.fn(),
+  }
+})
+vi.mock('../ui/Toast', () => ({ useToast: () => ({ toast: vi.fn() }) }))
+vi.mock('../auth/AuthProvider', () => ({
+  useAuth: () => ({ profile: profileRef.current, refreshProfile: vi.fn() }),
+  hasRole: () => true,
+}))
+vi.mock('../lib/SettingsProvider', () => ({
+  useSettings: () => ({ ...DEFAULT_SETTINGS, theme: 'light', zoom: 100, recentFilterCombos: [], update: vi.fn() }),
+}))
+vi.mock('../lib/columns', async () => {
+  const actual = await vi.importActual<typeof import('../lib/columns')>('../lib/columns')
+  return { ...actual, useSearchColumnPrefs: () => ({ selected: [], toggle: vi.fn() }) }
+})
+vi.mock('./OfficeDetailPanel', () => ({ default: () => null }))
+vi.mock('./directory/DirectoryRecordPanel', () => ({ default: () => null }))
+vi.mock('./directory/LayerResults', () => ({ default: () => null }))
+vi.mock('./OfficeWizard', () => ({ default: () => null }))
+vi.mock('./BulkEditDrawer', () => ({ default: () => null }))
+vi.mock('../components/SavedFilterMenu', () => ({ default: () => null, SaveSearchButton: () => null }))
+vi.mock('../components/ColumnPicker', () => ({ default: () => null }))
+vi.mock('../map/webgl', () => ({ webglSupported: () => gl.ok }))
+vi.mock('../map/engine', () => ({
+  loadMapEngine: () => { engine.loads++; return Promise.resolve({ maplibregl: {} }) },
+  resetMapEngineForTests: () => {},
+}))
+/** The stand-in panel, registered per test (`vi.doMock`, undone after each) so each test's `import()` runs
+ *  this factory afresh and `panel.imported` counts that test's imports alone. */
+function mockPanel() {
+  vi.doMock('../map/MapPanel', () => {
+    panel.imported++
+    return { default: () => <div data-testid="maplibre-canvas" /> }
+  })
+}
+
+const PERSON = { id: 'acct-1', role: 'staff', map_view: true, ui_prefs: { search_group_by: 'none', search_layout: 'list' } }
+/** The window's width and height in CSS pixels; every width and height query is answered from them. */
+let screenSize = { width: 1366, height: 768 }
+
+function answers(query: string): boolean {
+  return query.split(/\s+and\s+/).every((part) => {
+    const m = /^\((min|max)-(width|height):\s*([\d.]+)(rem|px)\)$/.exec(part.trim())
+    if (!m) return false
+    const px = Number(m[3]) * (m[4] === 'rem' ? 16 : 1)
+    const have = m[2] === 'width' ? screenSize.width : screenSize.height
+    return m[1] === 'min' ? have >= px : have <= px
+  })
+}
+
+function stubMatchMedia() {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: answers(query),
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+  }))
+}
+
+beforeEach(() => {
+  vi.resetModules()
+  mockPanel()
+  screenSize = { width: 1366, height: 768 }
+  gl.ok = true
+  stubMatchMedia()
+  vi.stubEnv('VITE_MAP_TILES_URL', 'https://tiles.example/sample.pmtiles')
+  profileRef.current = { ...PERSON }
+  panel.imported = 0
+  engine.loads = 0
+  api.listOffices.mockImplementation((f: OfficeFilters) => fixtureApi.listOffices!(f))
+  api.listOfficePoints.mockImplementation((f: OfficeFilters) => fixtureApi.listOfficePoints!(f))
+})
+
+afterEach(() => {
+  cleanup()
+  vi.doUnmock('../map/MapPanel')
+  vi.clearAllMocks()
+  vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
+  window.sessionStorage.clear()
+  resetPrefQueueForTests()
+})
+
+function BrowserBack() {
+  const navigate = useNavigate()
+  return <button onClick={() => navigate(-1)}>Browser back</button>
+}
+
+function renderSearch(path = '/?specialty=Cardiology') {
+  const paletteRef: MutableRefObject<PagePaletteHandlers> = { current: {} }
+  return render(
+    <PaletteContext.Provider value={paletteRef}>
+      <MemoryRouter initialEntries={[path]}>
+        <BrowserBack />
+        <Routes><Route path="/" element={<Search />} /></Routes>
+      </MemoryRouter>
+    </PaletteContext.Provider>,
+  )
+}
+
+const listCall = (n = -1) => api.listOffices.mock.calls.at(n)![0] as OfficeFilters
+const pointsCall = (n = -1) => api.listOfficePoints.mock.calls.at(n) as [OfficeFilters, { signal: AbortSignal }]
+const withoutPage = ({ limit: _l, offset: _o, ...rest }: OfficeFilters) => { void _l; void _o; return rest }
+/** The list's query less its page and its order: the pins' query (the points route ignores the order). */
+const withoutOrder = (f: OfficeFilters) => { const { sort: _s, direction: _d, ...rest } = withoutPage(f); void _s; void _d; return rest }
+const countLine = () => document.querySelector('[data-tour="result-count"]')?.textContent ?? ''
+
+describe('Search with the map', () => {
+  it('a map organization sees the map beside the list, the list first in the page order', async () => {
+    renderSearch()
+    const region = await screen.findByRole('region', { name: /^Map showing/ })
+    await screen.findByTestId('maplibre-canvas')
+    const rail = document.querySelector('[data-tour="results"]')!
+    expect(rail.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('moves focus to the name box of the page that opens, both ways, and Back returns to the map', async () => {
+    renderSearch()
+    await screen.findByTestId('maplibre-canvas')
+    fireEvent.click(screen.getByRole('button', { name: 'Back to directory' }))
+    const show = await screen.findByRole('button', { name: 'Show map' })
+    await waitFor(() => expect(document.activeElement?.tagName).toBe('INPUT'))
+    expect(document.activeElement?.closest('.mx')).toBeNull()
+    fireEvent.click(show)
+    await screen.findByTestId('maplibre-canvas')
+    await waitFor(() => expect(document.activeElement?.closest('.mx')).not.toBeNull())
+    expect(document.activeElement?.tagName).toBe('INPUT')
+  })
+
+  it('restores the map query on browser Back after a plan is cleared in the directory', async () => {
+    renderSearch('/?locations=town%3A5507953000&insurances=3#within=2')
+    await waitFor(() => expect(countLine()).toBe('4 offices'))
+    fireEvent.click(screen.getByRole('button', { name: 'Back to directory' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Clear Insurance' }))
+    await waitFor(() => expect(listCall().insurances).toBeUndefined())
+    fireEvent.click(screen.getByRole('button', { name: 'Browser back' }))
+    await screen.findByRole('button', { name: 'Remove Northfield Health Plan' })
+    await waitFor(() => expect(countLine()).toBe('4 offices'))
+    expect(screen.getByRole('button', { name: 'Remove Within 2 mi' })).toBeVisible()
+  })
+
+  it('offers one counted removal when a combination has no results', async () => {
+    renderSearch('/?locations=town%3A5507953000&specialty=Absent')
+    const remove = await screen.findByRole('button', { name: 'Remove Absent · 34 offices' })
+    fireEvent.click(remove)
+    await waitFor(() => expect(countLine()).toBe('34 offices'))
+    expect(document.querySelectorAll('[data-row]')).toHaveLength(34)
+  })
+
+  it('offers the all-office removal count when intake is off', async () => {
+    renderSearch('/?locations=town%3A5507953000&specialty=Absent')
+    fireEvent.click(await screen.findByRole('button', { name: /^Taking new patients/, pressed: true }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove Absent · 40 offices' }))
+    await waitFor(() => expect(countLine()).toBe('40 offices'))
+    expect(document.querySelectorAll('[data-row]')).toHaveLength(40)
+  })
+
+  it('shares intake and its default with the directory and keeps identifiers only within the search', async () => {
+    renderSearch('/?locations=town%3A5507953000&insurances=3')
+    await waitFor(() => expect(countLine()).toBe('25 offices'))
+    expect(listCall()).toMatchObject({ new_patients: true, show_unknown: true })
+    const labels = () => Array.from(document.querySelectorAll('[data-row] .letter'), el => el.textContent)
+    await waitFor(() => expect(labels()[0]).toBe('A'))
+    const first = document.querySelector('[data-row]')!.getAttribute('data-row')
+    const taking = (pressed: boolean) => screen.getByRole('button', { name: /^Taking new patients/, pressed })
+    expect(taking(true)).toHaveTextContent('or not recorded')
+    fireEvent.click(taking(true))
+    await waitFor(() => expect(countLine()).toBe('31 offices'))
+    expect(document.querySelector('[data-row="' + first + '"] .letter')).toHaveTextContent('A')
+    expect(labels()).toContain('31')
+    fireEvent.click(screen.getByRole('button', { name: 'Back to directory' }))
+    await screen.findByRole('button', { name: 'Show map' })
+    expect(taking(false)).toBeVisible()
+    expect(listCall().new_patients).toBeUndefined()
+    fireEvent.click(screen.getByRole('button', { name: 'Show map' }))
+    await waitFor(() => expect(countLine()).toBe('31 offices'))
+    const remove = screen.getByRole('button', { name: 'Remove Northfield Health Plan' })
+    expect(remove.querySelectorAll('svg')).toHaveLength(1)
+    fireEvent.click(remove)
+    await waitFor(() => expect(countLine()).toBe('40 offices'))
+    await waitFor(() => expect(labels().slice(0, 3)).toEqual(['A', 'B', 'C']))
+    expect(labels().slice(-1)).toEqual(['40'])
+    expect(screen.getByRole('region', { name: 'Map showing 40 offices' })).toBeVisible()
+  })
+
+  it('uses the directory intake menu for confirmed offices only and restores it on Clear all', async () => {
+    renderSearch('/?locations=town%3A5507953000&insurances=3')
+    await waitFor(() => expect(countLine()).toBe('25 offices'))
+    fireEvent.click(screen.getByRole('button', { name: 'Which offices count as taking' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Taking\s*Only offices recorded/ }))
+    // Confirmed only also excludes offices where the selected plan is unrecorded.
+    await waitFor(() => expect(countLine()).toBe('15 offices'))
+    expect(pointsCall()[0]).toMatchObject({ new_patients: true, show_unknown: false })
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Clear all' }))
+    await waitFor(() => expect(countLine()).toBe('Find an office'))
+    fireEvent.click(screen.getByRole('button', { name: 'Show results' }))
+    expect(screen.getByRole('button', { name: /^Taking new patients/, pressed: true })).toBeVisible()
+  })
+
+  it('sends the pins request with the list’s own filters, less the page', async () => {
+    renderSearch()
+    await waitFor(() => expect(api.listOfficePoints).toHaveBeenCalled())
+    await waitFor(() => expect(api.listOffices).toHaveBeenCalled())
+    expect(pointsCall()[0]).toEqual(withoutOrder(listCall()))
+    expect(listCall().limit).toBeDefined()
+  })
+
+  it('a filter change sends both again with the same filters, and aborts the older pins request', async () => {
+    renderSearch()
+    await waitFor(() => expect(api.listOfficePoints).toHaveBeenCalledTimes(1))
+    const older = pointsCall(0)[1].signal
+    fireEvent.click(await screen.findByRole('button', { name: 'Filters' }))
+    fireEvent.click(await screen.findByRole('button', { name: /^Spanish spoken/, pressed: false }))
+    await waitFor(() => expect(api.listOfficePoints).toHaveBeenCalledTimes(2))
+    expect(older.aborted).toBe(true)
+    expect(pointsCall()[0].spanish).toBe(true)
+    await waitFor(() => expect(listCall().spanish).toBe(true))
+    expect(pointsCall()[0]).toEqual(withoutOrder(listCall()))
+  })
+
+  it('keeps the list’s count, which equals the pins’ total; the unplaced offices get one line on the map', async () => {
+    renderSearch()
+    await waitFor(() => expect(countLine()).toMatch(/\d/))
+    const withMap = countLine()
+    const answer = await api.listOfficePoints.mock.results[0].value as { total: number; points: unknown[]; unplaced: number }
+    expect(withMap).toContain(`${answer.total} offices`)
+    expect(answer.unplaced).toBeGreaterThan(0)
+    expect(await screen.findByText(
+      answer.unplaced === 1 ? '1 office in the list isn’t on the map yet.' : `${answer.unplaced} offices in the list aren’t on the map yet.`,
+    )).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: `Map showing ${answer.points.length} offices` })).toBeInTheDocument()
+    cleanup()
+    profileRef.current = { ...PERSON, map_view: false }
+    renderSearch()
+    await waitFor(() => expect(countLine()).toMatch(/\d/))
+    // The regular directory starts with its intake filter on.
+    expect(countLine()).toMatch(/offices/)
+  })
+})
+
+describe('everyone else keeps the page without the map: no map code, no extra request', () => {
+  async function expectNoMap() {
+    renderSearch()
+    await waitFor(() => expect(api.listOffices).toHaveBeenCalled())
+    await waitFor(() => expect(countLine()).toMatch(/\d/))
+    expect(screen.queryByRole('region', { name: /^Map showing/ })).toBeNull()
+    expect(document.querySelector('[data-map-stage]')).toBeNull()
+    expect(api.listOfficePoints).not.toHaveBeenCalled()
+    expect(panel.imported).toBe(0)
+    expect(engine.loads).toBe(0)
+  }
+
+  it('an organization with the map off', async () => {
+    profileRef.current = { ...PERSON, map_view: false }
+    await expectNoMap()
+  })
+
+  it('an API that sends no map switch', async () => {
+    const { map_view: _dropped, ...older } = PERSON
+    void _dropped
+    profileRef.current = older
+    await expectNoMap()
+  })
+})
+
+describe('the pins answer the same query as the list', () => {
+  const box = () => screen.getByRole('searchbox', { name: 'Find an office, practice or doctor by name' })
+
+  it('when no office is named so and the list falls back to the doctors, the pins ask the doctors too', { timeout: 15000 }, async () => {
+    // No office or practice is named "Fendravet"; the people linked to offices are (a stand-in answer).
+    api.listOffices.mockImplementation((f: OfficeFilters) =>
+      f.name && f.search_field === 'provider_name'
+        ? Promise.resolve({ rows: [], total: 0 })
+        : fixtureApi.listOffices!({ ...f, name: undefined, search_field: undefined }))
+    api.listOfficePoints.mockImplementation((f: OfficeFilters) =>
+      f.name && f.search_field === 'provider_name'
+        ? Promise.resolve({ points: [], total: 0, unplaced: 0 })
+        : fixtureApi.listOfficePoints!({ ...f, name: undefined, search_field: undefined }))
+    renderSearch('/?specialty=Cardiology')
+    await waitFor(() => expect(countLine()).toMatch(/\d/))
+    fireEvent.change(box(), { target: { value: 'Fendravet' } })
+    expect(await screen.findByText(/No office or practice is named “Fendravet”/)).toBeInTheDocument()
+    // The list answered with search_field=person; the pins must ask the same.
+    expect(listCall()).toMatchObject({ name: 'Fendravet', search_field: 'person' })
+    await waitFor(() => expect(pointsCall()[0]).toEqual(withoutOrder(listCall())))
+    const answer = await api.listOfficePoints.mock.results.at(-1)!.value as { total: number; points: unknown[] }
+    expect(answer.total).toBeGreaterThan(0)
+    expect(countLine()).toContain(`${answer.total} offices`)
+    expect(await screen.findByRole('region', { name: `Map showing ${answer.points.length} offices` })).toBeInTheDocument()
+  })
+})
+
+describe('coordinates still supply distance when the map cannot be drawn', () => {
+  it('with no tile address: the line where the map would be, and distances in the list', async () => {
+    vi.stubEnv('VITE_MAP_TILES_URL', '')
+    renderSearch()
+    await waitFor(() => expect(countLine()).toMatch(/\d/))
+    expect(await screen.findByText('The map isn’t available right now.')).toBeInTheDocument()
+    await waitFor(() => expect(document.querySelector('.dist')).toHaveTextContent(/mi/))
+    expect(api.listOfficePoints).toHaveBeenCalledOnce()
+    expect(engine.loads).toBe(0)
+  })
+
+  it('without WebGL: the line where the map would be, and distances in the list', async () => {
+    gl.ok = false
+    renderSearch()
+    await waitFor(() => expect(countLine()).toMatch(/\d/))
+    expect(await screen.findByText('This browser can’t draw the map.')).toBeInTheDocument()
+    await waitFor(() => expect(document.querySelector('.dist')).toHaveTextContent(/mi/))
+    expect(api.listOfficePoints).toHaveBeenCalledOnce()
+    expect(engine.loads).toBe(0)
+  })
+})
+
+describe('the map’s code loads beside the first list request', () => {
+  it('asks for the panel and the map engine together while the list request is still out', async () => {
+    api.listOffices.mockImplementation(() => new Promise(() => {}))
+    renderSearch()
+    await waitFor(() => expect(api.listOffices).toHaveBeenCalled())
+    await waitFor(() => expect(panel.imported).toBe(1))
+    await waitFor(() => expect(engine.loads).toBe(1))
+    // The list has not answered: nothing waited on it.
+    expect(countLine()).not.toMatch(/\d/)
+  })
+
+  it('loads nothing of the map for an organization with the map off', async () => {
+    profileRef.current = { ...PERSON, map_view: false }
+    renderSearch()
+    await waitFor(() => expect(countLine()).toMatch(/\d/))
+    expect(panel.imported).toBe(0)
+    expect(engine.loads).toBe(0)
+  })
+})

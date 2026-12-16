@@ -1,0 +1,1326 @@
+@import "tailwindcss";
+/* Tests and the dev-only check scripts are not the product: Tailwind must not
+   mint utilities from the words in them (a test asserting that there is no
+   frosted-glass filter would otherwise ship that very utility). */
+@source not "../scripts";
+@source not "./**/*.test.ts";
+@source not "./**/*.test.tsx";
+/* base.css (tokens, base, components) and the boot screen, in the
+   components layer: above Tailwind's preflight, below every utility, so a
+   class on an element still wins over a rule in these files. */
+@import "./styles/base.css" layer(components);
+/* Three stylesheets split out of base.css, in the order their rules had
+   inside it: controls, then overlays, then lists
+   (controls.css names the chip and the status pill, which lists.css defines). */
+@import "./styles/controls.css" layer(components);
+@import "./styles/overlays.css" layer(components);
+@import "./styles/lists.css" layer(components);
+@import "./styles/shell.css" layer(components);
+@import "./styles/boot.css" layer(components);
+@import "./styles/compact.css" layer(components);
+@import "./styles/vocab-pickers.css" layer(components);
+@import "./styles/search-tags.css" layer(components);
+/* The seals, UNLAYERED: their rules were unlayered in this file (see the note in seals.css). */
+@import "./styles/seals.css";
+/* The verification pieces of the clinic screens, UNLAYERED as in the mock-ups. */
+@import "./styles/autoverify.css";
+/* The update form's group block and the wizard's website field, UNLAYERED as in the mock-ups. */
+@import "./styles/clinic-leads.css";
+/* The map page's stylesheet (styles/map.css) is not here: it loads with the
+   map page itself (src/map/MapDirectory.tsx), only for an organization with
+   the map on. */
+
+/* ============================================================================
+ * ReferralFinderX design tokens, on the design system
+ *
+ * The values are the generated src/styles/tokens.css (`--ds-*`, from the
+ * design tokens, which are kept outside this repository; never hand-edited), loaded
+ * once from main.tsx. src/styles/base.css holds the face, the scoped-theme
+ * blocks (`[data-theme-scope="…"]`, so a subtree can wear the other theme) and
+ * the old token names as aliases of the new ones. The page's theme is
+ * `data-theme` on <html>: tokens.css names light as the base and dark under
+ * `[data-theme="dark"]`.
+ *
+ * This file keeps what the standard does not carry:
+ *   measurement  (--space-*, --lh-*, --icon-*) and the density set
+ *                (--ctl-*, --row-*, --cell-pad-*, …) under [data-density]
+ *   extensions   tokens the app needs that the standard has no app-level name
+ *                for (--backdrop, the badge colours, the status and accent
+ *                edges, the chart series), built from the --ds-* tokens
+ *
+ * Components read these names only. A raw hex in a .tsx file is a defect.
+ *
+ * Themes are static CSS: the boot script in index.html sets data-theme before
+ * first paint and SettingsProvider keeps it in step afterwards. `system` is
+ * resolved to one of the two before it reaches this file. The zoom setting is
+ * the root font-size, and every size here and in base.css is rem so it
+ * scales; bold text is the body's font-weight, set by SettingsProvider.
+ * ========================================================================== */
+
+/* ---------------------------------------------------------------- measurement
+ * Sizes are rem so the 85-160% zoom setting (root font-size) scales them.
+ * The type scale (--fs-*), the radii (--r-*), the motion (--t-*, --ease) and
+ * the face (--font) are aliases of the standard's tokens, in base.css.
+ */
+:root {
+  --space-1: 0.125rem; --space-2: 0.25rem;  --space-3: 0.375rem;
+  --space-4: 0.5rem;   --space-5: 0.75rem;  --space-6: 0.875rem;
+  --space-7: 1rem;     --space-8: 1.25rem;  --space-9: 1.5rem;
+  --space-10: 2rem;    --space-12: 3rem;
+
+  /* Line heights for the type roles below. */
+  --lh-1: 1rem; --lh-2: 1.125rem; --lh-3: 1.25rem;
+  --lh-4: 1.5rem; --lh-5: 1.75rem; --lh-6: 2.25rem;
+
+  /* Icons: 14-16px beside text, 18px in the rail and the phone bar, 24px for
+     an empty state's mark. Sized in px, not rem: icons live on a pixel grid
+     and stay crisp rather than scaling with the zoom setting. */
+  --icon-sm: 14px; --icon-md: 16px; --icon-lg: 18px; --icon-xl: 24px;
+
+  /* Strokes, on the pixel grid like the icons. The focus ring is 2px of
+     accent, 2px off the element (base.css's own :focus-visible); an edge is
+     a 2px weighted rule; the two-tone ring is 2px of one colour and 1px more
+     of the other; a strong hairline is 1.5px. */
+  --focus-w: 2px; --focus-offset: 2px;
+  --edge-w: 2px; --ring-in: 2px; --ring-out: 3px;
+  --stroke-hair: 1px; --stroke-hair-strong: 1.5px;
+  --underline-offset: 3px;
+
+  /* Hit areas: 24px is the SC 2.5.8 floor, 44px the touch target. */
+  --hit-min: 24px; --hit-touch: 44px; /* = --ds-size-touch; FigureCallouts.test reads the literal */
+
+  /* Field insets: the text inset, and the room a leading icon or a
+     trailing chevron takes in a small or medium field. */
+  --field-pad-x: 10px;
+  --field-icon-pad-sm: 30px; --field-icon-pad-md: 32px;
+  --field-chevron-pad-sm: 28px; --field-chevron-pad-md: 32px;
+
+  /* Small fixed pieces: a keyboard chip's inset, a list bullet, the
+     smallest corner a nested radius may reach, the entrance rise. */
+  --kbd-pad-y: 1px; --kbd-pad-x: 5px;
+  --bullet: 4px;
+  --r-min: var(--ds-radius-xs);
+  --enter-rise: 4px;
+
+  /* Figure callouts: the disc on a picture (24px, 26px on a phone), the
+     legend's disc and row. */
+  --co-disc-sm: 24px; --co-disc-lg: 26px; --co-disc-min: 18px;
+  /* The gap after an icon inside a quiet knowledge line. */
+  --kn-icon-gap: 6px;
+  --co-legend-disc: 22px; --co-row-h: 32px;
+}
+
+/* ------------------------------------------------------------------- density
+ * Orthogonal to zoom: zoom scales everything, density changes the ratio of
+ * chrome to content. Density compacts row and control heights; type sizes
+ * hold. Hit areas never shrink below 24px (SC 2.5.8).
+ */
+:root, :root[data-density="comfortable"] {
+  --ctl-h-sm: 28px; --ctl-h-md: 32px; --ctl-h-lg: 36px;
+  --row-directory: var(--ds-size-row); --row-queue: 36px;
+  --row-h: var(--row-directory);
+  --cell-pad-y: 0.5rem; --cell-pad-x: 0.625rem;
+  --panel-pad: 1rem; --panel-header-h: 32px;
+  --toolbar-h: 40px;
+  --stack-gap: 0.75rem; --section-gap: 1rem;
+  --font-size-body: var(--fs-15);
+  --font-size-cell: var(--fs-14);
+  --font-size-label: var(--fs-12);
+}
+:root[data-density="compact"] {
+  --ctl-h-sm: 26px; --ctl-h-md: 30px; --ctl-h-lg: 34px;
+  --row-directory: var(--ds-size-rowShort); --row-queue: 32px;
+  --row-h: var(--row-directory);
+  --cell-pad-y: 0.25rem; --cell-pad-x: 0.5rem;
+  --panel-pad: 0.75rem; --panel-header-h: 28px;
+  --toolbar-h: 36px;
+  --stack-gap: 0.5rem; --section-gap: 0.75rem;
+  --font-size-body: var(--fs-15);
+  --font-size-cell: var(--fs-14);
+  --font-size-label: var(--fs-12);
+}
+
+/* =============================================================== extensions ==
+ * Tokens the standard has no app-level name for. One theme-free block, on
+ * `:root` and on every scoped subtree, so each recomputes against its own
+ * --ds-color-* (a var() is substituted where it is declared).
+ *
+ * The backdrop is the flat wash behind a dialog or drawer: no blur, ever.
+ */
+:root, [data-theme-scope] {
+  --backdrop: var(--ds-color-scrim);
+}
+
+/* ------------------------------------------------------------ derived tokens
+ * Computed from the design tokens rather than given their own hex, so a
+ * status colour or the accent has one source of truth. Declared against the
+ * scoped elements too, so a preview subtree recomputes them against its own
+ * theme rather than the page's. The edge mixes are base.css's own: 34% for
+ * a status (.status), 36% for the accent (.chip.accent).
+ */
+:root, [data-theme-scope] {
+  --ok-line: color-mix(in srgb, var(--ok) 34%, transparent);
+  --no-line: color-mix(in srgb, var(--no) 34%, transparent);
+  --warn-line: color-mix(in srgb, var(--warn) 34%, transparent);
+  --unknown-line: color-mix(in srgb, var(--unknown) 34%, transparent);
+  --accent-line: color-mix(in srgb, var(--accent) 36%, transparent);
+
+  /* charts: series differ by dash, never by colour alone. */
+  --chart-1: var(--ink);
+  --chart-2: var(--muted);
+  --chart-3: var(--accent);
+  --chart-4: var(--ok);
+  --chart-5: var(--no);
+  --chart-6: var(--warn);
+  --metric-search: var(--ink);
+  --metric-provider-view: var(--muted);
+  --metric-csv-export: var(--accent);
+  --metric-requests-submitted: var(--ink);
+  --metric-requests-reviewed: var(--muted);
+}
+
+/* ==================================================================== base ==
+ * The body's face, size (--fs-15), line height (1.55), colours and the
+ * headings' weight and tracking are base.css's base rules.
+ */
+
+/* One scrollbar, never sideways. The document fills the
+   viewport exactly and never scrolls: every screen is one viewport tall and
+   its `main` is the one scroller (AppShell, AuthShell, OwnerPage). No
+   overflow lock here on purpose -- a screen that outgrew the viewport would
+   then lose its bottom with no way to reach it; scripts/screens's scroll
+   check measures documentElement.scrollHeight === innerHeight instead.
+   `overscroll-behavior: none` stops a flick at the end of `main` from
+   rubber-banding the whole page on a touch screen or trackpad. */
+html, body, #root { height: 100%; }
+html, body { overscroll-behavior: none; }
+@media print { html, body, #root { height: auto; } }
+
+input, select, textarea, button { font-family: inherit; }
+
+/* Element *defaults*, so they belong in @layer base -- unlayered CSS outranks
+   every layered rule regardless of specificity, and Tailwind emits all
+   utilities into @layer utilities. Left unlayered, this rule would beat every
+   background utility ever written on a control (Checkbox's checked fill,
+   Select's hover). The focus rules below stay unlayered on purpose --
+   outranking utilities is what makes them a guarantee rather than a default. */
+@layer base {
+  input, select, textarea {
+    background: var(--surface);
+    color: var(--ink);
+  }
+  ::placeholder { color: var(--muted); opacity: 1; }
+}
+
+/* ------------------------------------------------------------------- focus
+ * One ring: 2px of accent. A: elements with room around them. B: flush/inset
+ * elements (table rows, listbox options, nav items, tabs) where an outer ring
+ * would clip against a neighbour. Suppressing an outline without applying one
+ * of these is a defect.
+ */
+:focus-visible {
+  outline: var(--focus-w) solid var(--accent);
+  outline-offset: var(--focus-offset);
+  transition: none;
+}
+.focus-inset:focus-visible {
+  outline: var(--focus-w) solid var(--accent);
+  outline-offset: calc(-1 * var(--focus-offset));
+}
+
+/* The shell's skip link: `sr-only` until it has
+   focus, then the website's skip link -- a green pill at the top left, over
+   the menu. Unlayered, so it outranks the `sr-only` utility. */
+.skip-link:focus {
+  position: fixed; left: 16px; top: 12px; z-index: 100;
+  width: auto; height: auto; margin: 0; overflow: visible; clip: auto; clip-path: none; white-space: nowrap;
+  padding: 10px 16px; border-radius: var(--ds-radius-m);
+  background: var(--ds-color-accent); color: var(--ds-color-accent-ink); font-weight: 600;
+}
+
+/* For composite controls whose focusable element is smaller than the thing the
+   user perceives as the field -- the combobox, where the real <input> is a
+   sliver beside the chips. The ring belongs on the container. */
+.focus-ring-within:has(input:focus-visible) {
+  outline: var(--focus-w) solid var(--accent);
+  outline-offset: var(--focus-offset);
+}
+
+/* The same ring, drawn inside the box, for a composite control at the edge
+   of an overlay where an outer ring would be clipped. */
+.focus-ring-within-inset:has(input:focus-visible) {
+  outline: var(--focus-w) solid var(--accent);
+  outline-offset: calc(-1 * var(--focus-offset));
+}
+
+/* Extends a visually small control to the 24x24 minimum target (SC 2.5.8)
+   without changing its layout box. */
+.hit-24 { position: relative; }
+.hit-24::after {
+  content: "";
+  position: absolute;
+  top: 50%; left: 50%;
+  width: var(--hit-min); height: var(--hit-min);
+  transform: translate(-50%, -50%);
+}
+
+/* ------------------------------------------------------------- type roles
+ * One face, Familjen Grotesk, for everything. There is no mono: a phone
+ * number, a code, a count or a clock is the same face with tabular figures
+ * (.num in base.css, .numeric here), so digits line up without the text
+ * turning into log output. No forced capitals either: the only tracked
+ * capitals in the product are base.css's .kicker, for a section tag.
+ */
+
+/* Section label: 12, semibold, muted, in sentence case. One role under its
+   older names -- a field label, a table header, a panel title and an eyebrow
+   are all the same voice. */
+.lbl, .th, .eyebrow, .label-caps, .region-title {
+  font-family: var(--font);
+  font-size: var(--fs-12);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+/* Meta: ids, clocks, counts -- the UI face, always tabular. */
+.meta {
+  font-size: var(--fs-12);
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+/* Byline: who did a thing, and when. */
+.byline {
+  font-family: var(--font);
+  font-size: var(--fs-12);
+  font-weight: 400;
+  line-height: 1.5;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+/* Hint (commentary beside a fact or under a field, never the only copy of
+   it) is base.css's .hint: 13, the muted ink. */
+.stat-cap {
+  font-size: var(--fs-12);
+  font-weight: 500;
+  color: var(--muted);
+}
+.numeric {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+/* Carbon type roles on the UI face. Sizes are the scale above; line heights
+   are Carbon's productive set. */
+.t-label-01 { font-size: var(--fs-12); line-height: var(--lh-1); letter-spacing: 0.02em; }
+.t-label-02 { font-size: var(--fs-14); line-height: var(--lh-2); }
+.t-helper-01 { font-size: var(--fs-12); line-height: var(--lh-1); color: var(--muted); }
+.t-body-compact-01 { font-size: var(--fs-14); line-height: var(--lh-2); }
+.t-body-01 { font-size: var(--fs-14); line-height: var(--lh-3); }
+.t-body-02 { font-size: var(--fs-17); line-height: var(--lh-4); }
+.t-heading-01 { font-size: var(--fs-14); line-height: var(--lh-3); font-weight: 600; }
+.t-heading-02 { font-size: var(--fs-17); line-height: var(--lh-4); font-weight: 600; }
+.t-heading-03 { font-size: var(--fs-19); line-height: var(--lh-5); font-weight: 600; }
+.t-heading-04 { font-size: var(--fs-26); line-height: var(--lh-6); font-weight: 600; }
+
+/* ----------------------------------------------------------------- fields
+ * Boxed: 8px corners, a 1px hairline, the surface fill. Focus is the 2px
+ * accent ring drawn over the border (offset -1px, so it reads as one 2px
+ * ring rather than a ring around a border). aria-invalid turns the hairline
+ * to the declined ink.
+ *
+ * The paddings for a leading icon or trailing chevron live here, not as
+ * pl-* utilities at the call site: this rule is unlayered and beats @layer
+ * utilities, so `pl-[24px]` in a class list would silently lose.
+ */
+.field-box {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-s);
+  padding-left: var(--field-pad-x);
+  padding-right: var(--field-pad-x);
+  color: var(--ink);
+}
+.field-box:focus-visible {
+  outline: var(--focus-w) solid var(--accent);
+  outline-offset: calc(-1 * var(--stroke-hair));
+  border-color: var(--accent);
+}
+.field-box[aria-invalid="true"] { border-color: var(--no); }
+.field-box--icon-sm { padding-left: var(--field-icon-pad-sm); }
+.field-box--icon-md { padding-left: var(--field-icon-pad-md); }
+.field-box--chevron-sm { padding-right: var(--field-chevron-pad-sm); }
+.field-box--chevron-md { padding-right: var(--field-chevron-pad-md); }
+
+/* The composite field (a combobox whose real <input> is a sliver between
+   chips): the box and the ring belong on the container. */
+.field-box-within {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-s);
+}
+.field-box-within:has(input:focus-visible) {
+  outline: var(--focus-w) solid var(--accent);
+  outline-offset: calc(-1 * var(--stroke-hair));
+  border-color: var(--accent);
+}
+.field-box-within input:focus,
+.field-box-within input:focus-visible { outline: none; }
+
+/* A safety net for any native <select> that slips back in. There are none
+   today: ui/Select draws its own listbox, because the browser's popup accepts
+   a background and a text colour and nothing else. Prefer ui/Select. */
+select option,
+select optgroup {
+  background-color: var(--surface-2);
+  color: var(--ink);
+}
+select option:checked {
+  background-color: var(--surface-2);
+  color: var(--ink);
+}
+
+/* Concentric nesting: a child's corner is the parent's radius less the inset
+   between them, never below 2px. A parent sets --r-outer and --r-inset; a
+   child reads --r-inner. */
+.concentric {
+  --r-inner: max(var(--r-min), calc(var(--r-outer, var(--r-l)) - var(--r-inset, var(--panel-pad))));
+}
+
+/* Keyboard chip: the palette's footer hints, a shortcut beside a menu item.
+   The UI face, like base.css's `.jump kbd`. */
+.kbd {
+  font-family: var(--font);
+  font-size: var(--fs-12);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: var(--r-xs);
+  padding: var(--kbd-pad-y) var(--kbd-pad-x);
+  white-space: nowrap;
+}
+
+/* Text link: the accent, underlined on hover -- no movement. */
+.textlink {
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  font-weight: 500;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: var(--underline-offset);
+  text-decoration-thickness: var(--stroke-hair);
+  text-decoration-color: transparent;
+}
+.textlink:hover { text-decoration-color: currentColor; }
+
+/* Proofreader's marks: the history line strikes the old value, never erases
+   it. */
+.struck {
+  color: var(--muted);
+  text-decoration: line-through;
+  text-decoration-color: var(--no);
+  text-decoration-thickness: var(--stroke-hair-strong);
+}
+
+/* ---------------------------------------------------------------- icons -- */
+.icon {
+  display: block;
+  flex: 0 0 auto;
+  width: var(--icon-md);
+  height: var(--icon-md);
+  color: inherit;
+  /* Set here, on the referencing element, so the <use> shadow tree picks them
+     up by inheritance. This is the only place they are set: the sprite's own
+     <defs><style> was removed because the CSP blocks inline
+     styles, so it never applied live. None of its symbols sets fill or stroke
+     itself, and without these values all of them fall back to the SVG
+     defaults: black fill, no stroke. Solid black glyphs.
+     Reported from the side rail in dark, where black on near-black is simply
+     invisible; the same breakage on a light ground reads as "the icons look
+     wrong" rather than "the icons are gone", which is why it surfaced there
+     first. Inheritance works in every engine, so this is the half that holds. */
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.icon--sm { width: var(--icon-sm); height: var(--icon-sm); }
+.icon--md { width: var(--icon-md); height: var(--icon-md); }
+.icon--lg { width: var(--icon-lg); height: var(--icon-lg); }
+.icon--xl { width: var(--icon-xl); height: var(--icon-xl); }
+/* s2's known line ("We use the name ..."): the info icon flows inline with the
+   sentence and the confirmation after it, so all three share one line. Unlayered
+   on purpose: `.icon` above is unlayered and beats `.kn .icon` in
+   @layer components, which left the icon alone on its own line. */
+.quiet.kn > .icon { display: inline-block; vertical-align: -2px; margin: 0 var(--kn-icon-gap) 0 0; }
+
+/* The accent, on the glyph. Declared after `.icon`'s `color: inherit` so it
+   beats it at equal specificity, and set on the svg itself so it also wins
+   where the parent control paints its colour with an inline style. Never on a
+   status icon, whose ink is its meaning, and never on a glyph that sits on the
+   accent plate. Decorative throughout: no icon coloured here is the only
+   carrier of a fact. */
+.icon--accent { color: var(--accent); }
+
+@keyframes icon-spin { to { transform: rotate(360deg); } }
+.icon--spin { animation: icon-spin 700ms linear infinite; }
+
+/* --------------------------------------------------------------- motion --
+ * The motion budget:
+ *   - only transform and opacity move; never width, height, top, left,
+ *     colour or the size of a shadow -- a colour change lands at once;
+ *   - a repeated small action takes 160 ms or less (--ds-motion-fast);
+ *   - one moment per action, and nothing travels farther than 48 px except
+ *     the card pull and the tour glide;
+ *   - the only loops are the fax header line's colon (shell.css) and the
+ *     busy state (`.icon--spin` above, the running print rule);
+ *   - reduced motion: base.css's one rule turns every animation and
+ *     transition off, and every end state is already drawn.
+ * Overlays without a moment of their own (the palette) enter as opacity plus
+ * a 4 px rise over --ds-motion-fast. (The toast's old burn-down timer, which
+ * animated a width, is gone with the old toast.)
+ */
+
+/* An appearance switch re-skins in place, with no app-wide fade.
+   SettingsProvider holds this class for the frame that paints the new theme
+   so a hundred colour transitions do not all fire together. */
+.theme-switching *,
+.theme-switching *::before,
+.theme-switching *::after {
+  transition: none !important;
+}
+@keyframes rfx-enter {
+  from { opacity: 0; transform: translateY(var(--enter-rise)); }
+  to   { opacity: 1; transform: none; }
+}
+.enter-overlay {
+  animation: rfx-enter var(--ds-motion-fast) var(--ds-ease-out) both;
+}
+
+/* ------------------------------------------------------------- the reader --
+ * Guides and Job Aids, at /docs/:id -- the frame a chapter or a job aid is
+ * read in. Type sizes are not set here: the markup wears the standard's own
+ * role classes (.t-body-02 for prose, .t-heading-03 for a section, and so on)
+ * and this layer carries measure, rhythm, colour and the figure.
+ *
+ * Two caps, not one, and the reason is the whole difference between a reading
+ * room and a settings page. Prose stops at --docs-measure so the eye does not
+ * lose its line on a 1920 monitor; the column stops at --docs-column, which is
+ * wider, because a screenshot of a whole screen needs width that a sentence
+ * does not. A figure that had to fit the sentence's measure would be
+ * unreadable, and prose set to the figure's width would be a wall.
+ */
+.docs-reader {
+  /* 38rem is about 68 characters at the 16/24 reading role -- the middle of
+     the 45-75 band that reads without the eye losing its line. In rem and not
+     `ch` on purpose: `ch` is the font's own zero, so the column would be one
+     width against the fallback face and another once Familjen Grotesk
+     arrived (796px against 587px, measured), and the paragraph would snap
+     mid-load. `lib/docs.ts` states the same number as DOCS_MEASURE_REM, and
+     the reader's test asserts the two agree. */
+  --docs-measure: 38rem;
+  /* 56rem holds an 882 px capture (a 1764 px still at 2x) at its true size at
+     100% text, so the reader sees it pixel for pixel rather than resampled. */
+  --docs-column: 56rem;
+  max-width: var(--docs-column);
+}
+
+.docs-measure { max-width: var(--docs-measure); }
+
+/* ---------------------------------------------------------------- header -- */
+
+.docs-reader__back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  /* 24px minimum target (SC 2.5.8) without making the line taller than it reads. */
+  min-height: var(--hit-min);
+  border-radius: var(--r-xs);
+  font-size: var(--fs-14);
+  font-weight: 500;
+  color: var(--muted);
+}
+.docs-reader__back:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: var(--underline-offset);
+}
+
+.docs-reader__title {
+  margin-top: var(--space-5);
+  max-width: var(--docs-measure);
+  color: var(--ink);
+  text-wrap: balance;
+}
+
+.docs-reader__standfirst {
+  margin-top: var(--space-5);
+  color: var(--muted);
+}
+
+/* The kind chip, the level chip and the page count: the one row where a
+   chapter and a job aid differ, and the hairline that closes the header. */
+.docs-reader__marks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-5);
+  margin-top: var(--space-7);
+  padding-bottom: var(--space-8);
+  border-bottom: 1px solid var(--line);
+}
+
+/* ------------------------------------------------------------------ flow -- */
+
+/* One rhythm, set on the flow rather than on each block, so a block never has
+   to know what precedes it. Headings and figures take the wider gaps; the
+   first child takes none, because the header's rule already spaced it. */
+.docs-reader__body > * { margin-top: var(--space-8); }
+.docs-reader__body > *:first-child { margin-top: var(--space-9); }
+.docs-reader__body > .docs-h2 { margin-top: var(--space-12); }
+/* The document opens straight after the header's rule; the wider gap is for
+   the sections that follow one another, not for the first. */
+.docs-reader__body > .docs-h2:first-child { margin-top: var(--space-9); }
+.docs-reader__body > .docs-h3 { margin-top: var(--space-10); }
+.docs-reader__body > .docs-figure { margin-top: var(--space-9); }
+
+/* The rule runs the width of the column, not of the measure: it is the same
+   rule the header closes with, and two hairlines ending in different places
+   would read as a mistake rather than as a grid. */
+.docs-h2 {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-5);
+  padding-bottom: var(--space-5);
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+}
+/* The section number is a figure standing on its own: tabular figures. */
+.docs-h2__num {
+  flex: none;
+  font-size: var(--fs-14);
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.docs-h3 { color: var(--ink); }
+
+.docs-p { color: var(--ink); }
+
+/* The guide's own aside: it qualifies the paragraph above it, so it is set
+   quieter and marked by a rule rather than boxed like a callout. */
+.docs-note {
+  padding-left: var(--space-7);
+  border-left: var(--edge-w) solid var(--line);
+  color: var(--muted);
+}
+
+.docs-list > li,
+.docs-steps > li {
+  position: relative;
+  color: var(--ink);
+}
+.docs-list > li + li,
+.docs-steps > li + li { margin-top: var(--space-5); }
+
+.docs-list > li { padding-left: var(--space-8); }
+.docs-list > li::before {
+  content: "";
+  position: absolute;
+  left: var(--space-3);
+  top: 0.6em;
+  width: var(--bullet);
+  height: var(--bullet);
+  border-radius: var(--r-pill);
+  background: var(--muted);
+}
+
+.docs-steps { counter-reset: docs-step; }
+.docs-steps > li { padding-left: var(--space-10); }
+.docs-steps > li::before {
+  counter-increment: docs-step;
+  content: counter(docs-step);
+  position: absolute;
+  left: 0;
+  top: 0.1em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.375rem;
+  height: 1.375rem;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  font-size: var(--fs-12);
+  line-height: 1;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A callout is a hairline card with one weighted edge. The title says what it
+   is -- Caution, Do not -- so the edge only reinforces it and the block reads
+   the same in grayscale. */
+.docs-call {
+  padding: var(--space-6) var(--space-7);
+  border: 1px solid var(--line);
+  border-left-width: var(--edge-w);
+  border-radius: var(--r-s);
+  background: var(--surface);
+}
+.docs-call__title { color: var(--ink); }
+.docs-call__body { margin-top: var(--space-4); color: var(--muted); }
+.docs-call__body + .docs-call__body { margin-top: var(--space-5); }
+.docs-call--info { border-left-color: var(--accent); }
+.docs-call--caution { border-left-color: var(--warn); }
+.docs-call--danger { border-left-color: var(--no); }
+
+/* Do this, do not do that -- side by side where there is room, stacked where
+   there is not. Full column width: two cards at the prose measure are narrow
+   enough to wrap every sentence four times. */
+.docs-guidance {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+}
+@media (min-width: 640px) {
+  .docs-guidance { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.docs-guidance > li {
+  padding: var(--space-6);
+  border: 1px solid var(--line);
+  border-radius: var(--r-s);
+  background: var(--surface);
+}
+.docs-guidance__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  color: var(--ink);
+}
+.docs-guidance__do .docs-guidance__title svg { color: var(--ok); }
+.docs-guidance__dont .docs-guidance__title svg { color: var(--no); }
+.docs-guidance__body { margin-top: var(--space-4); color: var(--muted); }
+
+/* What the guide sets as a two-column table. A definition list reflows at
+   390px instead of scrolling sideways, and the guide pages use no table. */
+.docs-terms__caption { margin-bottom: var(--space-5); }
+.docs-terms__row {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-6) 0;
+  border-top: 1px solid var(--line);
+}
+.docs-terms__row:last-child { border-bottom: 1px solid var(--line); }
+@media (min-width: 640px) {
+  .docs-terms__row {
+    grid-template-columns: 10rem minmax(0, 1fr);
+    gap: var(--space-7);
+  }
+}
+.docs-terms__term { color: var(--ink); }
+/* The definition keeps the measure even though the list does not: the term
+   column is chrome, and only this half is read as prose. */
+.docs-terms__def { max-width: var(--docs-measure); color: var(--muted); }
+
+/* ---------------------------------------------------------------- figure -- */
+
+.docs-figure {
+  margin: 0;
+  /* One panel per figure: the picture centred in it, the legend and the
+     caption under it. A small capture sits at its own size inside the same
+     panel as a wide one, so the page keeps one rhythm without stretching
+     anything. */
+  padding: var(--space-6);
+  border-radius: var(--r-l);
+  background: var(--surface-2);
+}
+@media (max-width: 39.999rem) {
+  .docs-figure { padding: var(--space-3); }
+}
+
+/* The frame carries the box the picture will occupy, from the file's own
+   pixel size and its crop, so a chapter does not jog as each figure lands.
+   `overflow: hidden` is what makes a crop a crop: the frame is shorter than
+   the image and keeps its top. */
+.docs-figure__frame,
+.docs-figure__missing {
+  width: min(100%, var(--fig-w, 100%));
+  /* Without this a crop does nothing on a figure with callouts: their frame
+     clips with `overflow: clip`, which is not a scroll container, so the
+     aspect ratio's automatic minimum lets the picture stretch the frame to
+     its full height. */
+  min-height: 0;
+  margin-inline: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--r-m);
+  background: var(--surface);
+  box-shadow: var(--shadow-s);
+  overflow: hidden;
+}
+.docs-figure__frame picture { display: block; }
+.docs-figure__img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* A figure whose file has not been published. Numbers and captions with no
+   picture are worse than no figure, so this says what is missing in the
+   figure's own words rather than drawing a broken box. */
+.docs-figure__missing {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-8);
+  background: var(--bg);
+}
+
+.docs-figure__caption {
+  margin-top: var(--space-5);
+  max-width: var(--docs-measure);
+  font-family: var(--font);
+  font-size: var(--fs-14);
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+/* -------------------------------------------------------------- callouts --
+ * The numbered markers on a figure, the legend beneath it, and the focus that
+ * highlights a named region and then magnifies the figure onto it.
+ *
+ * The whole layer runs on fractions. Every rect the bundle publishes is
+ * `[x, y, w, h]` as a fraction of the uncropped image, so a marker is a
+ * percentage of the picture and needs no measurement at any width -- no
+ * resize observer, nothing to recompute on a zoom change, nothing that can be
+ * a frame stale -- and the print layer reads the same numbers, which is what
+ * keeps a marker in the PDF on the same control as the marker here.
+ *
+ * Three registered properties drive everything that moves. They are
+ * registered rather than plain custom properties because a registered
+ * `<number>` is interpolated by the browser, so the stage's `scale(k)` and
+ * each marker's counter-`scale(1/k)` are recomputed from the *same* k on
+ * every frame and their product is exactly 1 throughout. Transitioning the
+ * two transforms independently instead would swell every disc by half again
+ * at the midpoint of the zoom and settle it back -- a defect that only shows
+ * up in motion, which is the worst kind to ship.
+ *
+ * Nothing here is translucent in the frosted sense: no frosted-glass filter,
+ * no blur. The wash outside a highlighted region is one flat fill, which is how
+ * this product says "overlay".
+ */
+
+@property --co-k  { syntax: '<number>'; inherits: true; initial-value: 1; }
+@property --co-cx { syntax: '<number>'; inherits: true; initial-value: 0.5; }
+@property --co-cy { syntax: '<number>'; inherits: true; initial-value: 0.5; }
+
+.docs-callouts {
+  position: relative;
+  /* 24px clears SC 2.5.8's target floor on its own, before the legend row --
+     which is the same control at 44px -- is counted at all. */
+  --co-disc: var(--co-disc-sm);
+  /* The one motion the guide pages gain for this feature: the figure-focus
+     transform, a calm 320ms ease-in-out (160ms reads as a jolt), switched off
+     with every other transition by base.css under prefers-reduced-motion.
+     The behavior is untouched there: the figure
+     still focuses, it simply arrives. */
+  transition:
+    --co-k var(--ds-motion-slow) var(--ds-ease-in-out),
+    --co-cx var(--ds-motion-slow) var(--ds-ease-in-out),
+    --co-cy var(--ds-motion-slow) var(--ds-ease-in-out);
+}
+
+/* `clip` rather than `hidden`, and the difference is the whole reason the way
+   out works on a tall figure: `overflow: hidden` makes a scroll container, and
+   a `position: sticky` child of a scroll container sticks to *that* box, which
+   does not scroll -- so it never sticks at all. `overflow: clip` clips the
+   painting exactly the same way and creates no scroll container, so the Fit
+   control inside sticks to the page's own scrollport. */
+.docs-callouts__frame {
+  position: relative;
+  overflow: clip;
+}
+
+/* The one transformed element: the picture and its overlay ride it together,
+   so a disc cannot drift off its control however far the figure is magnified.
+   `clamp()` on both axes is what stops the zoom panning past an edge and
+   showing empty frame -- and at k = 1 both bounds collapse to 0, so "fit" is
+   not a special case in the code, it is what the arithmetic already says. */
+.docs-callouts__stage {
+  --co-tx: clamp(0%, calc(var(--co-cx) * 100% - 50% / var(--co-k)), calc(100% - 100% / var(--co-k)));
+  --co-ty: clamp(0%, calc(var(--co-cy) * 100% - var(--co-kept) * 50% / var(--co-k)), calc(var(--co-kept) * (100% - 100% / var(--co-k))));
+  position: relative;
+  transform-origin: 0 0;
+  transform: scale(var(--co-k)) translate(calc(-1 * var(--co-tx)), calc(-1 * var(--co-ty)));
+  /* No will-change: a promoted layer is rasterised once at 1x and then
+     stretched, which is what made a magnified figure grainy. Unpromoted, the
+     browser repaints from the capture's own pixels at every scale. */
+}
+
+/* Sized to the whole image rather than to the frame, so a percentage inside
+   it is a fraction of the picture even where a crop makes the frame shorter.
+   Transparent to the pointer: the page scrolls and pinch-zooms over a figure
+   exactly as it did before, and only the discs take a tap. */
+.docs-callouts__layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  pointer-events: none;
+  /* A size container on its inline axis, so a disc on a phone can be a
+     fraction of the picture (`cqw`) rather than of the window; the layer's
+     width is the picture's own at fit, whatever the zoom does to it after. */
+  container-type: inline-size;
+}
+
+/* The wash is an empty box with a very large flat shadow: everything outside
+   the highlighted region, in one colour, with no blur. The ring is its
+   sibling and paints after it, so the region's own edge stays vivid. Both are
+   always mounted, so leaving a highlight is a transition and not an unmount.
+   Their geometry never transitions -- left/top/width/height are layout, and
+   only transform and opacity are allowed to move. */
+.docs-callouts__wash,
+.docs-callouts__ring {
+  position: absolute;
+  left: calc(var(--co-rx) * 100%);
+  top: calc(var(--co-ry) * 100%);
+  width: calc(var(--co-rw) * 100%);
+  height: calc(var(--co-rh) * 100%);
+  border-radius: calc(var(--r-xs) / var(--co-k));
+  opacity: 0;
+  transition: opacity var(--ds-motion-fast) var(--ds-ease-out);
+}
+.docs-callouts__wash { box-shadow: 0 0 0 100vmax var(--backdrop); }
+.docs-callouts__ring {
+  outline: calc(var(--focus-w) / var(--co-k)) solid var(--accent);
+  outline-offset: calc(1px / var(--co-k));
+}
+/* Hover draws the ring only; the wash comes with a magnified focus, and
+   lighter than it was, so the picture never goes grey under the pointer. */
+.docs-callouts[data-focused] .docs-callouts__wash { opacity: 0.32; }
+.docs-callouts[data-lit] .docs-callouts__ring { opacity: 1; }
+
+/* The disc sits outside the top-left corner of its rect, up and to the left,
+   with its own bottom-right corner on the rect's corner, so it never covers
+   the thing it is pointing at and, in a form where every line of help text
+   starts at the same left edge as the field under it, it does not cover the
+   words above the field either: the corner it touches is the corner the ring
+   draws. `min()` and `max()` keep a disc on a rect at the very top, the far
+   left or the far right of a picture inside the frame, which is the only
+   clamping this layer needs and it costs no JavaScript (the stills carry a
+   margin of blank picture above and to the left of the screen for exactly
+   this). Neither offset mentions k, deliberately: a position that changed
+   every frame would be layout on every frame.
+
+   The two-tone ring is what makes a marker legible on an *arbitrary*
+   screenshot. A screenshot is any image -- white forms, near-black panels, a
+   photograph of a monitor -- and a disc in one colour is always legible on
+   one of them and lost on another. Every disc here carries both colours
+   adjacent: a dark ring beside a white one. Against a pale capture the dark
+   ring draws the edge; against a dark capture the white one does. The fill
+   and the ink swap between the resting and the lit state, so the two states
+   are told apart by which colour is inside and which is outside -- which
+   survives greyscale and does not rest on colour alone. */
+.docs-callouts__marker {
+  position: absolute;
+  left: max(0px, min(calc(var(--co-mx) * 100% - var(--co-disc)), calc(100% - var(--co-disc))));
+  top: max(0px, calc(var(--co-my) * 100% - var(--co-disc)));
+  display: grid;
+  place-items: center;
+  width: var(--co-disc);
+  height: var(--co-disc);
+  border-radius: var(--r-pill);
+  font-size: var(--fs-12);
+  font-weight: 500;
+  line-height: 1;
+  pointer-events: auto;
+  /* Cancels the stage's magnification exactly, from the same k, so a disc is
+     the same size on screen at 1x and at 6x. The origin is the corner that
+     touches the rect, so it shrinks towards its subject and not away. */
+  transform: scale(calc(1 / var(--co-k)));
+  transform-origin: 100% 100%;
+  background: var(--accent-ink);
+  color: var(--accent);
+  box-shadow: 0 0 0 var(--ring-in) var(--accent), 0 0 0 var(--ring-out) var(--accent-ink);
+}
+.docs-callouts__marker[data-on] {
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: 0 0 0 var(--ring-in) var(--accent-ink), 0 0 0 var(--ring-out) var(--accent);
+}
+
+/* ---------------------------------------------------------------- legend -- */
+
+/* Not a duplicate of the markers and not decoration: the accessible,
+   printable, searchable form of the same set, and the reader's "or its
+   description". Each row is the real control -- the markers are a second
+   rendering of it and carry no tab stop of their own.
+
+   `role="list"` is set in the markup beside `list-style: none`, which Safari
+   otherwise takes as a signal to drop the list semantics entirely. */
+/* Two columns where there is room, so a six-item legend is three rows under
+   the picture rather than six; one column on a phone. Rows
+   read left to right, then down, in number order. */
+.docs-callouts__legend {
+  margin-top: var(--space-5);
+  list-style: none;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  gap: var(--space-2) var(--space-4);
+}
+
+.docs-callouts__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  min-height: var(--co-row-h);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--r-s);
+  font-family: var(--font);
+  font-size: var(--fs-14);
+  text-align: left;
+  color: var(--ink);
+  background: transparent;
+  /* Held at transparent rather than added on the lit state, so the row's text
+     does not shift by two pixels when it lights. */
+  box-shadow: inset var(--edge-w) 0 0 transparent;
+}
+.docs-callouts__row[data-on] {
+  /* --surface, not --surface-2: the figure's panel is --surface-2, and the
+     lit row has to stand off it. */
+  background: var(--surface);
+  box-shadow: inset var(--edge-w) 0 0 var(--accent);
+}
+
+/* On the page rather than on a picture, so this disc wears the page's own
+   tokens: hollow at rest, filled when its callout is lit. The same
+   filled/hollow device StatusPill uses, and the reason it is here is that a
+   reader must be able to tell which row is active with the colour taken
+   away. */
+.docs-callouts__disc {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--co-legend-disc);
+  height: var(--co-legend-disc);
+  border-radius: var(--r-pill);
+  font-size: var(--fs-12);
+  line-height: 1;
+  color: var(--muted);
+  box-shadow: inset 0 0 0 var(--stroke-hair-strong) var(--line);
+}
+.docs-callouts__row[data-on] .docs-callouts__disc {
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: none;
+}
+
+.docs-callouts__label { min-width: 0; }
+
+/* The way back, and the one a pointer reader sees first: over the corner of
+   the figure it applies to, and against the top of whatever part of that
+   figure is on screen. A record panel is over 1300px tall in this column, so
+   a control pinned to the figure's own top corner is far above the fold by
+   the time the focused region is centred -- the reader would be magnified
+   into a picture with no visible way out. Sticky, so it takes the corner when
+   the whole figure is in view and follows the fold when it is not.
+
+   The rail it sits in is out of the flow, and that is not decoration either:
+   a float was the obvious way to put it in the corner and it moved the
+   picture down by its own height, because a block-level replaced element --
+   which is what an `<img>` is -- may not overlap a float. Sixty pixels of
+   drift between the picture and the overlay drawn on it, from a button. An
+   absolutely positioned rail spanning the frame takes no space at all, and a
+   sticky child of it still sticks against the page's scrollport. */
+.docs-callouts__exit {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-start;
+  padding: var(--space-4);
+  /* The rail spans the whole figure; only the button itself takes a click. */
+  pointer-events: none;
+}
+
+.docs-callouts__fit {
+  position: sticky;
+  top: var(--space-4);
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--hit-touch);
+  min-height: var(--hit-touch);
+  padding: 0 var(--space-5);
+  border: 1px solid var(--line);
+  border-radius: var(--r-s);
+  background: var(--surface);
+  box-shadow: var(--shadow-l);
+  font-family: var(--font);
+  font-size: var(--fs-14);
+  font-weight: 500;
+  color: var(--ink);
+  animation: rfx-enter var(--ds-motion-fast) var(--ds-ease-out) both;
+}
+.docs-callouts__fit:hover { background: var(--surface-2); }
+
+/* A phone has no hover at all, so the pressed state is the whole highlight --
+   which is why the highlight was never hover-only. The rows become 44px, the
+   discs grow, and the magnification ceiling rises in the component, because a
+   358px-wide frame needs more of it to make a boxed field legible. Nothing
+   here locks the page's scroll or intercepts a pinch: a focused figure is
+   in-page state, not a modal. */
+@media (max-width: 39.999rem) {
+  .docs-callouts { --co-disc: var(--co-disc-lg); }
+  .docs-callouts__row { min-height: var(--hit-touch); }
+}
+
+/* Under 30rem the picture is shown at about 0.4 of the size it was shot at,
+   so a disc of fixed screen size covers two and a half times as much of the
+   screen it explains, and its ring reached the words beside its target ("Find
+   an office", "Town or county", "Plus 811 more"). Here the disc is a fraction
+   of the picture instead -- `cqw` of the layer, not `%`, because `top` and
+   `height` resolve a percentage against the layer's height -- and its
+   two-tone ring is drawn inside the disc rather than around it, so the whole
+   disc stays in the quarter outside its target's corner: words that start at
+   the target's left edge, or sit on the target's own line, cannot be under
+   it. Same two colours, same swap when lit. The legend row stays the 44px
+   control a thumb uses. */
+@media (max-width: 29.999rem) {
+  .docs-callouts { --co-disc: clamp(var(--co-disc-min), 5cqw, var(--co-disc-lg)); }
+  .docs-callouts__marker {
+    font-size: min(var(--fs-12), calc(var(--co-disc) * 0.6));
+    box-shadow: inset 0 0 0 calc(var(--ring-out) - var(--ring-in)) var(--accent-ink), inset 0 0 0 var(--ring-out) var(--accent);
+  }
+  .docs-callouts__marker[data-on] {
+    box-shadow: inset 0 0 0 calc(var(--ring-out) - var(--ring-in)) var(--accent), inset 0 0 0 var(--ring-out) var(--accent-ink);
+  }
+  /* Where the corner is taken (docs.ts PHONE_MARKER_PLACES), the disc sits on
+     its subject's own row instead: centred on its height, just outside its
+     left edge or its right edge, and still shrinking towards the edge it
+     touches when the figure magnifies. */
+  .docs-callouts__marker[data-phone] {
+    top: max(0px, min(calc((var(--co-my) + var(--co-mh) / 2) * 100% - var(--co-disc) / 2), calc(100% - var(--co-disc))));
+    transform-origin: 100% 50%;
+  }
+  /* Beside its subject on the right, 4 clear of the edge, as on the left. */
+  .docs-callouts__marker[data-phone='right'] {
+    left: max(0px, min(calc((var(--co-mx) + var(--co-mw)) * 100% + var(--ds-space-0h)), calc(100% - var(--co-disc))));
+    transform-origin: 0 50%;
+  }
+  /* Beside its subject on the left, 4 clear of the edge, so the disc's round
+     edge is never tangent to the word that starts there. */
+  .docs-callouts__marker[data-phone='left'] {
+    left: max(0px, min(calc(var(--co-mx) * 100% - var(--co-disc) - var(--ds-space-0h)), calc(100% - var(--co-disc))));
+  }
+  /* Above its subject, the disc's right edge on the subject's right edge and
+     its bottom on the subject's top, as the corner rule does at the other
+     end: for a subject with no free side. */
+  .docs-callouts__marker[data-phone='above-end'] {
+    top: max(0px, calc(var(--co-my) * 100% - var(--co-disc)));
+    left: max(0px, min(calc((var(--co-mx) + var(--co-mw)) * 100% - var(--co-disc)), calc(100% - var(--co-disc))));
+    transform-origin: 100% 100%;
+  }
+  /* On its subject's own row at the picture's right edge: for a row of small
+     print whose own right end is blank, where every other side is text. */
+  .docs-callouts__marker[data-phone='edge'] {
+    left: max(0px, calc(100% - var(--co-disc)));
+    transform-origin: 100% 50%;
+  }
+  /* Under its subject, the disc's top on the subject's bottom edge: its right
+     end under the disc's right edge, or its left end on the subject's left. */
+  .docs-callouts__marker[data-phone='below-end'] {
+    top: max(0px, min(calc((var(--co-my) + var(--co-mh)) * 100%), calc(100% - var(--co-disc))));
+    left: max(0px, min(calc((var(--co-mx) + var(--co-mw)) * 100% - var(--co-disc)), calc(100% - var(--co-disc))));
+    transform-origin: 100% 0;
+  }
+  .docs-callouts__marker[data-phone='below-start'] {
+    top: max(0px, min(calc((var(--co-my) + var(--co-mh)) * 100%), calc(100% - var(--co-disc))));
+    left: max(0px, min(calc(var(--co-mx) * 100%), calc(100% - var(--co-disc))));
+    transform-origin: 0 0;
+  }
+}
+
+/* ---------------------------------------------------------------- print --
+ * Referral lists get printed and attached to charts, so a print is a real
+ * output of this app. Forces the light set regardless of the chosen theme: a
+ * dark theme prints as a solid black page, and browsers drop backgrounds by
+ * default, which would leave white-on-white text.
+ */
+@media print {
+  :root {
+    /* Paper is the light face, from the standard's own light set: white
+       grounds, the stronger hairline (paper loses the faint one), no tint,
+       no light and no shadow. */
+    --bg: var(--ds-light-sheet);
+    --bg-deep: var(--ds-light-sheet);
+    --surface: var(--ds-light-surface);
+    --surface-2: var(--ds-light-surface-2);
+    --field: var(--ds-light-surface);
+    --line: var(--ds-light-line-2);
+    --line-strong: var(--ds-light-line-2);
+    --ink: var(--ds-light-ink);
+    --muted: var(--ds-light-muted);
+    --accent: var(--ds-light-accent);
+    --accent-strong: var(--ds-light-ink);
+    --accent-soft: var(--ds-light-surface-2);
+    --accent-ink: var(--ds-light-accent-ink);
+    --accent-glow: transparent;
+    /* The retired glass names are gone; the users read
+       --ds-color-*, which the block below paints as the light set. */
+    --card: var(--ds-light-surface);
+    --card-2: var(--ds-light-surface);
+    --chrome: var(--ds-light-sheet);
+    --shadow-l: none;
+    --shadow-m: none;
+    --shadow-s: none;
+    --ok: var(--ds-light-ok);           --ok-soft: var(--ds-light-surface-2);
+    --no: var(--ds-light-no);           --no-soft: var(--ds-light-surface-2);
+    --warn: var(--ds-light-warn);       --warn-soft: var(--ds-light-surface-2);
+    --unknown: var(--ds-light-unknown); --unknown-soft: var(--ds-light-surface-2);
+    --logo-filter: none;
+    --mark-on-dark: none;
+    --mark-on-light: block;
+    --backdrop: transparent;
+    color-scheme: light;
+  }
+
+  /* The standard's own names print as the light set too (a component that
+     reads --ds-color-* directly must not print dark on white); no shadow, no
+     light, no wash on paper. Tripled :root: tokens.css's `:root[data-theme]`
+     blocks outrank a bare :root. validate-contrast checks this list against
+     tokens.css's light block. */
+  :root:root:root {
+    --ds-color-accent: var(--ds-light-accent);
+    --ds-color-accent-strong: var(--ds-light-accent-strong);
+    --ds-color-accent-soft: var(--ds-light-accent-soft);
+    --ds-color-accent-ink: var(--ds-light-accent-ink);
+    --ds-color-sheet: var(--ds-light-sheet);
+    --ds-color-surface: var(--ds-light-surface);
+    --ds-color-surface-2: var(--ds-light-surface-2);
+    --ds-color-canvas: var(--ds-light-canvas);
+    --ds-color-ink: var(--ds-light-ink);
+    --ds-color-muted: var(--ds-light-muted);
+    --ds-color-line: var(--ds-light-line);
+    --ds-color-line-2: var(--ds-light-line-2);
+    --ds-color-form: var(--ds-light-form);
+    --ds-color-rail: var(--ds-light-rail);
+    --ds-color-rail-ink: var(--ds-light-rail-ink);
+    --ds-color-rail-mute: var(--ds-light-rail-mute);
+    --ds-color-rail-on: var(--ds-light-rail-on);
+    --ds-color-rail-on-ink: var(--ds-light-rail-on-ink);
+    --ds-color-rail-line: var(--ds-light-rail-line);
+    --ds-color-ok: var(--ds-light-ok);
+    --ds-color-warn: var(--ds-light-warn);
+    --ds-color-no: var(--ds-light-no);
+    --ds-color-unknown: var(--ds-light-unknown);
+    --ds-color-seal: var(--ds-light-seal);
+    --ds-color-seal-ink: var(--ds-light-seal-ink);
+    --ds-color-seal-off: var(--ds-light-seal-off);
+    --ds-color-team: var(--ds-light-team);
+    --ds-color-k-sub: var(--ds-light-k-sub);
+    --ds-color-k-proc: var(--ds-light-k-proc);
+    --ds-color-k-cond: var(--ds-light-k-cond);
+    --ds-color-k-test: var(--ds-light-k-test);
+    --ds-color-k-serv: var(--ds-light-k-serv);
+    --ds-color-scrim: var(--ds-light-scrim);
+    --ds-color-shadow: var(--ds-light-shadow);
+    --ds-color-lift: var(--ds-light-lift);
+    --ds-color-glow: var(--ds-light-glow);
+    --ds-color-slip: var(--ds-light-slip);
+    --ds-color-qr-tile: var(--ds-light-qr-tile);
+    --ds-color-glow: transparent;
+    --ds-color-scrim: transparent;
+    --ds-elev-lift: none;
+    --ds-elev-float: none;
+    --ds-elev-slip: none;
+    --ds-elev-primaryGlow: none;
+  }
+
+  /* Navigation, controls and overlays carry nothing onto paper. */
+  aside,
+  header nav,
+  header button,
+  [role="dialog"],
+  [role="region"][aria-label="Notifications"],
+  .no-print {
+    display: none !important;
+  }
+
+  body {
+    background: var(--bg);
+    font-size: 10pt;
+  }
+
+  main { overflow: visible !important; }
+
+  /* Bounded scroll regions must print in full rather than clipping to the
+     height they happened to have on screen. */
+  [style*="max-height"],
+  .overflow-y-auto,
+  .overflow-auto {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  table { page-break-inside: auto; }
+  tr { page-break-inside: avoid; page-break-after: auto; }
+  thead { display: table-header-group; }
+
+  a[href^="http"]::after {
+    content: " (" attr(href) ")";
+    font-size: 9pt;
+    color: var(--muted);
+  }
+
+  /* The reader prints as the document it already is: the measure comes off,
+     because a printed page sets its own, and nothing that groups a thought
+     with its picture is allowed to break across a leaf. A motion clip prints
+     as its PNG sibling -- the <source media="print"> on the figure does that,
+     and it is the same still the reduced-motion reader sees. */
+  .docs-reader { max-width: none; }
+  .docs-reader__back { display: none; }
+  /* The panel is a screen device; on paper the figure is its picture. */
+  .docs-figure { padding: 0; background: none; }
+  .docs-measure { max-width: none; }
+  .docs-figure,
+  .docs-call,
+  .docs-terms__row,
+  .docs-guidance > li {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .docs-h2,
+  .docs-h3,
+  .docs-terms__caption {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  /* A figure prints at fit, whatever the reader had focused: a magnified
+     crop on paper is a picture of part of a screen with no way to ask for
+     the rest of it. The markers and the legend print as real text, which is
+     what keeps a printed page searchable and its numbers sharp, and the
+     legend never leaves its figure. The wash is already invisible here --
+     --backdrop is fully transparent in the print set. */
+  .docs-callouts__stage { transform: none; }
+  .docs-callouts__fit { display: none; }
+  .docs-callouts__legend { break-inside: avoid; page-break-inside: avoid; }
+}
+
+/* Reduced motion is base.css's rule: every animation and transition off,
+   layered and important, so it beats everything in this file too. An
+   overlay appears without its rise, the fax header line arrives printed and
+   its colon stands still. Smooth scrolling goes as well. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; }
+}

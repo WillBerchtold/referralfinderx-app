@@ -1,0 +1,208 @@
+/* ==========================================================================
+   OVERLAYS -- everything that floats or frames: pop-over, option row,
+   tooltip, toast, drawer, panel, notice, dialog.
+
+   The ReferralFinderX design system ("Referral desk"), part by part:
+     - the float: opaque surface, the large shadow, the 2 px green rule on
+       top, a 6 corner at the foot. No glass, no blur, no wash behind a part.
+     - the only motion is transform and opacity, from @starting-style, on the
+       standard's durations; the reduced-motion rule in base.css (important,
+       layered) drops all of it and every end state arrives at once.
+     - one scrim: the flat wash, `--ds-color-scrim`.
+   Every value is a var(--ds-*) from tokens.css; no colour literal lives here.
+   Sizes in rem where the old rules were rem (--fs-*), so the zoom setting
+   still scales text.
+
+   The pieces are classes here and composed by the components in src/ui:
+     .pop-surface   Popover card, Select and SearchSelect lists, tour card
+     .opt           one row of a pop-over list (+ -hover, -active, -selected)
+     .tooltip       the ink bubble with its arrow
+     .toast         the one-line notice from under the fax header line
+     .drawer        the side panel (record card, help pop-out, composers)
+     .panel         the page card; its head rule is `.panel-head`
+     .notice        the in-page note with a state mark and a thin edge
+     .dialog        one question and the buttons that answer it
+
+   Imported by src/index.css into @layer components, like base.css, so a
+   Tailwind utility on an element still beats a rule here.
+   ========================================================================== */
+
+/* ---- the float ---------------------------------------------------------- */
+/* Float elevation (the third and top level), always with the green top rule.
+   Padding is the pop-over's own (8 above and below, the rows bring the 16
+   across); a part that is not a list (toast, dialog) sets its own below. */
+.pop-surface {
+  background: var(--ds-color-surface);
+  color: var(--ds-color-ink);
+  border: var(--ds-line-hair) solid var(--ds-color-line-2);
+  border-top: var(--ds-line-rule) solid var(--ds-color-accent);
+  border-radius: 0 0 var(--ds-radius-m) var(--ds-radius-m);
+  box-shadow: var(--ds-elev-float);
+  padding-block: var(--ds-space-1);
+}
+
+/* ---- option rows -------------------------------------------------------- */
+/* The standard's `.mi`: 40 tall, 16 across, the 15 size in full ink. The 3 px
+   nudge on hover moves the row's content, not the row, so a list that scrolls
+   never gains a sideways scrollbar from it. The chosen row is bold (its green
+   tick is the component's). Keyboard cursor rows say `data-active="true"` or
+   `.opt-active` and wear the hover tone too. Touch gets the 48 phone target. */
+.opt {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  min-height: var(--ds-size-row); padding: 4px var(--ds-space-2);
+  font-size: var(--fs-15); line-height: var(--ds-type-lh-ui);
+  color: var(--ds-color-ink); text-align: left;
+}
+.opt > * { transition: translate var(--ds-motion-fast) var(--ds-ease-out); }
+.opt-active, .opt[data-active="true"] { background: var(--ds-color-surface-2); }
+.opt-active > *, .opt[data-active="true"] > * { translate: 3px 0; }
+.opt-selected { font-weight: 700; }
+@media (hover: hover) {
+  .opt-hover:hover { background: var(--ds-color-surface-2); }
+  .opt-hover:hover > * { translate: 3px 0; }
+}
+@media (max-width: 47.5rem) { .opt { min-height: var(--ds-size-phoneTap); } }
+
+/* A menu's rule between entries, and its small head (the standard's `.sep`). */
+.opt-rule { height: 0; margin: 6px 0; border-top: var(--ds-line-hair) solid var(--ds-color-line); }
+
+/* ---- tooltip ------------------------------------------------------------ */
+/* The full text of anything cut, on hover and on focus: an ink bubble, the
+   sheet's colour for text, a 5 px arrow. It starts where its trigger starts
+   (left 0, the arrow 20 in, the standard's `.tip-b`) and sits above it by
+   default; the component sets `data-side="below"` when there is no room above,
+   and `--tip-shift` when the screen's edge would cut it (the arrow follows). */
+.tooltip {
+  position: absolute; z-index: 50; left: 0; bottom: calc(100% + 10px);
+  width: max-content; max-width: min(260px, calc(100vw - 2rem));
+  margin-left: var(--tip-shift, 0px);
+  padding: 6px 10px; border-radius: var(--ds-radius-s);
+  background: var(--ds-color-ink); color: var(--ds-color-sheet);
+  font-size: var(--fs-13); font-weight: 500; line-height: var(--ds-type-lh-ui);
+  text-align: left; white-space: normal; pointer-events: none;
+  transition: opacity var(--ds-motion-fast) var(--ds-ease-out), transform var(--ds-motion-fast) var(--ds-ease-out);
+}
+.tooltip::after {
+  content: ""; position: absolute; top: 100%; left: calc(20px - var(--tip-shift, 0px));
+  border: 5px solid transparent; border-top-color: var(--ds-color-ink);
+}
+.tooltip[data-side="below"] { bottom: auto; top: calc(100% + 10px); }
+.tooltip[data-side="below"]::after { top: auto; bottom: 100%; border-top-color: transparent; border-bottom-color: var(--ds-color-ink); }
+@starting-style {
+  .tooltip { opacity: 0; transform: translateY(4px); }
+  .tooltip[data-side="below"] { transform: translateY(-4px); }
+}
+
+/* ---- toast -------------------------------------------------------------- */
+/* One line, from under the fax header line: the float surface, a 48 minimum,
+   the 15 size, as wide as its words (the glyph, the line, an action) and no
+   wider; a close mark only on a notice that stays until it is closed. It comes down from beneath the bar over --ds-motion-mid, 48 at
+   most (opacity and a transform only). The rule on top says the intent: green
+   by default, the declined ink for a problem, the caution ink for a warning;
+   the glyph and the word carry it as well, never the colour alone. */
+.toast {
+  display: inline-flex; align-items: center; gap: 10px;
+  min-height: var(--ds-size-faxline); padding: 6px var(--ds-space-2);
+  font-size: var(--fs-15); line-height: var(--ds-type-lh-ui);
+  transition: opacity var(--ds-motion-mid) var(--ds-ease-out), translate var(--ds-motion-mid) var(--ds-ease-out);
+}
+.toast[data-intent="negative"] { border-top-color: var(--ds-color-no); }
+.toast[data-intent="caution"] { border-top-color: var(--ds-color-warn); }
+.toast b { font-weight: 700; }
+@starting-style { .toast { opacity: 0; translate: 0 -48px; } }
+
+/* ---- drawer ------------------------------------------------------------- */
+/* The side panel: the opaque surface on the screen's edge, the float shadow,
+   and a head that ends in the 2 px green rule (the standard's `.panel` and
+   `.pn-head`). It comes in 24 from the right over --ds-motion-slow (the card
+   pull). On a phone it is the page itself: the component drops the edge line. */
+.drawer {
+  background: var(--ds-color-surface); color: var(--ds-color-ink);
+  border-left: var(--ds-line-hair) solid var(--ds-color-line-2);
+  box-shadow: var(--ds-elev-float);
+  transition: opacity var(--ds-motion-slow) var(--ds-ease-out), translate var(--ds-motion-slow) var(--ds-ease-out);
+}
+.drawer-head {
+  background: var(--ds-color-surface);
+  border-bottom: var(--ds-line-rule) solid var(--ds-color-accent);
+}
+.drawer-foot { background: var(--ds-color-surface); border-top: var(--ds-line-hair) solid var(--ds-color-line-2); }
+@starting-style { .drawer { opacity: 0; translate: 24px 0; } }
+
+/* The flat wash behind a modal drawer or a dialog. No blur, ever. */
+.scrim {
+  background: var(--ds-color-scrim);
+  transition: opacity var(--ds-motion-mid) var(--ds-ease-out);
+}
+@starting-style { .scrim { opacity: 0; } }
+
+/* ---- panel -------------------------------------------------------------- */
+/* The page card: opaque, a hairline edge, the 6 corner, flat. Its head ends in
+   the green rule. No wash across the top, no shadow. */
+.panel {
+  position: relative;
+  border-radius: var(--ds-radius-m);
+  background: var(--ds-color-surface);
+  border: var(--ds-line-hair) solid var(--ds-color-line-2);
+}
+.panel-head { padding-bottom: var(--ds-space-1); border-bottom: var(--ds-line-rule) solid var(--ds-color-accent); }
+/* The head's icon tile: the accent wash, square, the glyph in the accent. */
+.panel-tile {
+  display: grid; place-items: center; width: 30px; height: 30px; flex: none;
+  border-radius: var(--ds-radius-s); background: var(--ds-color-accent-soft); color: var(--ds-color-accent);
+}
+
+/* ---- notice ------------------------------------------------------------- */
+/* One note with a state mark and a thin edge (3 px, the cap): the surface, a
+   hairline, the 4 corner. Never a full-colour band. The state colour is the
+   edge and the glyph; the words say it too. It is one line: the mark, the
+   words (title bold and body muted in one run, `.notice-text`), the button at
+   the right (32 tall, pulled 4 into the padding so it adds no height). The
+   words keep 14 rem before the button drops under them, which is what a phone
+   needs. */
+.notice {
+  --notice-edge: var(--ds-color-accent);
+  display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--ds-space-1) var(--ds-space-1h);
+  padding: var(--ds-space-1h) var(--ds-space-2);
+  font-size: var(--fs-15); line-height: var(--ds-type-lh-body);
+  color: var(--ds-color-ink); background: var(--ds-color-surface);
+  border: var(--ds-line-hair) solid var(--ds-color-line-2);
+  border-left: var(--ds-line-cap) solid var(--notice-edge);
+  border-radius: var(--ds-radius-s);
+}
+.notice + .notice { margin-top: var(--ds-space-1h); }
+.notice[data-intent="positive"] { --notice-edge: var(--ds-color-ok); }
+.notice[data-intent="negative"] { --notice-edge: var(--ds-color-no); }
+.notice[data-intent="caution"] { --notice-edge: var(--ds-color-warn); }
+.notice[data-intent="neutral"] { --notice-edge: var(--ds-color-unknown); }
+.notice-mark { display: inline-flex; flex: none; margin-top: 2px; }
+.notice-text { flex: 1 1 14rem; min-width: 0; }
+.notice-text b { font-weight: 700; color: var(--ds-color-ink); }
+.notice-text span { color: var(--ds-color-muted); }
+.notice-acts { display: flex; flex: none; align-items: center; gap: var(--ds-space-1); }
+.notice .btn { min-height: 32px; margin: -4px 0; }
+/* The new-version notice: the page's width under the fax header line, the
+   second surface for a ground, no edge at the sides, no corner; centred. */
+.notice.line {
+  align-items: center; background: var(--ds-color-surface-2);
+  border-radius: 0; border-left: 0; border-right: 0;
+}
+.notice.line .notice-mark { margin-top: 0; }
+
+/* ---- dialog ------------------------------------------------------------- */
+/* One question, and buttons that answer it. The float surface at 400, 24 in,
+   the question at the dialog role (19, 700). `.dialog-acts` is the row of
+   answers: right aligned, 8 apart, 24 under the question. A dialog that
+   cannot be undone wears the declined ink on its rule (`.dialog.danger`). */
+.dialog { padding: var(--ds-space-3); max-width: var(--ds-size-dialog); }
+.dialog h2 {
+  font-size: var(--fs-19); font-weight: 700; letter-spacing: var(--ds-type-track-title);
+  line-height: var(--ds-type-lh-title); color: var(--ds-color-ink);
+}
+.dialog p { margin-top: var(--ds-space-1); font-size: var(--fs-15); color: var(--ds-color-muted); }
+.dialog-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--ds-space-1); margin-top: var(--ds-space-3); }
+.dialog.danger { border-top-color: var(--ds-color-no); }
+.dialog {
+  transition: opacity var(--ds-motion-base) var(--ds-ease-out), transform var(--ds-motion-base) var(--ds-ease-out);
+}
+@starting-style { .dialog { opacity: 0; transform: translateY(8px) scale(.98); } }

@@ -1,0 +1,43 @@
+{
+  "about": "Signed-out checks on a deployed app. Plain page loads only: nothing is typed into the sign-in form, no setup link is opened, nothing is posted.",
+  "journeys": [
+    {
+      "id": "L01",
+      "name": "The sign-in screen a clinic user meets",
+      "start": "/",
+      "steps": [
+        {
+          "expect": {
+            "role": "heading",
+            "name": "Sign in"
+          },
+          "says": "the Sign in heading shows"
+        },
+        {
+          "expect": {
+            "text": "Use the email or username your clinic gave you."
+          },
+          "says": "the line under the heading shows"
+        },
+        {
+          "expect": {
+            "name": "Email or username"
+          },
+          "says": "the Email or username box shows"
+        },
+        {
+          "expect": {
+            "name": "Password"
+          },
+          "says": "the Password box shows"
+        },
+        {
+          "expect": {
+            "name": "Forgot password?"
+          },
+          "says": "the Forgot password? link is there"
+        }
+      ]
+    }
+  ]
+}

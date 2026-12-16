@@ -1,0 +1,129 @@
+/* ==========================================================================
+   The boot screen: what paints before React mounts (index.html's .boot
+   markup) and React's own loading state (src/ui/BootScreen.tsx), one set of
+   rules for both so the handover cannot be seen.
+
+   On the design system. The wait is said in
+   words (the title) with the printing green rule of the fax header line under
+   it, not a spinner on its own; the ring element index.html still carries is
+   drawn as that rule. Only transform and opacity move, and under reduced
+   motion the rule stands full.
+
+   These used to be an inline <style> in index.html. Production's CSP is
+   `style-src 'self'` (scripts/security-headers.mjs), which refuses an inline
+   style element, so the pre-React screen would paint unstyled. They ship in
+   the built stylesheet, which index.html links from its <head>
+   (render-blocking, so the first frame is styled), and they can use the
+   design tokens because the tokens arrive in the same file.
+   ========================================================================== */
+
+.boot {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  padding: 1.5rem;
+  text-align: center;
+  font-family: var(--ds-font-ui);
+  background: var(--ds-color-sheet);
+  color: var(--ds-color-ink);
+}
+
+.boot__logo {
+  display: block;
+  width: 2.75rem;
+  height: 2.75rem;
+  object-fit: contain;
+  filter: var(--logo-filter);
+}
+
+/* The busy rule (`.boot__ring` is the element index.html carries): a 2 track in
+   the line colour with the accent printing across it, then letting go, as the
+   fax header line's rule does while it searches. The accent is a transform and
+   an opacity on one inner band; under reduced motion it stands full. */
+.boot__ring {
+  position: relative;
+  width: 9rem;
+  height: var(--ds-line-rule);
+  overflow: hidden;
+  background: var(--ds-color-line);
+}
+.boot__ring::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--ds-color-accent);
+  transform-origin: 0 50%;
+  animation: boot-print 1200ms var(--ds-ease-in-out) infinite;
+}
+
+.boot__title {
+  margin: 0;
+  font-size: var(--fs-17);
+  font-weight: 700;
+  letter-spacing: var(--ds-type-track-title);
+}
+
+/* Reserved whether or not it is filled, so nothing moves when it appears. */
+.boot__sub {
+  margin: 0;
+  max-width: 34ch;
+  min-height: 3em;
+  font-size: var(--fs-14);
+  line-height: 1.5;
+  color: var(--ds-color-muted);
+}
+
+/* "Still not loading? Email <address>": a way out for
+   someone stuck on a cold start. Quiet: the
+   muted line's size and colour, the address a plain underlined link in the
+   same colour. Reserved like the line above, so nothing moves when it shows. */
+.boot__help {
+  margin: 0;
+  min-height: 1.5em;
+  font-size: var(--fs-14);
+  line-height: 1.5;
+  color: var(--ds-color-muted);
+}
+
+.boot__help a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+  border-radius: var(--ds-radius-s);
+}
+
+.boot__help a:hover { color: var(--ds-color-ink); }
+
+.boot__help a:focus-visible {
+  outline: 2px solid var(--ds-color-accent);
+  outline-offset: 2px;
+}
+
+/* Hidden until the wait stops looking normal. The server sleeps after 15
+   minutes idle, so the first visit of the day genuinely waits on a cold
+   start; saying so is better than a spinner that looks stuck. Revealed by an
+   animation delay rather than a timer because the pre-React screen has no
+   script of its own. Hidden (not only transparent) until then, so the link
+   in it cannot take focus before it can be seen. */
+.boot__slow {
+  opacity: 0;
+  visibility: hidden;
+  animation: boot-reveal var(--ds-motion-slow) var(--ds-ease-out) 5s forwards;
+}
+
+@keyframes boot-print { 0% { transform: scaleX(0); opacity: 1; } 70% { transform: scaleX(1); opacity: 1; } 100% { transform: scaleX(1); opacity: 0; } }
+@keyframes boot-reveal { to { opacity: 1; visibility: visible; } }
+
+/* base.css stops every animation under reduced motion. The rule then
+   stands full (the words carry the meaning; the rule stays so nothing
+   shifts), and the slow line has to be shown outright, since the animation
+   that would have revealed it never runs. */
+@media (prefers-reduced-motion: reduce) {
+  .boot__slow { opacity: 1; visibility: visible; }
+}

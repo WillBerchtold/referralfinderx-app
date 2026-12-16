@@ -1,0 +1,152 @@
+/* The vocabulary pickers: the several-specialties picker, the "we use the
+ * name" line, the look-alike note, the chosen-tag prompt, and the
+ * duplicate-reason rows. Shapes from the design mock-ups. */
+
+/* The main mark inside the first chip, and "Make main" in the others. */
+.mainb {
+  display: inline-flex;
+  align-items: center;
+  min-height: 18px;
+  padding: 0 6px;
+  margin-left: -5px;
+  border-radius: var(--r-pill);
+  font-size: var(--fs-11);
+  font-weight: 750;
+  letter-spacing: 0.02em;
+  color: var(--accent-ink);
+  background: var(--accent);
+}
+.mkmain {
+  display: inline-flex;
+  align-items: center;
+  min-height: 20px;
+  padding: 0 2px 0 8px;
+  margin-left: 2px;
+  border: 0;
+  border-left: 1px solid color-mix(in srgb, var(--accent) 36%, transparent);
+  background: transparent;
+  font-size: var(--fs-12);
+  font-weight: 650;
+  color: var(--muted);
+}
+@media (hover: hover) {
+  .mkmain:hover { color: var(--accent); text-decoration: underline; }
+}
+
+/* The quiet line under the picker: the name we use, the unknown term. */
+.quiet {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: var(--fs-13);
+  color: var(--muted);
+}
+.quiet .icon { width: 15px; height: 15px; margin-top: 2px; flex: none; }
+/* The known line reads as one flowing line -- the name, then the action or
+   its confirmation inline -- wrapping between
+   words where the panel is narrow, never as a block under it. The name reads
+   in bold ink. */
+.kn { display: block; }
+.kn .icon { display: inline-block; margin: 0 6px 0 0; vertical-align: -2px; }
+.kn b { font-weight: 700; color: var(--ink); }
+.kn-act {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 0 10px;
+  margin-left: 4px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--line-strong);
+  background: transparent;
+  font-size: var(--fs-13);
+  font-weight: 650;
+  color: var(--accent);
+}
+.kn-act .icon { width: 13px; height: 13px; margin: 0; }
+.kn-done {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: 4px;
+  font-weight: 650;
+  color: var(--ok);
+}
+.kn-done .icon { width: 14px; height: 14px; margin: 0; }
+
+/* The see-through layer over a Notes box that marks the words just
+   added (lib/notesFlash.ts). The text is invisible; only the tint and the
+   underline show, over the box's own text, for about 3 s. */
+.notes-mark {
+  position: absolute;
+  z-index: 1;
+  box-sizing: border-box;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  color: transparent;
+  border-style: solid;
+  border-color: transparent;
+}
+.notes-mark mark {
+  color: transparent;
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+  border-radius: 3px;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent), inset 0 -2px 0 var(--accent);
+}
+
+/* The chosen-tag prompt under the field. */
+.prompt {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border-radius: var(--r-s);
+  background: var(--warn-soft);
+  border: 1px solid color-mix(in srgb, var(--warn) 34%, transparent);
+  font-size: var(--fs-14);
+  color: var(--ink);
+}
+.prompt .icon { width: 16px; height: 16px; margin-top: 2px; flex: none; color: var(--warn); }
+/* "Go to notes" reads green and bold, in the panel
+ * and the wizard (both render this prompt). */
+.prompt .go-notes { font-weight: 650; color: var(--accent); white-space: nowrap; background: transparent; border: 0; padding: 0; cursor: pointer; }
+@media (hover: hover) {
+  .prompt .go-notes:hover { text-decoration: underline; }
+}
+
+/* The Locations step's boxes: Street spans the row; Town and
+ * Region share it only where the card itself is wide enough for both boxes
+ * whole — the drawer holds 28rem at most, so there they stack and neither
+ * box spills past the card nor cuts its placeholder. */
+[data-wizard-site] { container-type: inline-size; }
+.site-loc-grid { display: grid; gap: 0.75rem; grid-template-columns: minmax(0, 1fr); }
+.site-loc-grid > .site-span { grid-column: 1 / -1; }
+@container (min-width: 36rem) {
+  .site-loc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* The duplicate list's plain reason in place of the percentage. */
+.why {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 0 9px;
+  border-radius: var(--r-pill);
+  font-size: var(--fs-12);
+  font-weight: 650;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--surface-2) 70%, transparent);
+  border: 1px solid var(--line-strong);
+  white-space: nowrap;
+}
+.why.strong {
+  color: var(--ink);
+  background: var(--warn-soft);
+  border-color: color-mix(in srgb, var(--warn) 34%, transparent);
+}

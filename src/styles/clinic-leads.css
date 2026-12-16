@@ -1,0 +1,25 @@
+/* The update form's "Part of a group" block and the wizard's per-location website.
+   Copied value for value from the design mock-up's <style id="spec"> block.
+   UNLAYERED, as in the mock-ups, so these rules win over the components layer. */
+
+/* 1 · The update form's "Part of a group" block (OfficeDetailPanel, a Section under "How to reach them").
+   Its fields are the form's own FormField cells; only these are new. */
+.cl-group-lead { margin: 0; }                                  /* the hint that opens the block (class "hint" too) */
+.field-cell.is-error .cl-err { color: var(--ds-color-no); }     /* a field's label once its value is refused */
+/* the picked office in "Another site of…": the whole name and town, wrapped, never cut (the live chip truncates) */
+.chip.cl-pick { white-space: normal; height: auto; padding-top: 3px; padding-bottom: 3px; }
+.chip.cl-pick > .truncate { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+/* the picker's results: the office name, its town under it */
+#cl-same-listbox .opt > * { translate: none; }               /* every row's text on one edge (live nudges the active row 3 px) */
+.cl-opt-town { display: block; font-size: var(--fs-13); color: var(--ds-color-muted); }
+/* "Check your changes": the group lines' closing note */
+/* and a fix to the live list: a long value (a website) never pushes the drawer wider (live: break-words in a flex row) */
+[aria-label="Check your changes"] li .break-words { min-width: 0; overflow-wrap: anywhere; }
+.cl-gv { flex: 1 1 0%; min-width: 0; overflow-wrap: anywhere; }   /* a group line's value stays beside the arrow and wraps there */
+.cl-group-note { margin: 0; }
+
+/* 2 · The add wizard's Locations step: a Website field per location. Live classes only (Field, site-span). */
+
+/* 3 · "Not checked": the reviewer panel's line and the sender's line. Live .av-wait / .av-line with no is-late:
+   the muted icon (info-circle) is the live default. cl-unchecked is the state hook, unstyled on purpose. */
+.cl-unchecked { }

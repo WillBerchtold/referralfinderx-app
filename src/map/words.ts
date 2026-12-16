@@ -1,0 +1,42 @@
+/**
+ * The map's words. Each is one plain sentence that says what is true and
+ * names no method.
+ */
+
+/** Where the map would be, when it cannot be drawn: no tile address, a style
+ *  or tile error, maplibre failing to load or start, or the organization's
+ *  map switched off since sign-in. */
+export const MAP_UNAVAILABLE = 'The map isn’t available right now.'
+
+/** Where the map would be, when the browser has no WebGL: true for this
+ *  computer, not just for now. */
+export const MAP_NO_WEBGL = 'This browser can’t draw the map.'
+
+/** The map region's name, with the count it shows. */
+export function mapLabel(shown: number): string {
+  return `Map showing ${shown.toLocaleString()} ${shown === 1 ? 'office' : 'offices'}`
+}
+
+/** The one line beside the map when some of the listed offices have no point
+ *  yet. They stay in the list. */
+export function unplacedLine(n: number): string {
+  return n === 1
+    ? '1 office in the list isn’t on the map yet.'
+    : `${n.toLocaleString()} offices in the list aren’t on the map yet.`
+}
+
+/** The basemap's credit (OpenStreetMap data, ODbL). Shown on the map, as a
+ *  link, whenever a basemap is drawn; never folded behind a button. */
+export const OSM_CREDIT_TEXT = '© OpenStreetMap contributors'
+export const OSM_COPYRIGHT_URL = 'https://www.openstreetmap.org/copyright'
+
+/** Past the cap: what the page holds, and why rings and the map area wait. */
+export function cappedLine(shown: number, total: number) {
+  return 'Showing the first ' + shown.toLocaleString() + ' of ' + total.toLocaleString() +
+    ' matches. Add a filter to narrow them; distance rings and the map area work once every match fits.'
+}
+export const CAPPED_RINGS = 'Distance rings work once a filter brings every match onto this page.'
+/** Where distances start when it is only the middle of the results (no
+ *  town filter, no point the person set), and when that middle means little. */
+export const MIDDLE_NOTE = 'Distances are from the middle of these results. Choose a town, or drag the point, to measure from there.'
+export const WIDE_NOTE = 'These offices are spread over a wide area, so distances from the middle mean little. Choose a town to see what is near it.'

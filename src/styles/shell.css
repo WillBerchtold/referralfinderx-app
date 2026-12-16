@@ -1,0 +1,244 @@
+/* ==========================================================================
+   The app frame, on the ReferralFinderX design system ("Referral desk"):
+   the side menu with the filed tab, the fax header line over the page, the
+   page title in the page, the phone bar. Every value is a design-system
+   token (`--ds-*`, generated tokens.css) or the app's rem type scale
+   (`--fs-*` = size / 16, so the zoom setting scales it); the design
+   system's reference pages name the same parts (`.rail`, `.nav`, `.topbar`,
+   `.faxline`, `.avatar`, `.p-top`, `.faxline.ph`, `.tabbar`).
+
+   The one-scrollbar rule shapes the frame: `main` is
+   the only scroller, so
+     - the rail is not sticky and not a scroller: it fills the frame's row
+       and its entries fit at 768 tall (checked by scripts/screens);
+     - the fax header line sits above `main` in a column, not sticky inside it;
+     - the phone bar sits below `main` in the frame, not fixed over it, so
+       nothing on a page ever scrolls underneath it.
+   The app's icons are `.icon` (index.css, unlayered, colour: inherit), so a
+   glyph's colour is set on the `.nav-ico` / `.tab-ico` wrapper.
+
+   Motion here is the standard's budget: transform and opacity only, 160 ms
+   for a repeated small action (the tab pulling out), the print-in once per
+   app load (AppShell holds the flag in memory, ui/motion.ts), the colon's
+   2 s breath the one loop beside the busy rule. base.css's reduced-motion
+   rule stops all of it and every end state is already drawn.
+   ========================================================================== */
+
+/* ---- safe areas -------------------------------------------------------- */
+/* index.html asks for the whole screen (`viewport-fit=cover`), so the env(safe-area-inset-*) values on
+   the phone top, the phone bar, the record bar, the sheets and sign-in are real on iOS, not 0. Cover mode also gives up the side
+   insets the browser kept by itself: a phone on its side puts the notch over
+   the left or right edge. The body takes them back, so every screen in the
+   frame (the rail, the page, the bars) clears the notch; the fixed overlays
+   take their own (ui/Toast's region). The strip beside the notch shows the
+   body's ground, as Safari's own letterbox did before cover mode. Every
+   inset is 0 on a desk and on an upright phone, so nothing moves there. */
+body { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
+
+/* ---- side menu --------------------------------------------------------- */
+/* The rail's right padding is 0 so a tab reaches the page; the brand and the
+   foot keep their own inset. Positioned above the page column, so the filed
+   tab is drawn over the column's left hairline: the one place the page and
+   the menu touch with no line between them. */
+.rail { position: relative; z-index: 1; flex: none; width: var(--rail-w); display: flex; flex-direction: column; padding: var(--ds-space-3) 0 var(--ds-space-2) var(--ds-space-2); background: var(--ds-color-rail); color: var(--ds-color-rail-ink); }
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; margin: 0 var(--ds-space-2) var(--ds-space-1) 4px; padding-bottom: var(--ds-space-2); border-bottom: var(--ds-line-hair) solid var(--ds-color-rail-line); font-size: var(--fs-17); font-weight: 700; letter-spacing: var(--ds-type-track-title); white-space: nowrap; }
+/* The mark's two faces (ui/RfxMark.tsx, and the boot pair in index.html and
+   ui/BootScreen.tsx): the theme tokens show one and hide the other. The
+   element in the selector outranks .boot__logo's display. */
+img.rfx-mark--on-dark { display: var(--mark-on-dark, block); }
+img.rfx-mark--on-light { display: var(--mark-on-light, none); }
+.brand img { width: 32px; height: 32px; flex: none; object-fit: contain; filter: var(--logo-filter); }
+.nav-group { display: grid; gap: 0; margin-top: var(--ds-space-1); }
+/* Plain words, never forced capitals or tracking. */
+.nav-label { margin: var(--ds-space-1) var(--ds-space-2) var(--ds-space-1) 12px; font-size: var(--fs-13); font-weight: 600; color: var(--ds-color-rail-mute); }
+/* A menu item is a card in a file: square on the page side, the 8 tab corner
+   on the rail side, a hairline kept transparent until it is the filed one. */
+.nav a { position: relative; display: flex; align-items: center; gap: 11px; min-height: var(--ds-size-row); margin-right: -1px; padding: 0 var(--ds-space-2) 0 12px; border: var(--ds-line-hair) solid transparent; border-right: 0; border-radius: var(--ds-radius-l) 0 0 var(--ds-radius-l); color: var(--ds-color-rail-mute); font-size: var(--fs-15); font-weight: 500; text-decoration: none; transition: transform var(--ds-motion-fast) var(--ds-ease-out); }
+.nav a .nav-ico { display: inline-flex; flex: none; color: inherit; }
+.nav a .txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Under the pointer an item pulls out 3 px, the ink comes up at once. */
+@media (hover: hover) { .nav a:hover { transform: translateX(-3px); color: var(--ds-color-rail-ink); text-decoration: none; } }
+/* THE FILED TAB. The selected item is the
+   page's own ground (rail-on = sheet, in both themes; validate-contrast
+   fails the build if they ever differ), joined to the page with no line: it
+   runs 1 px past the rail over the column's hairline and has no right edge.
+   A thin green edge on the rail side, ink text, a green icon. Never a filled
+   green block. It pulls out on hover and presses in. */
+.nav a[aria-current="page"] { margin-left: -6px; padding-left: 18px; background: var(--ds-color-rail-on); color: var(--ds-color-rail-on-ink); font-weight: 700; border-color: var(--ds-color-line-2); box-shadow: inset var(--ds-line-cap) 0 0 var(--ds-color-accent), -3px 3px 0 var(--ds-color-line); }
+.nav a[aria-current="page"] .nav-ico { color: var(--ds-color-accent); }
+@media (hover: hover) { .nav a[aria-current="page"]:hover { color: var(--ds-color-rail-on-ink); } }
+.nav a[aria-current="page"]:active { transform: translateX(-1px) scale(.985); }
+/* Tickets' For me count: a plain tabular number at the end of the row. */
+.nav .count { margin-left: auto; font-size: var(--fs-13); font-weight: 600; font-variant-numeric: tabular-nums; }
+.rail-foot { margin: auto var(--ds-space-2) 0 4px; display: flex; align-items: center; gap: 10px; min-width: 0; padding-top: var(--ds-space-2); border-top: var(--ds-line-hair) solid var(--ds-color-rail-line); }
+.rail-foot > div { flex: 1; min-width: 0; }
+.me-btn { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; padding: 0; border: 0; border-radius: var(--ds-radius-m); background: transparent; color: inherit; text-align: left; }
+/* The person's mark is a solid treatment, never a green-to-blue mix:
+   surface, ink, a hairline; a Master's own is the accent (`.avatar.on`). */
+.avatar { display: inline-grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: var(--ds-radius-m); background: var(--ds-color-surface); color: var(--ds-color-ink); box-shadow: inset 0 0 0 var(--ds-line-hair) var(--ds-color-line-2); font-size: var(--fs-12); font-weight: 700; }
+.avatar.lg { width: 40px; height: 40px; font-size: var(--fs-14); }
+.avatar.on { background: var(--ds-color-accent); color: var(--ds-color-accent-ink); box-shadow: none; }
+.who { display: grid; min-width: 0; line-height: 1.25; }
+.who b { display: block; font-size: var(--fs-14); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.who > span { display: block; font-size: var(--fs-13); color: var(--ds-color-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rail .who > span { color: var(--ds-color-rail-mute); }
+
+/* ---- the page column --------------------------------------------------- */
+/* The column's left hairline is the edge the filed tab covers. Its ground
+   and main's are the sheet, said outright so the tab and the page compare
+   equal (W5), not through a transparent box. */
+.fcol { border-left: var(--ds-line-hair) solid var(--ds-color-line-2); background: var(--ds-color-sheet); }
+.fcol > main { background: var(--ds-color-sheet); }
+
+/* ---- the fax header line (the top bar) ---------------------------------- */
+/* 48 tall, a hairline under it, on the sheet: the day and the time, the
+   search in words, the count, then Go to a page, Ask or report and the bell.
+   The page's title is not here: it is the page's own (`.page-head`). The
+   toast comes down from this bar's bottom edge (ui/Toast.tsx measures
+   `.topbar` and `.faxline`). */
+.topbar { position: relative; flex: none; display: flex; align-items: center; gap: var(--ds-space-1); height: var(--ds-size-faxline); padding: 0 var(--ds-space-2) 0 var(--ds-space-3); border-bottom: var(--ds-line-hair) solid var(--ds-color-line-2); background: var(--ds-color-sheet); }
+.topbar .faxline { flex: 1; }
+.topbar .brand-mini { width: 28px; height: 28px; flex: none; object-fit: contain; filter: var(--logo-filter); }
+.topbar .word { min-width: 0; font-size: var(--fs-17); font-weight: 700; letter-spacing: var(--ds-type-track-title); white-space: nowrap; }
+.topbar .spacer { flex: 1; }
+.faxline { display: flex; align-items: center; min-width: 0; height: var(--ds-size-faxline); margin: 0; font-size: var(--fs-13); letter-spacing: var(--ds-type-track-faxline); color: var(--ds-color-muted); white-space: nowrap; overflow: hidden; font-variant-numeric: tabular-nums; }
+.faxline > span { display: block; flex: none; line-height: 16px; padding: 0 var(--ds-space-1h); border-left: var(--ds-line-hair) solid var(--ds-color-line-2); }
+.faxline > span:first-child { padding-left: 0; border-left: 0; }
+.faxline .fd b { color: var(--ds-color-ink); font-weight: 700; }
+.faxline .tm { display: inline-block; margin-left: 10px; color: var(--ds-color-ink); font-weight: 500; letter-spacing: .06em; }
+.faxline .fw { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--ds-color-ink); }
+.faxline .fw.problem { color: var(--ds-color-no); }
+.faxline .fc, .faxline .fc b { color: var(--ds-color-ink); }
+.faxline .fc b { font-weight: 700; }
+.faxline .busyw { color: var(--ds-color-accent); font-weight: 600; }
+/* The green rule under the line: drawn once in the print-in, and running
+   while a search is busy (the busy state is the one other loop). */
+.printrule { position: absolute; left: 0; right: 0; bottom: -1px; height: var(--ds-line-rule); background: var(--ds-color-accent); transform-origin: 0 50%; opacity: 0; pointer-events: none; }
+.printrule.run { opacity: 1; animation: printrun 1200ms var(--ds-ease-in-out) infinite; }
+@keyframes printrun { 0% { transform: scaleX(0); } 70% { transform: scaleX(1); opacity: 1; } 100% { transform: scaleX(1); opacity: 0; } }
+/* The print-in, once per app load: each part prints in turn (260 ms, 90 ms
+   apart, from 8 px to the left) and the rule runs under them once. */
+.faxline.printing > span { animation: fax-print var(--ds-motion-mid) var(--ds-ease-out) backwards; }
+.faxline.printing > span:nth-child(1) { animation-delay: 120ms; }
+.faxline.printing > span:nth-child(2) { animation-delay: 210ms; }
+.faxline.printing > span:nth-child(3) { animation-delay: 300ms; }
+.faxline.printing > span:nth-child(4) { animation-delay: 390ms; }
+/* 300 ms after a 400 ms delay, as the design's print line; the
+   token set has no 300 (base 220, slow 320), so the literal stands. */
+.printrule.printing:not(.run) { animation: fax-rule 300ms var(--ds-ease-out) 400ms backwards; }
+@keyframes fax-print { from { opacity: 0; transform: translateX(-8px); } }
+@keyframes fax-rule { 0% { opacity: 1; transform: scaleX(0); } 80% { opacity: 1; transform: scaleX(1); } 100% { opacity: 0; transform: scaleX(1); } }
+/* The search changed: its words retype in place (220 ms); nothing else moves. */
+.faxline .fw.retype { animation: fax-print var(--ds-motion-base) var(--ds-ease-out); }
+/* The minute turns: the time ticks in from 4 px up (220 ms).
+   AppShell keys it by the turn, so it plays once per minute, never at load. */
+.faxline .tm-tick { display: inline-block; animation: fax-tick var(--ds-motion-base) var(--ds-ease-out); }
+@keyframes fax-tick { from { opacity: 0; transform: translateY(-4px); } }
+/* The one ambient loop: the clock's colon breathes on 2 s. */
+.faxline .colon { display: inline-block; }
+.faxline.ticking .colon { animation: fax-colon var(--ds-motion-ambient) var(--ds-ease-out) infinite; }
+@keyframes fax-colon { 50% { opacity: .2; } }
+
+.jump { display: inline-flex; align-items: center; gap: var(--ds-space-1); flex: 0 1 auto; min-width: 0; height: var(--ds-size-controlSmall); padding: 0 6px 0 10px; border: var(--ds-line-hair) solid var(--ds-color-line-2); border-radius: var(--ds-radius-m); background: var(--ds-color-surface); color: var(--ds-color-muted); font-size: var(--fs-14); text-align: left; white-space: nowrap; overflow: hidden; }
+.jump .icon { width: 15px !important; height: 15px !important; }
+.jump kbd { padding: 0 5px; border: var(--ds-line-hair) solid var(--ds-color-line-2); border-radius: var(--ds-radius-s); font: 600 var(--fs-12)/1.4 var(--ds-font-ui); color: var(--ds-color-muted); }
+@media (hover: hover) { .jump:hover { color: var(--ds-color-ink); border-color: var(--ds-color-form); } }
+
+/* ---- the page title, in the page --------------------------------------- */
+/* The title is in the page, not the bar: AppShell draws it at
+   the top of `main`, in the page column's own width and insets (`.page`
+   below, or the wide 77.5rem column a page asks for), so it lines up with
+   the page under it. A destination says its name at the page role (32,
+   26 on a phone); a record opened from one gets no title from the shell,
+   because it draws its own way back and its own name. */
+.page-head { width: min(1160px, 100%); margin: 0 auto; padding: var(--ds-space-3) 28px 0; }
+main:has(.page[class*="77.5rem"]) .page-head { width: min(77.5rem, 100%); }
+.page-head + .page, .page-head + fieldset > .page:first-child { padding-top: var(--ds-space-2); }
+.page-title { font-size: var(--fs-32); font-weight: 700; line-height: var(--ds-type-lh-tight); letter-spacing: var(--ds-type-track-title); color: var(--ds-color-ink); overflow-wrap: anywhere; text-wrap: balance; }
+
+/* The spec's `.page`, value for value: one centred column whose left edge
+   lines up with the page title (both 28 in). A page puts it on its own root
+   in place of its own outer padding -- never on AppShell's Outlet wrapper,
+   where it would stack on the padding pages still carry. A page that needs a
+   wider column overrides the width on its root. */
+.page { width: min(1160px, 100%); margin: 0 auto; padding: 24px 28px 80px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-content: start; }
+
+/* ---- pop-over parts (the surface itself is ui/Popover, `.pop-surface`) --- */
+/* The heading is plain words at the label size, never capitals. */
+.pop-h { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 4px var(--ds-space-2) 6px; font-size: var(--fs-13); font-weight: 600; color: var(--ds-color-muted); }
+.pop-h span { font-weight: 500; }
+.pop-foot { margin-top: 4px; padding: var(--ds-space-1) var(--ds-space-2) 6px; border-top: var(--ds-line-hair) solid var(--ds-color-line); font-size: var(--fs-13); color: var(--ds-color-muted); }
+.pop-foot a, .pop-foot button { font-weight: 600; }
+.pop-me { display: flex; align-items: center; gap: 10px; padding: 10px var(--ds-space-2) var(--ds-space-1); }
+/* The account menu's Appearance segments share its 300 width three ways
+   (about 92 each), and "Same as computer" is wider than that: it wraps onto
+   two lines inside its segment rather than being cut (the standard never
+   cuts text). Both places the menu opens from: the rail's foot and the
+   phone top. The segment carries Tailwind's whitespace-nowrap (ui/
+   SegmentedControl), and utilities outrank this components layer, so the
+   one property is marked important here. */
+.rail-foot .seg button, .topbar .seg button { white-space: normal !important; line-height: 1.2; padding-block: 4px; text-align: center; }
+
+/* ---- phone bar --------------------------------------------------------- */
+/* The sheet's ground, a hairline above, a 3 px green cap on the current tab,
+   its word in ink and its glyph green; the others muted. Four at most
+   (navEntries PHONE_BAR_MAX); each tab is the full 64 tall and at least a
+   quarter of the width, so every one is past the 48 main-target size. The
+   bottom safe-area inset keeps the words over the home indicator. */
+.tabbar { flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; min-height: var(--ds-size-phoneBar); padding-bottom: env(safe-area-inset-bottom, 0px); border-top: var(--ds-line-hair) solid var(--ds-color-line-2); background: var(--ds-color-sheet); }
+.tabbar a { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: var(--ds-size-phoneBar); color: var(--ds-color-muted); font-size: var(--fs-12); font-weight: 600; text-decoration: none; }
+.tabbar a .tab-ico { position: relative; display: inline-flex; }
+.tabbar a .icon { width: var(--ds-size-iconBar) !important; height: var(--ds-size-iconBar) !important; }
+.tabbar a[aria-current="page"] { color: var(--ds-color-ink); font-weight: 700; }
+.tabbar a[aria-current="page"] .tab-ico { color: var(--ds-color-accent); }
+.tabbar a[aria-current="page"]::before { content: ""; position: absolute; top: -1px; left: 28%; right: 28%; height: var(--ds-line-cap); background: var(--ds-color-accent); }
+/* The count on the glyph's corner, as the design places it. */
+.tabbar .tab-ico .badge { top: -6px; right: -14px; }
+@media (hover: hover) { .tabbar a:hover { text-decoration: none; color: var(--ds-color-ink); } }
+
+/* ---- widths ------------------------------------------------------------ */
+@media (max-width: 1023px) and (min-width: 761px) {
+  /* The icon rail. On the rail itself, not :root: the token blocks'
+     :root[data-theme] outranks a bare :root here. The tab still files to the
+     page: it runs from the rail's left inset to the column's edge. */
+  .rail { --rail-w: 76px; padding: var(--ds-space-3) 0 var(--ds-space-2) 12px; }
+  .brand span, .nav-label, .nav a .txt, .rail .me-btn .who { display: none; }
+  .brand { justify-content: center; margin: 0 12px var(--ds-space-1) 0; }
+  .nav a { justify-content: center; padding: 0; }
+  .nav a[aria-current="page"] { margin-left: -6px; padding-left: 6px; }
+  /* The count moves to the glyph's corner, as a count badge. */
+  .nav .count { position: absolute; top: 2px; right: 6px; display: grid; place-items: center; min-width: 17px; height: 17px; padding: 0 4px; border-radius: var(--ds-radius-pill); font-size: 11px; font-weight: 700; line-height: 1; color: var(--ds-color-accent-ink); background: var(--ds-color-accent); }
+  .rail-foot { margin: auto 12px 0 0; justify-content: center; }
+  .rail-foot > div { flex: none; }
+  .me-btn { width: auto; }
+}
+@media (max-width: 760px) {
+  /* The phone's top: the mark and the name, then the bell and the account;
+     the fax header line is its own 32 px row under it (`.faxbar`), and the
+     page title is the page's (26). The 16 px
+     phone gutter (token `gutterPhone`) is the same on the top, the fax
+     header line, the page title and the page (and Toast's --page-x-phone),
+     so every left edge on the screen is one line. */
+  .fcol { border-left: 0; }
+  .topbar { height: auto; min-height: 56px; gap: 10px; padding: env(safe-area-inset-top, 0px) var(--ds-size-gutterPhone) 0; border-bottom: 0; }
+  .faxbar { position: relative; flex: none; padding: 0 var(--ds-size-gutterPhone); border-top: var(--ds-line-hair) solid var(--ds-color-line-2); border-bottom: var(--ds-line-hair) solid var(--ds-color-line-2); background: var(--ds-color-sheet); }
+  .faxbar .faxline { height: 32px; }
+  .faxbar .faxline .fc { margin-left: auto; padding-right: 0; }
+  .page-head { padding: var(--ds-space-2) 16px 0; }
+  .page-title { font-size: var(--fs-26); line-height: var(--ds-type-lh-snug); }
+  /* The standard's 44 px phone target: the account and the bell keep their
+     32 and 40 marks inside a 44 hit box. */
+  .topbar .me-btn { justify-content: center; min-width: var(--ds-size-touch); min-height: var(--ds-size-touch); }
+  .topbar .iconbtn { width: var(--ds-size-touch); height: var(--ds-size-touch); }
+  /* What the phone top opens (the account menu, the bell's notices) is
+     pressed with a thumb too: every control in it is at least 44 tall --
+     the Appearance segments (32 at a desk), each notice's Open, and the
+     foot's Mark all read. The menu's own rows are already 48. */
+  .topbar .pop-surface button, .topbar .pop-surface a[href] { min-height: var(--ds-size-touch); }
+  .topbar .pop-foot button, .topbar .pop-foot a[href] { display: inline-flex; align-items: center; }
+  .page-head + .page, .page-head + fieldset > .page:first-child { padding-top: 12px; }
+  /* The spec's bottom is calc(var(--tab-h) + 40px) because its tab bar is
+     fixed over the page; here the bar sits below `main` in the frame, so
+     only the 40 of breathing room is left. */
+  .page { padding: 16px 16px 40px; gap: 16px; }
+}

@@ -1,0 +1,80 @@
+[
+  { "id": "ui-check", "url": "/ui-check", "label": "Component gallery", "role": null, "mock": null, "session": false },
+  { "id": "boot", "url": "/ui-boot", "label": "Boot screen", "role": null, "mock": null, "session": false },
+
+  { "id": "signin", "url": "/ui-signin?screen=login", "label": "Sign in", "role": null, "mock": "signin", "session": false },
+  { "id": "signin-code", "url": "/ui-signin?screen=code", "label": "Sign in, two-step code", "role": null, "mock": "signin", "session": false },
+  { "id": "signin-enrol", "url": "/ui-signin?screen=enrol", "label": "Sign in, two-step enrol", "role": null, "mock": "signin", "session": false },
+  { "id": "signin-set-password", "url": "/ui-signin?screen=set-password", "label": "Set password", "role": null, "mock": "signin", "session": false },
+
+
+  { "id": "search-group", "url": "/ui-shell?role=owner&view=group#/?specialty=Cardiology", "label": "Search, by group, Cardiology (group headers and rows)", "role": "owner", "mock": "search", "session": true },
+  { "id": "search-group-specialist-referred", "url": "/ui-shell?role=owner&view=group#/?specialty=Neuro-ophthalmology", "label": "Search, by group, Neuro-ophthalmology (usually referred by a specialist)", "role": "owner", "mock": null, "session": true },
+  { "id": "search-office", "url": "/ui-shell?role=owner&view=office#/", "label": "Search, every office", "role": "owner", "mock": "search", "session": true },
+  { "id": "search-office-lite", "url": "/ui-shell?role=lite&view=office#/", "label": "Search, every office (Lite)", "role": "lite", "mock": "search", "session": true },
+  { "id": "search-office-basic", "url": "/ui-shell?role=staff&view=office#/", "label": "Search, every office (Basic)", "role": "staff", "mock": "search", "session": true },
+  { "id": "search-office-advanced", "url": "/ui-shell?role=steward&view=office#/", "label": "Search, every office (Advanced)", "role": "steward", "mock": "search", "session": true },
+
+  { "id": "office-record", "url": "/ui-shell?role=owner#/offices/1", "label": "Office record", "role": "owner", "mock": "search", "session": true },
+  { "id": "office-record-long", "url": "/ui-shell?role=owner#/offices/815", "label": "Office record, longest name and website (worst case)", "role": "owner", "mock": null, "session": true },
+  { "id": "search-office-long", "url": "/ui-shell?role=owner&view=office#/?specialty=Physical%20Therapy", "label": "Search, every office, Physical Therapy (longest name)", "role": "owner", "mock": null, "session": true },
+  { "id": "search-group-long", "url": "/ui-shell?role=owner&view=group#/?specialty=Physical%20Therapy", "label": "Search, by group, Physical Therapy (longest name)", "role": "owner", "mock": null, "session": true },
+  { "id": "closed-office-long", "url": "/ui-shell?role=owner#/offices/816", "label": "Office record, closed, long name, reason and note (worst case)", "role": "owner", "mock": null, "session": true },
+  { "id": "directory-group", "url": "/ui-shell?role=owner#/directory/group/10", "label": "Directory group record", "role": "owner", "mock": "search", "session": true },
+  { "id": "directory-place", "url": "/ui-shell?role=owner#/directory/place/30", "label": "Directory place record", "role": "owner", "mock": "search", "session": true },
+  { "id": "directory-person", "url": "/ui-shell?role=owner#/directory/person/1", "label": "Directory person record", "role": "owner", "mock": "search", "session": true },
+
+  { "id": "review-queue", "url": "/ui-shell?role=owner#/requests", "label": "Updates and data (review queue)", "role": "owner", "mock": null, "session": true },
+  { "id": "review-queue-lite", "url": "/ui-shell?role=lite#/requests", "label": "Updates and data (Lite, refused)", "role": "lite", "mock": null, "session": true },
+  { "id": "directory-history", "url": "/ui-shell?role=owner#/history", "label": "Directory history", "role": "owner", "mock": null, "session": true },
+
+  { "id": "tickets", "url": "/ui-shell?role=owner#/tickets", "label": "Tickets list", "role": "owner", "mock": "tickets", "session": true },
+  { "id": "ticket", "url": "/ui-shell?role=owner#/tickets/fx-ticket-42", "label": "One ticket", "role": "owner", "mock": "tickets", "session": true },
+  { "id": "ask-or-report", "url": "/ui-shell?role=lite#/tickets?ask=1", "label": "Ask or report", "role": "lite", "mock": "tickets", "session": true },
+
+  { "id": "settings", "url": "/ui-shell?role=owner#/settings?tab=appearance", "label": "Settings, Appearance", "role": "owner", "mock": null, "session": true },
+  { "id": "settings-account", "url": "/ui-shell?role=owner#/settings?tab=account", "label": "Settings, Account", "role": "owner", "mock": null, "session": true },
+  { "id": "settings-notes", "url": "/ui-shell?role=staff#/settings?tab=notes", "label": "Settings, My notes", "role": "staff", "mock": null, "session": true },
+  { "id": "settings-filters", "url": "/ui-shell?role=owner#/settings?tab=filters", "label": "Settings, Saved filters", "role": "owner", "mock": null, "session": true },
+  { "id": "settings-teams", "url": "/ui-shell?role=steward#/settings?tab=teams", "label": "Settings, My teams", "role": "steward", "mock": null, "session": true },
+  { "id": "settings-teams-empty", "url": "/ui-shell?role=lite#/settings?tab=teams", "label": "Settings, My teams (on no team)", "role": "lite", "mock": null, "session": true },
+  { "id": "settings-appearance-lite", "url": "/ui-shell?role=lite#/settings?tab=appearance", "label": "Settings, Appearance (Lite)", "role": "lite", "mock": null, "session": true },
+  { "id": "settings-appearance-basic", "url": "/ui-shell?role=staff#/settings?tab=appearance", "label": "Settings, Appearance (Basic)", "role": "staff", "mock": null, "session": true },
+
+  { "id": "advanced-settings", "url": "/ui-shell?role=steward#/catalog?tab=insurance", "label": "Advanced settings, Insurance", "role": "steward", "mock": null, "session": true },
+  { "id": "advanced-settings-custom", "url": "/ui-shell?role=steward#/catalog?tab=custom", "label": "Advanced settings, Custom columns", "role": "steward", "mock": null, "session": true },
+  { "id": "advanced-settings-areas", "url": "/ui-shell?role=steward#/catalog?tab=areas", "label": "Advanced settings, Your areas", "role": "steward", "mock": null, "session": true },
+  { "id": "advanced-settings-quality", "url": "/ui-shell?role=steward#/catalog?tab=quality", "label": "Advanced settings, Data quality", "role": "steward", "mock": null, "session": true },
+  { "id": "advanced-settings-closed", "url": "/ui-shell?role=steward#/catalog?tab=closed", "label": "Advanced settings, Closed offices", "role": "steward", "mock": null, "session": true },
+  { "id": "advanced-settings-history", "url": "/ui-shell?role=steward#/catalog?tab=history", "label": "Advanced settings, History / Undo", "role": "steward", "mock": null, "session": true },
+
+  { "id": "dashboard", "url": "/ui-shell?role=owner#/master-dashboard", "label": "Master dashboard", "role": "owner", "mock": "dashboard", "session": true },
+  { "id": "dashboard-no-signin", "url": "/ui-shell?role=owner&signin=0#/master-dashboard", "label": "Master dashboard, sign-in data unavailable", "role": "owner", "mock": "dashboard", "session": true },
+
+  { "id": "master-settings", "url": "/ui-shell?role=owner#/master?tab=users", "label": "Master settings, Users", "role": "owner", "mock": null, "session": true },
+  { "id": "master-settings-teams", "url": "/ui-shell?role=owner#/master?tab=teams", "label": "Master settings, Teams", "role": "owner", "mock": null, "session": true },
+  { "id": "master-settings-logs", "url": "/ui-shell?role=owner#/master?tab=logs", "label": "Master settings, Logs", "role": "owner", "mock": null, "session": true },
+  { "id": "master-settings-phi", "url": "/ui-shell?role=owner#/master?tab=phi", "label": "Master settings, PHI review", "role": "owner", "mock": null, "session": true },
+
+  { "id": "office-history-from-list", "url": "/ui-shell?role=owner&open=history#/offices/29", "label": "An office added from the clinic's list: its History open, \"Added from your list on {day}\"", "role": "owner", "mock": null, "session": true },
+  { "id": "history-from-list", "url": "/ui-shell?role=owner#/history?type=your-list", "label": "Directory history filtered to the offices from the clinic's list", "role": "owner", "mock": null, "session": true },
+
+
+  { "id": "tour-lite", "url": "/ui-shell?role=lite&tour=1#/", "label": "Tour, first step (Lite)", "role": "lite", "mock": null, "session": true },
+  { "id": "tour-basic", "url": "/ui-shell?role=staff&tour=1#/", "label": "Tour, first step (Basic)", "role": "staff", "mock": null, "session": true },
+  { "id": "tour-advanced", "url": "/ui-shell?role=steward&tour=1#/", "label": "Tour, first step (Advanced)", "role": "steward", "mock": null, "session": true },
+  { "id": "tour-master", "url": "/ui-shell?role=owner&tour=1#/", "label": "Tour, first step (Master)", "role": "owner", "mock": null, "session": true },
+
+  { "id": "not-found", "url": "/ui-shell?role=owner#/not-found", "label": "Not found", "role": "owner", "mock": null, "session": true },
+
+  { "id": "cl-drawer-empty", "url": "/ui-shell?role=staff&cl=drawer-empty&notice=none#/offices/815", "label": "Update drawer, \"Part of a group\" block empty (office 815: 70-character name, 120-character website)", "role": "staff", "mock": "update-form-links", "session": true },
+  { "id": "cl-drawer-picker", "url": "/ui-shell?role=staff&cl=drawer-picker&notice=none#/offices/815", "label": "Update drawer, \"Another site of...\" picker open (first result is 60 characters)", "role": "staff", "mock": "update-form-links", "session": true },
+  { "id": "cl-drawer-filled", "url": "/ui-shell?role=staff&cl=drawer-filled&notice=none#/offices/815", "label": "Update drawer, group block filled: group name, 100-character group website, picked office (wrapped), \"Added\" marks", "role": "staff", "mock": "update-form-links", "session": true },
+  { "id": "cl-drawer-badsite", "url": "/ui-shell?role=staff&cl=drawer-badsite&notice=none#/offices/815", "label": "Update drawer, a group website that is not a web address: the error under the box", "role": "staff", "mock": "update-form-links", "session": true },
+  { "id": "cl-drawer-review", "url": "/ui-shell?role=staff&cl=drawer-review&notice=none#/offices/815", "label": "Update drawer, Check your changes: the three group lines and the note", "role": "staff", "mock": "update-form-links", "session": true },
+  { "id": "cl-wizard-locations", "url": "/ui-shell?role=staff&cl=wizard-locations&notice=none#/", "label": "Add an office, Locations step: the Website field on each location (60-character name, long website, second location empty)", "role": "staff", "mock": "update-form-links", "session": true },
+  { "id": "cl-panel-unchecked", "url": "/ui-shell?role=steward&cl=panel-unchecked&notice=none#/requests", "label": "Reviewer panel, \"Not checked\" (nothing to compare), with a late request beside it in the list", "role": "steward", "mock": "panel-unchecked", "session": true },
+  { "id": "cl-panel-late", "url": "/ui-shell?role=steward&cl=panel-late&notice=none#/requests", "label": "Reviewer panel, the late request open (\"Not checked yet\"), an unchecked one beside it in the list", "role": "steward", "mock": "panel-unchecked", "session": true },
+  { "id": "cl-panel-sites", "url": "/ui-shell?role=steward&cl=panel-sites&notice=none#/requests", "label": "Reviewer panel, add_offices request with three per-site Verification boxes (checked, nothing to compare, late)", "role": "steward", "mock": "panel-unchecked", "session": true },
+  { "id": "cl-line-unchecked", "url": "/ui-shell?role=staff&cl=line-unchecked&notice=none#/requests", "label": "Sender's line, nothing to compare (card and open request)", "role": "staff", "mock": "panel-unchecked", "session": true }
+]

@@ -1,0 +1,396 @@
+/* ==========================================================================
+   CONTROLS -- buttons, the icon button and its count, the form cell, the
+   input, the one-time-code cells, the date group, the segmented control, the
+   checkbox, the switch and the choice row
+
+   Split out of src/styles/base.css and styled to the design system's
+   shared controls, value for value:
+     - radius 6 on every control; the pill is only for tags and count badges;
+     - solid secondary, no glass, no inset shade;
+     - the glow is only the focused element's light and the primary button on
+       hover (never at rest);
+     - a field is a form cell: the label inside the box, the value under it,
+       the 1.5 px `form` edge; the focus light is the green edge and a soft
+       green ring;
+     - a checkbox ticks green and is never filled; a switch is square and says
+       On or Off in words; a segmented control is square with the chosen one
+       in ink.
+   Every colour, radius, line and time comes from --ds-* (tokens.css).
+   Font sizes use the app's rem aliases (--fs-NN = standard
+   px / 16) so the text still follows the person's text size.
+
+   Load order is part of the cascade: index.css imports this file right after
+   base.css and before overlays.css and lists.css.
+   `:is(.btn, .chip, .status):where(:has(> .truncate))` below names the chip
+   and the status pill, whose own rules are in lists.css and load after it
+   (see the note on that rule).
+
+   Imported by src/index.css into @layer components, so a Tailwind utility on
+   an element still beats a rule here. The global `:focus-visible` outline in
+   index.css is unlayered, so a control that draws its own focus edge says
+   `outline: none !important` (important beats unlayered).
+   ========================================================================== */
+
+/* The focus light of the standard (on `:focus-visible`): a soft ring
+   and a faint glow under the element. Declared on the control so a
+   [data-theme-scope] subtree resolves it in its own theme. */
+.btn, .iconbtn, .sw, .seg button, .chk, .choice {
+  --focus-light: 0 0 0 5px var(--ds-color-accent-soft), 0 8px 22px -6px var(--ds-color-glow);
+}
+
+/* ---- buttons ----------------------------------------------------------- */
+.btn { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: var(--ds-space-1); width: max-content; max-width: 100%; max-width: -webkit-fill-available; max-width: -moz-available; max-width: stretch; flex-shrink: 0; min-height: var(--ds-size-control); padding: 0 var(--ds-space-2); border: var(--ds-line-hair) solid transparent; border-radius: var(--ds-radius-m); background: none; font-size: var(--fs-15); font-weight: 600; line-height: var(--ds-type-lh-ui); text-align: center; white-space: normal; overflow-wrap: break-word; transition: transform var(--ds-motion-fast) var(--ds-ease-out); }
+.btn .ico { width: 17px; height: 17px; }
+/* Never wider than its box (the containment rule): a button lays out at its
+   one-line width first, so one that fits stays on one line; only one that is
+   alone wider than its box wraps its label inside itself instead of painting
+   past. The same holds for .chip and .status (lists.css, which loads after this file). A flex row never squeezes
+   one to make room for its neighbours (flex-shrink 0, as the old one-line
+   minimum width did), and its width is its one-line width (max-content), so
+   a row or grid track holding it still asks for that room as it did when the
+   label could not wrap; only its own box caps it. The box is the stretch
+   size (the parent's width less the element's own margins), so a ghost
+   button pulled out with a negative margin to line its words up keeps that
+   room; 100% stands where a browser lacks the keyword. The label breaks at
+   spaces, and inside a word only when that word alone is wider than the
+   box (break-word, not anywhere, and no min-width 0 on the label): a label
+   a pixel too wide for a fixed-width button then spills into its padding as
+   before rather than splitting "Saved" into "Save" and "d" (measured, 390).
+   `overflow-wrap: anywhere` with min-width 0 on the label would split it. */
+/* One that cuts its own text (a .truncate part, with the full text in its
+   title) keeps the one-line, shrinkable layout it was built for. */
+:is(.btn, .chip, .status):where(:has(> .truncate)) { width: auto; flex-shrink: 1; white-space: nowrap; }
+/* One primary per view, named for its action. Rests flat: the glow is the
+   ::after ring below, shown on hover and on focus only. */
+.btn-primary { color: var(--ds-color-accent-ink); background: var(--ds-color-accent); border-color: var(--ds-color-accent); }
+.btn-primary::after { content: ""; position: absolute; inset: -1px; border-radius: inherit; box-shadow: var(--ds-elev-primaryGlow); opacity: 0; transition: opacity var(--ds-motion-mid) var(--ds-ease-out); pointer-events: none; }
+.btn-secondary { color: var(--ds-color-ink); background: var(--ds-color-surface); border-color: var(--ds-color-line-2); }
+/* Text: the green word for a quiet action beside a primary (Undo, Start again). */
+.btn-text { padding: 0 var(--ds-space-1); color: var(--ds-color-accent); }
+/* Quiet (`ghost` in the app's Button): the muted word alone. */
+.btn-ghost, .btn-quiet { padding: 0 var(--ds-space-1h); color: var(--ds-color-muted); }
+/* Danger says what it does in the declined ink on the surface; never a red
+   block (standard, "Buttons"). The signed second press (`danger-solid`, the
+   ConfirmButton's second signature) is the same button with a heavier edge
+   and a bolder word, so the two presses differ by weight, not by a plate. */
+.btn-danger { color: var(--ds-color-no); background: var(--ds-color-surface); border-color: var(--ds-color-no); }
+.btn-danger-solid { font-weight: 700; box-shadow: inset 0 0 0 var(--ds-line-hair) var(--ds-color-no); }
+.btn-sm { min-height: var(--ds-size-controlSmall); padding: 0 var(--ds-space-1h); font-size: var(--fs-14); }
+.btn-sm.btn-ghost, .btn-sm.btn-quiet { padding: 0 var(--ds-space-1); }
+.btn-lg { min-height: var(--ds-size-phoneTap); font-size: var(--fs-16); }
+.btn-block { width: 100%; min-height: var(--ds-size-phoneTap); font-size: var(--fs-16); }
+.btn[disabled], .btn[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
+.btn[aria-busy="true"] { cursor: progress; }
+@media (hover: hover) {
+  .btn:not([disabled]):not([aria-disabled="true"]):hover { transform: translateY(-1px); }
+  .btn-primary:not([disabled]):not([aria-disabled="true"]):hover { background: var(--ds-color-accent-strong); border-color: var(--ds-color-accent-strong); }
+  .btn-primary:not([disabled]):not([aria-disabled="true"]):hover::after { opacity: 1; }
+  .btn-secondary:not([disabled]):not([aria-disabled="true"]):hover { border-color: var(--ds-color-form); }
+  .btn-text:not([disabled]):not([aria-disabled="true"]):hover { text-decoration: underline; text-underline-offset: 4px; }
+  .btn-ghost:not([disabled]):not([aria-disabled="true"]):hover, .btn-quiet:not([disabled]):not([aria-disabled="true"]):hover { color: var(--ds-color-ink); }
+  /* The standard's danger hover: the edge goes from 1 to 1.5 px, nothing else
+     The signed second press keeps its own 1 px
+     inner edge, so its outer edge stays at 1 px or it would read as 2.5. */
+  .btn-danger:not([disabled]):not([aria-disabled="true"]):hover { border-width: var(--ds-line-strong); }
+  .btn-danger-solid:not([disabled]):not([aria-disabled="true"]):hover { border-width: var(--ds-line-hair); }
+}
+.btn:not([disabled]):not([aria-disabled="true"]):active { transform: translateY(0) scale(.98); }
+.btn-primary:not([disabled]):active { background: var(--ds-color-accent-strong); border-color: var(--ds-color-accent-strong); }
+.btn:focus-visible { box-shadow: var(--focus-light); }
+.btn-danger-solid:focus-visible { box-shadow: inset 0 0 0 var(--ds-line-hair) var(--ds-color-no), var(--focus-light); }
+.btn-primary:focus-visible::after { opacity: 1; }
+/* The busy state: three dots and the caller's "Saving…". The only loop a
+   control has; reduced motion stills it (base.css's rule). */
+@keyframes busy { 50% { opacity: .25; transform: translateY(-2px); } }
+.btn .busy { display: inline-flex; gap: 3px; }
+.btn .busy i { width: 4px; height: 4px; border-radius: var(--ds-radius-xs); background: currentColor; animation: busy 900ms var(--ds-ease-in-out) infinite; }
+.btn .busy i:nth-child(2) { animation-delay: 150ms; }
+.btn .busy i:nth-child(3) { animation-delay: 300ms; }
+
+/* The gallery's state columns (Hover, Focus, Pressed): static copies of the real
+   :hover, :focus-visible and :active rules above, so a still picture shows what
+   the pointer, Tab and a press do. Scoped under the gallery's own class
+   (`.ui-gallery`, UiGallery's root): nothing in the app wears these classes. */
+.ui-gallery .btn.is-hover { transform: translateY(-1px); }
+.ui-gallery .btn-primary.is-hover, .ui-gallery .btn-primary.is-pressed { background: var(--ds-color-accent-strong); border-color: var(--ds-color-accent-strong); }
+.ui-gallery .btn-primary.is-hover::after, .ui-gallery .btn-primary.is-focus::after { opacity: 1; }
+.ui-gallery .btn-secondary.is-hover { border-color: var(--ds-color-form); }
+.ui-gallery .btn-text.is-hover { text-decoration: underline; text-underline-offset: 4px; }
+.ui-gallery .btn-ghost.is-hover, .ui-gallery .btn-quiet.is-hover { color: var(--ds-color-ink); }
+.ui-gallery .btn-danger.is-hover { border-width: var(--ds-line-strong); }
+.ui-gallery .btn-danger-solid.is-hover { border-width: var(--ds-line-hair); }
+.ui-gallery .btn.is-pressed { transform: translateY(0) scale(.98); }
+.ui-gallery .btn.is-focus, .ui-gallery .iconbtn.is-focus { box-shadow: var(--focus-light); }
+.ui-gallery .btn-danger-solid.is-focus { box-shadow: inset 0 0 0 var(--ds-line-hair) var(--ds-color-no), var(--focus-light); }
+.ui-gallery .iconbtn.is-hover { background: var(--ds-color-surface-2); }
+.ui-gallery .iconbtn.boxed.is-hover { border-color: var(--ds-color-form); background: var(--ds-color-surface); }
+.ui-gallery .iconbtn.is-pressed { transform: scale(.94); }
+
+/* ---- the icon button and its count ------------------------------------- */
+.iconbtn { position: relative; display: inline-grid; place-items: center; width: var(--ds-size-control); height: var(--ds-size-control); flex: none; border: var(--ds-line-hair) solid transparent; border-radius: var(--ds-radius-m); background: none; color: var(--ds-color-ink); transition: transform var(--ds-motion-fast) var(--ds-ease-out); }
+.iconbtn .ico { width: 20px; height: 20px; }
+@media (hover: hover) { .iconbtn:not([disabled]):hover { background: var(--ds-color-surface-2); } }
+.iconbtn:not([disabled]):active { transform: scale(.94); }
+.iconbtn[disabled] { opacity: .45; cursor: not-allowed; }
+.iconbtn:focus-visible { box-shadow: var(--focus-light); }
+/* Boxed: the surface and the hairline, for an icon button that stands alone. */
+.iconbtn.boxed { border-color: var(--ds-color-line-2); background: var(--ds-color-surface); }
+@media (hover: hover) { .iconbtn.boxed:not([disabled]):hover { border-color: var(--ds-color-form); background: var(--ds-color-surface); } }
+.iconbtn.sm { width: var(--ds-size-controlSmall); height: var(--ds-size-controlSmall); }
+.iconbtn.sm .ico { width: 15px; height: 15px; }
+/* The count on a bell or a tab: a pill, one of the two things the pill is for. */
+.badge { position: absolute; top: 2px; right: 1px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: var(--ds-radius-pill); display: grid; place-items: center; font-size: 11px; font-weight: 700; line-height: 1; color: var(--ds-color-accent-ink); background: var(--ds-color-accent); font-variant-numeric: tabular-nums; }
+
+/* ---- the form cell and its parts --------------------------------------- */
+.field { display: grid; gap: 6px; }
+.field-row { display: flex; align-items: baseline; justify-content: space-between; gap: var(--ds-space-1h); }
+.label { font-size: var(--fs-13); font-weight: 600; color: var(--ds-color-ink); }
+.hint { font-size: var(--fs-13); color: var(--ds-color-muted); }
+.error-line { display: flex; gap: 6px; align-items: flex-start; font-size: var(--fs-14); color: var(--ds-color-no); }
+.error-line .ico { width: 16px; height: 16px; margin-top: 1px; }
+
+/* The cell: one box per question, the label on top inside it, the value under
+   it. ui/Field wraps the label and the control in it; the hint and the error
+   stay outside, under the box. The control inside (an Input, a Select, a
+   Textarea, a SearchSelect) gives up its own edge, fill and height: the cell
+   is the box. */
+.field-cell { position: relative; display: grid; align-content: center; gap: 2px; min-width: 0; min-height: var(--ds-size-field); padding: 6px var(--ds-space-4) 6px var(--ds-space-1h); background: var(--ds-color-surface); border: var(--ds-line-strong) solid var(--ds-color-form); border-radius: var(--ds-radius-m); transition: border-color var(--ds-motion-fast) var(--ds-ease-out), box-shadow var(--ds-motion-fast) var(--ds-ease-out); }
+.field-cell > .label { font-weight: 600; color: var(--ds-color-muted); line-height: var(--ds-type-lh-ui); }
+.field-cell .input, .dmy-cell .input { min-height: 0; padding-top: 0; padding-bottom: 0; padding-left: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; font-size: var(--fs-16); font-weight: 600; line-height: var(--ds-type-lh-ui); }
+.field-cell .input:focus-within, .dmy-cell .input:focus-within { border: 0; box-shadow: none; }
+.field-cell .input-multi { padding: 0; }
+.field-cell .input-area { min-height: 3.75rem; padding: 2px 0; font-weight: 500; }
+.field-cell .input-icon, .field-cell .input-icon.input-sm { padding-left: 1.625rem; }
+/* The cell's own right padding (32) is the chevron's room, so the value is not padded twice. */
+.field-cell .input-chev, .field-cell .input-chev.input-sm, .dmy-cell .input-chev { padding-right: 0; }
+.field-cell:focus-within { border-color: var(--ds-color-accent); box-shadow: inset 0 0 0 var(--ds-line-rule) var(--ds-color-accent), 0 0 0 4px var(--ds-color-accent-soft); z-index: 1; }
+/* Wrong: the edge and the label say it in the declined ink, and the words sit
+   under the box (Field draws them). The focus light stays so the cell is
+   never invisible while it is being fixed. */
+.field-cell.is-error, .field-cell:has(> [aria-invalid="true"]), .field-cell:has([aria-invalid="true"]) { border-color: var(--ds-color-no); }
+.field-cell.is-error > .label, .field-cell:has([aria-invalid="true"]) > .label { color: var(--ds-color-no); }
+.field-cell.is-error:focus-within, .field-cell:has([aria-invalid="true"]):focus-within { border-color: var(--ds-color-no); box-shadow: inset 0 0 0 var(--ds-line-rule) var(--ds-color-no), 0 0 0 4px var(--ds-color-accent-soft); }
+/* Not editable: the quiet ground and a dashed edge. */
+/* The form colour is kept and only dashed. */
+.field-cell:has(:disabled), .field-cell:has([aria-disabled="true"]) { background: var(--ds-color-surface-2); border-style: dashed; }
+.field-cell:has(:disabled) > .label, .field-cell:has([aria-disabled="true"]) > .label { color: var(--ds-color-muted); }
+.field-cell:has(:disabled) .input, .field-cell:has([aria-disabled="true"]) .input { color: var(--ds-color-muted); }
+/* Changed (Suggest a change): the soft green ground, "Changed" beside the
+   label and what was there under the value, in words. */
+.field-cell.edited { background: var(--ds-color-accent-soft); }
+.field-cell.edited > .label { color: var(--ds-color-ink); }
+.field-cell .chg { margin-left: 6px; color: var(--ds-color-accent-strong); font-weight: 700; }
+.field-cell .was { font-size: var(--fs-13); color: var(--ds-color-ink); }
+
+/* The input on its own (a search box, a ticket number): the surface, the 1.5
+   px form edge, radius 6. The chosen value is bold only inside a cell. */
+.input { width: 100%; min-height: var(--ds-size-phoneTap); padding: 0 var(--ds-space-2); border-radius: var(--ds-radius-m); background: var(--ds-color-surface); border: var(--ds-line-strong) solid var(--ds-color-form); color: var(--ds-color-ink); font-size: var(--fs-15); line-height: var(--ds-type-lh-ui); text-align: left; transition: border-color var(--ds-motion-fast) var(--ds-ease-out), box-shadow var(--ds-motion-fast) var(--ds-ease-out); }
+.input::placeholder { color: var(--ds-color-muted); font-weight: 400; opacity: 1; }
+.input:focus, .input:focus-visible { outline: none !important; }
+.input:focus-within { outline: none; border-color: var(--ds-color-accent); box-shadow: inset 0 0 0 var(--ds-line-rule) var(--ds-color-accent), 0 0 0 4px var(--ds-color-accent-soft); }
+.input[aria-invalid="true"] { border-color: var(--ds-color-no); }
+.input:disabled, .input[aria-disabled="true"] { background: var(--ds-color-surface-2); border-style: dashed; border-color: var(--ds-color-line-2); color: var(--ds-color-muted); cursor: not-allowed; }
+.input-sm { min-height: var(--ds-size-control); padding: 0 var(--ds-space-1h); font-size: var(--fs-14); }
+/* A leading icon and a trailing chevron: padding by class (not a utility at
+   the call site) so the cell can take it back. */
+.input-icon { padding-left: 2.625rem; }
+.input-icon.input-sm { padding-left: 2.25rem; }
+.input-chev { padding-right: 2.75rem; cursor: pointer; }
+.input-chev.input-sm { padding-right: 2.25rem; }
+.input-area { display: block; min-height: 5.25rem; padding: var(--ds-space-1h) var(--ds-space-1h); font-size: var(--fs-14); line-height: var(--ds-type-lh-body); field-sizing: content; resize: vertical; overflow-x: hidden; }
+/* The searchable multi-pick: picked values sit in the box as chips and the
+   real input takes the room left. */
+.input-multi { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; height: auto; padding: 6px var(--ds-space-1h); cursor: text; }
+.input-pick { flex: 1 1 4rem; min-width: 4rem; min-height: 2rem; border: 0; background: transparent; color: var(--ds-color-ink); font-size: var(--fs-15); outline: none !important; }
+.input-pick::placeholder { color: var(--ds-color-muted); font-weight: 400; opacity: 1; }
+/* Nothing chosen yet: the placeholder look of the standard (`.fv.none`), muted and regular. */
+.field-cell .input[data-empty], .dmy-cell .input[data-empty] { color: var(--ds-color-muted); font-weight: 400; }
+.field-cell .input-pick { font-size: var(--fs-16); font-weight: 600; min-height: 1.5rem; }
+/* The closed multi-pick (ui/SearchSelect): the standard's bold value, "2 picked:
+   Ashcombe Health, Tarnwell Health Plan", on one line, cut with an ellipsis and the full
+   text in its title; nothing picked reads as the muted placeholder. */
+.input-trig { display: flex; align-items: center; min-width: 0; cursor: pointer; }
+.input-trig .pv { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.input-trig .pv.none { color: var(--ds-color-muted); font-weight: 400; }
+.sel-chev { position: absolute; top: 50%; right: var(--ds-space-1h); display: grid; color: var(--ds-color-muted); pointer-events: none; transform: translateY(-50%); transition: rotate var(--ds-motion-fast) var(--ds-ease-out); }
+.sel-chev.sm { right: 10px; }
+.sel-chev.open { rotate: 180deg; }
+.in-ico { position: absolute; top: 50%; left: var(--ds-space-2); display: grid; color: var(--ds-color-muted); pointer-events: none; transform: translateY(-50%); }
+.in-ico.sm { left: var(--ds-space-1h); }
+.field-cell .in-ico { left: 0; }
+/* In a cell the select's wrapper is not the positioning box, the cell is: the
+   chevron sits 10 from the cell's right edge and centred on the whole cell, as
+   the standard's `.dd` does. */
+.sel-wrap { position: relative; display: block; }
+.field-cell .sel-wrap, .dmy-cell .sel-wrap { position: static; }
+.field-cell .sel-chev, .dmy-cell .sel-chev { right: 10px; }
+.input-wrap { position: relative; }
+.input-wrap .input { padding-right: 76px; }
+.input-wrap .reveal { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); min-height: 36px; padding: 0 12px; border: 0; border-radius: var(--ds-radius-s); background: transparent; color: var(--ds-color-muted); font-size: var(--fs-13); font-weight: 600; }
+
+/* The chosen-value mark of the intake form: a small green tick. */
+.tick { display: inline-grid; place-items: center; width: 16px; height: 16px; flex: none; border: var(--ds-line-strong) solid var(--ds-color-accent); border-radius: var(--ds-radius-xs); color: var(--ds-color-accent); }
+
+/* One real input over six drawn cells. autocomplete="one-time-code" keeps phone autofill.
+   The digit each cell shows is drawn from `code` (CodeCells.tsx), centred by flexbox --
+   not placed by matching the input's letter-spacing to the cell pitch, which depends on
+   the browser rendering that spacing exactly as guessed and on the assumed glyph width
+   matching the font's real one. The input itself draws no visible text (below): it is
+   only ever the focused, typed-into, pasted-into, autofilled control. */
+.code-cells { --cell: 52px; --gap: 10px; position: relative; width: calc(var(--cell) * 6 + var(--gap) * 5); max-width: 100%; height: 60px; margin: 0 auto; }
+.code-cells .cells { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--gap); pointer-events: none; }
+.code-cells .cells span { display: flex; align-items: center; justify-content: center; border-radius: var(--ds-radius-m); background: var(--ds-color-surface); border: var(--ds-line-strong) solid var(--ds-color-form); transition: border-color var(--ds-motion-fast) var(--ds-ease-out), box-shadow var(--ds-motion-fast) var(--ds-ease-out); }
+.code-cells .cells span.on { border-color: var(--ds-color-accent); box-shadow: inset 0 0 0 var(--ds-line-rule) var(--ds-color-accent), 0 0 0 4px var(--ds-color-accent-soft); }
+.code-cells.bad .cells span { border-color: var(--ds-color-no); }
+/* Same specificity as the Tailwind steps-size override in CodeCells.tsx (one class each),
+   so that override still wins on a narrow phone the way it did on `.code-input` before. */
+.code-digit { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ds-color-ink); }
+.code-input { position: absolute; inset: 0; display: block; width: 100%; height: 100%; padding: 0; border: 0; background: transparent; outline: none; font-size: 26px; caret-color: transparent; }
+.code-input:focus-visible { outline: none; }
+/* Autofill's own text/background must stay invisible too, on both the standard and the
+   WebKit-prefixed pseudo-class. */
+.code-input:autofill, .code-input:-webkit-autofill { -webkit-text-fill-color: transparent; caret-color: transparent; transition: background-color 9999s ease-in-out 0s; }
+@media (max-width: 420px) { .code-cells { --cell: 44px; --gap: 8px; height: 54px; } .code-digit, .code-input { font-size: 24px; } }
+
+/* ---- the date, day first: Day | Month | Year --------------------------- */
+/* Three label-inside cells in one boxed row (ui/DayFields), the standard's
+   `.dmy`: the label on top of each cell and the value under it, so the labels
+   stay when a day is chosen. Columns 72 | 1.4fr | 96, the field height, the
+   month spelled out and a chevron on Month only. The box is the group's; each
+   cell gives up its own edge. The 72 and 96 columns give way to a share of a
+   narrow box, and the cell insets step down under 20rem (a phone, or the
+   largest text), so every word still shows in full (text is never cut). */
+.dmy { container-type: inline-size; display: grid; grid-template-columns: minmax(0, min(72px, 24%)) minmax(0, 1.4fr) minmax(0, min(96px, 30%)); width: 100%; max-width: 360px; overflow: hidden; background: var(--ds-color-surface); border: var(--ds-line-strong) solid var(--ds-color-form); border-radius: var(--ds-radius-m); transition: border-color var(--ds-motion-fast) var(--ds-ease-out), box-shadow var(--ds-motion-fast) var(--ds-ease-out); }
+.dmy-cell { position: relative; display: grid; align-content: center; gap: 2px; min-width: 0; min-height: var(--ds-size-field); padding: 6px var(--ds-space-1h); background: var(--ds-color-surface); }
+.dmy-cell + .dmy-cell { border-left: var(--ds-line-hair) solid var(--ds-color-line-2); }
+.dmy-cell.sel { padding-right: var(--ds-space-4); }
+.dmy-cell > .fl { font-size: var(--fs-13); font-weight: 600; color: var(--ds-color-muted); line-height: var(--ds-type-lh-ui); }
+.dmy-cell .input { font-size: var(--fs-16); }
+.dmy-cell:focus-within { box-shadow: inset 0 0 0 var(--ds-line-rule) var(--ds-color-accent); z-index: 1; }
+.dmy-cell:has([aria-invalid="true"]) > .fl { color: var(--ds-color-no); }
+.dmy-cell:has([aria-invalid="true"]):focus-within { box-shadow: inset 0 0 0 var(--ds-line-rule) var(--ds-color-no); }
+.dmy:focus-within { border-color: var(--ds-color-accent); box-shadow: 0 0 0 4px var(--ds-color-accent-soft); }
+.dmy:has([aria-invalid="true"]) { border-color: var(--ds-color-no); }
+.dmy-read { font-size: var(--fs-13); line-height: var(--ds-type-lh-ui); color: var(--ds-color-muted); }
+@container (max-width: 20rem) { .dmy-cell { padding-left: 10px; } .dmy-cell.sel { padding-right: 1.75rem; } .dmy-cell .sel-chev { right: 6px; } }
+@container (max-width: 17rem) { .dmy-cell { padding-left: 8px; padding-right: 8px; } .dmy-cell.sel { padding-right: 1.5rem; } }
+@container (max-width: 13rem) { .dmy-cell .input { font-size: var(--fs-14); } }
+
+/* ---- segmented control ------------------------------------------------- */
+/* Square: a hairline box, the chosen segment in ink on the sheet's colour, a
+   word and a weight as well as a tone. It wraps, never scrolls. */
+.seg { display: inline-flex; flex-wrap: wrap; max-width: 100%; overflow: hidden; border: var(--ds-line-hair) solid var(--ds-color-line-2); border-radius: var(--ds-radius-m); }
+.seg button { min-height: var(--ds-size-controlSmall); padding: 0 var(--ds-space-1h); border: 0; background: var(--ds-color-surface); color: var(--ds-color-muted); font-size: var(--fs-14); font-weight: 500; white-space: nowrap; transition: background var(--ds-motion-fast) var(--ds-ease-out), color var(--ds-motion-fast) var(--ds-ease-out); }
+.seg button + button { border-left: var(--ds-line-hair) solid var(--ds-color-line-2); }
+@media (hover: hover) { .seg button:hover { color: var(--ds-color-ink); } }
+.seg button[aria-pressed="true"], .seg button[aria-checked="true"] { background: var(--ds-color-ink); color: var(--ds-color-sheet); font-weight: 700; }
+.seg button:focus-visible { outline-offset: -3px; }
+.seg.sm button { padding: 0 11px; }
+
+/* ---- checkbox ---------------------------------------------------------- */
+/* The native input stays (keyboard, forms, screen readers) drawn as the box;
+   the tick is an icon over it. Ticked: the edge and the tick go green, the box
+   is never filled. Part ticked: a short green bar. */
+.chk { display: inline-flex; align-items: center; gap: var(--ds-space-1); min-height: 32px; padding: 0; color: var(--ds-color-ink); font-size: var(--fs-15); cursor: pointer; }
+.chk-box { position: relative; display: inline-grid; place-items: center; width: 18px; height: 18px; flex: none; color: var(--ds-color-accent); }
+.chk-box input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; appearance: none; -webkit-appearance: none; border: var(--ds-line-strong) solid var(--ds-color-form); border-radius: var(--ds-radius-xs); background: var(--ds-color-surface); cursor: inherit; transition: border-color var(--ds-motion-tap) var(--ds-ease-out), transform var(--ds-motion-tap) var(--ds-ease-out); }
+.chk-box input:checked, .chk-box input:indeterminate { border-color: var(--ds-color-accent); }
+.chk-box input:focus-visible { box-shadow: var(--focus-light); }
+.chk-box .ico-tick { position: relative; pointer-events: none; opacity: 0; transition: opacity var(--ds-motion-tap) var(--ds-ease-out); }
+.chk-box input:checked ~ .ico-tick, .chk-box input:indeterminate ~ .ico-tick { opacity: 1; }
+.chk:has(input:disabled) { color: var(--ds-color-muted); cursor: not-allowed; }
+.chk:has(input:disabled) .chk-box input { border-style: dashed; border-color: var(--ds-color-line-2); }
+/* The same box drawn as a mark (an option row of a multi-pick, where the row
+   is the control): aria-hidden, no input. */
+.chk-mark { display: inline-grid; place-items: center; width: 18px; height: 18px; flex: none; border: var(--ds-line-strong) solid var(--ds-color-form); border-radius: var(--ds-radius-xs); background: var(--ds-color-surface); color: var(--ds-color-accent); }
+.chk-mark svg { opacity: 0; }
+.chk-mark[data-on="true"] { border-color: var(--ds-color-accent); }
+.chk-mark[data-on="true"] svg { opacity: 1; }
+
+/* ---- switch ------------------------------------------------------------ */
+/* Square, with its word: On or Off, so it is never said by position or colour
+   alone. Never a pill. */
+.sw { display: inline-flex; align-items: center; gap: var(--ds-space-1); min-height: 32px; padding: 0; border: 0; background: none; color: var(--ds-color-ink); font-size: var(--fs-15); text-align: left; cursor: pointer; }
+.sw .track { position: relative; width: 40px; height: 22px; flex: none; border: var(--ds-line-strong) solid var(--ds-color-form); border-radius: var(--ds-radius-s); background: var(--ds-color-surface); transition: background var(--ds-motion-fast) var(--ds-ease-out), border-color var(--ds-motion-fast) var(--ds-ease-out); }
+.sw .track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: var(--ds-radius-xs); background: var(--ds-color-form); transition: transform var(--ds-motion-fast) var(--ds-ease-out), background var(--ds-motion-fast) var(--ds-ease-out); }
+.sw[aria-checked="true"] .track { background: var(--ds-color-accent); border-color: var(--ds-color-accent); }
+.sw[aria-checked="true"] .track::after { transform: translateX(18px); background: var(--ds-color-accent-ink); }
+.sw .sw-w { min-width: 2.2em; color: var(--ds-color-muted); font-size: var(--fs-13); font-weight: 600; }
+.sw:focus-visible { box-shadow: var(--focus-light); }
+.sw[disabled] { color: var(--ds-color-muted); cursor: not-allowed; }
+.sw[disabled] .track { border-style: dashed; border-color: var(--ds-color-line-2); }
+
+/* ---- the choice row (a radio set) -------------------------------------- */
+/* The standard's radio (`.rad-o`): a plain dot and the word, no box and no
+   fill: the dot is 18 with the 1.5 px form edge, the chosen one gets the green
+   edge and the 8 px green dot; 32 tall, 15 text, 8 between the dot and the
+   word. "Chosen" is carried by shape (the dot), not by colour alone. The hint,
+   where a choice has one, sits under the word in the muted 13. */
+.choice { position: relative; display: flex; align-items: center; gap: var(--ds-space-1); min-height: 32px; padding: 0; color: var(--ds-color-ink); font-size: var(--fs-15); cursor: pointer; }
+.choice[data-stack="true"] { width: 100%; align-items: flex-start; padding-block: 5px; }
+.choice-dot { display: grid; place-items: center; width: 18px; height: 18px; flex: none; border: var(--ds-line-strong) solid var(--ds-color-form); border-radius: 50%; background: var(--ds-color-surface); transition: border-color var(--ds-motion-fast) var(--ds-ease-out), box-shadow var(--ds-motion-fast) var(--ds-ease-out); }
+.choice[data-stack="true"] .choice-dot { margin-top: 1.5px; }
+.choice[data-on="true"] .choice-dot { border-color: var(--ds-color-accent); }
+.choice-dot::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--ds-color-accent); transform: scale(0); transition: transform var(--ds-motion-fast) var(--ds-ease-out); }
+.choice[data-on="true"] .choice-dot::after { transform: none; }
+.choice:has(input:focus-visible) .choice-dot { box-shadow: var(--focus-light); }
+.choice[data-off="true"] { color: var(--ds-color-muted); cursor: not-allowed; }
+.choice[data-off="true"] .choice-dot { border-style: dashed; border-color: var(--ds-color-line-2); }
+.choice-hint { display: block; margin-top: 2px; font-size: var(--fs-13); color: var(--ds-color-muted); }
+/* The boxed row (`boxed` on ChoiceRow), only where a caller asks for it: one
+   press target per answer as a hairline row on the surface, the chosen one on
+   the soft green ground with a green edge and bold words. */
+.choice-boxed { gap: 10px; min-height: 42px; padding: 6px var(--ds-space-1h); border: var(--ds-line-hair) solid var(--ds-color-line-2); border-radius: var(--ds-radius-m); background: var(--ds-color-surface); font-size: var(--fs-14); transition: background var(--ds-motion-fast) var(--ds-ease-out), border-color var(--ds-motion-fast) var(--ds-ease-out); }
+@media (hover: hover) { .choice-boxed:not([data-on="true"]):not([data-off="true"]):hover { background: var(--ds-color-surface-2); } }
+.choice-boxed[data-on="true"] { border-color: var(--ds-color-accent); background: var(--ds-color-accent-soft); }
+.choice-boxed[data-on="true"] .choice-t { font-weight: 700; }
+.choice-boxed[data-stack="true"] { padding-top: 10px; padding-bottom: 10px; }
+.choice-boxed[data-stack="true"] .choice-dot { margin-top: 1px; }
+.choice-boxed .choice-hint { font-size: var(--fs-12); }
+
+/* ---- the pick list (ui/SearchSelect) ------------------------------------ */
+/* The standard's `.pop` with a search box and a foot (`.pop-search`,
+   `.pop-list`, `.pop-foot`). The float itself is `.pop-surface` (overlays.css);
+   it opens at the field's left edge, at least the popover width, and its rows
+   run edge to edge. Scoped under `.pick-pop` so the menu's own `.pop-foot`
+   (shell.css) is untouched. */
+.pick-pop .pop-search { display: flex; align-items: center; gap: var(--ds-space-1); margin: 0 var(--ds-space-1) 6px; padding: 0 10px; min-height: var(--ds-size-control); border: var(--ds-line-strong) solid var(--ds-color-form); border-radius: var(--ds-radius-m); color: var(--ds-color-muted); }
+.pick-pop .pop-search input { flex: 1; min-width: 0; padding: 0; border: 0; background: transparent; color: var(--ds-color-ink); font-size: var(--fs-15); outline: none !important; box-shadow: none; }
+.pick-pop .pop-search input::placeholder { color: var(--ds-color-muted); opacity: 1; }
+.pick-pop .pop-search:focus-within { border-color: var(--ds-color-accent); box-shadow: 0 0 0 4px var(--ds-color-accent-soft); }
+.pick-pop .pop-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-1); margin-top: 6px; padding: var(--ds-space-1) var(--ds-space-1) 0 var(--ds-space-2); border-top: var(--ds-line-hair) solid var(--ds-color-line); font-size: var(--fs-13); color: var(--ds-color-muted); }
+.pick-pop .pop-foot .btn { min-height: 32px; }
+.pick-pop .pop-empty { padding: var(--ds-space-1) var(--ds-space-2); font-size: var(--fs-14); color: var(--ds-color-muted); }
+.pick-pop .opt-text { min-width: 0; overflow-wrap: anywhere; }
+
+/* ---- phone targets ------------------------------------------------------ */
+/* On a phone every control is a 44 target (the design system's phone rule:
+   44 px targets, 48 for the main ones). Below 30rem the button at every size, the small icon button, the
+   segmented control's segments, a checkbox row and the small input grow to
+   the touch size; nothing narrows, and a desk keeps the standard's 40 and 32.
+   The main buttons take 48: btn-lg, the block button and every primary at
+   every size, in this one rule, not per screen. The 44 rule is written
+   `.btn:not(...)` so it outweighs none of them. The 48 rule is
+   written at three classes (`:not([hidden])` adds the third) so it also
+   outweighs `.btn-sm` and the notice's 32 (`.notice .btn`, overlays.css,
+   which loads later): a primary on a phone is 48 wherever it sits. */
+@media (max-width: 30rem) {
+  .btn:not(.btn-lg):not(.btn-block):not(.btn-primary), .btn-sm, .seg button, .chk, .input-sm { min-height: var(--ds-size-touch); }
+  .btn:is(.btn-lg, .btn-block, .btn-primary):not([hidden]) { min-height: var(--ds-size-phoneTap); }
+  .seg button { min-width: var(--ds-size-touch); }
+  .iconbtn.sm { width: var(--ds-size-touch); height: var(--ds-size-touch); }
+  /* The value inside a field cell -- a text input, a select's button -- is
+     a 44 target too, without growing
+     the cell: its box reaches 44 and hands the extra back as negative
+     margin, so the cell, the label and the value's text stay where they
+     are. The box runs down to the cell's own 6 bottom padding (never past
+     the cell) and the rest up over the label, whose lower half then taps
+     through to the value, as the label itself does; the padding puts the
+     text back on its line. Multi-line values (a text area, a many-pick)
+     are taller than 44 already. */
+  .field-cell .input:not(.input-area):not(.input-multi) {
+    min-height: var(--ds-size-touch);
+    padding-block: calc(var(--ds-size-touch) - 1lh - 6px) 6px;
+    margin-block: calc(1lh + 6px - var(--ds-size-touch)) -6px;
+  }
+}

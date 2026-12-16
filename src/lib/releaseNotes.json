@@ -1,0 +1,72 @@
+{
+  "generatedFrom": "clinic-notes.json",
+  "sourceSha256": "fb12507ad6b14f1ce1a6d45d5b40db45de577b22996d08693972a04d230d7cd2",
+  "releases": [
+    {
+      "version": "1.2",
+      "bird": "Avocet",
+      "class": "minor",
+      "date": "2026-12-05",
+      "summary": "Sign in with Microsoft, home health agencies in the directory, and clearer names for specialties and tags.",
+      "new": [
+        "Sign in with Microsoft. Once your clinic connects its Microsoft work accounts, staff sign in with the account they already use at work.",
+        "Home Health is a specialty on the standard list, with an In-Home Services tag, so home health agencies can be listed and found like any other office.",
+        "The guided tour ends with a step that shows how to install ReferralFinderX on your computer or phone, so it opens like any other app.",
+        "New tickets carry a short technical note: your browser, screen size, display settings and the page you were on. You can open it and read exactly what is sent before you press Send."
+      ],
+      "improved": [
+        "The QR code for setting up your authenticator app is larger and easier to scan.",
+        "After you send an insurer request, the page stays where it was and you keep your place.",
+        "In Settings, Insurance, insurers from the standard list sit under their own From the list heading.",
+        "In Lists, the Standard list tab is now called Specialties & Tags, and the in-app help says Tags throughout."
+      ],
+      "fixed": [],
+      "security": true,
+      "directory": []
+    },
+    {
+      "version": "1.1",
+      "bird": "Avocet",
+      "class": "minor",
+      "date": "2026-10-30",
+      "summary": "Normalized town and cities list, closing clinics can be set ahead of time, and one standard list for insurance and specialties.",
+      "new": [
+        "Town or county on Search lists the official towns and counties. Each clinic can still set their own ‘areas’ which display above the official list in the drop-down. A town also finds the offices in its villages and neighborhoods.",
+        "Mark closed can be applied to a future date. Until that day the office stays in your results with a Closing note; on the day it closes by itself.",
+        "A What’s new card at the top of Guides lists each release, and the What’s new page on our website covers each monthly release."
+      ],
+      "improved": [
+        "Insurance and specialty pickers use one standard list, so the same insurer or specialty always has the same name.",
+        "How do I…? opens over the page you are on, and Settings has a switch to turn it off.",
+        "Contributor badges sit just before each person’s name.",
+        "The guides have had general improvements, and now cover every change above."
+      ],
+      "fixed": [],
+      "security": true,
+      "directory": []
+    },
+    {
+      "version": "1.0",
+      "bird": "Avocet",
+      "class": "major",
+      "date": "2026-10-17",
+      "summary": "Our first named release: the whole of ReferralFinderX, redesigned from the referral desk up, with a guided tour, in-app guides, and the data hygiene engine checking update requests.",
+      "new": [
+        "A new design across every screen of the app and our website, built for daily use at the referral desk: dense, scannable results, and a light and dark theme that follows your computer’s setting.",
+        "A guided tour for every new user, shaped to their role, and How do I…? guides with pictures and short clips for each everyday job.",
+        "Search by specialty, place, the patient’s age, insurance and new-patient status, then narrow with tags: a subspecialty, a procedure, a condition, a test or a service. When a search finds nothing, each filter shows how many offices it would find.",
+        "See offices grouped by practice, or every office in one list. Each office shows its fax, phone and address in one place, with Copy fax and Copy summary.",
+        "Every office shows the day it was last checked.",
+        "Save the searches you repeat, under a name of your choosing.",
+        "Since 17 October, the data hygiene engine checks each Suggest a change and Add an office request for the clinics where it is switched on. The reviewer sees what it found for each field and can use the checked value in one click.",
+        "Contributors earn credit for the fixes they send, and a clinic’s Master can award bonus credit."
+      ],
+      "improved": [
+        "Sign-in, the tour, Search and an office record are designed for phone screens as well as desktops."
+      ],
+      "fixed": [],
+      "security": true,
+      "directory": []
+    }
+  ]
+}

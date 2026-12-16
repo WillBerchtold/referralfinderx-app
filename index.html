@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png" />
+    <link rel="icon" type="image/svg+xml" href="/rfx-favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>%APP_NAME%</title>
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="%APP_NAME%" />
+    <meta property="og:title" content="%APP_NAME%" />
+    <meta property="og:description" content="Built from the referral desk up." />
+    <meta property="og:url" content="%APP_ORIGIN%/" />
+    <meta property="og:image" content="%APP_ORIGIN%/og-app.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="The %APP_NAME% mark and name" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="%APP_ORIGIN%/og-app.png" />
+    <!--
+      Applies the saved appearance before first paint. Without this the page
+      paints with the default tokens and SettingsProvider corrects them after
+      hydration, which every user of the other theme sees as a full-viewport
+      flash. Reads the same localStorage key as SettingsProvider.
+
+      The contract: `appearance` is dark | light | system, mirrored into this
+      object by SettingsProvider from the account's ui_prefs so it is here
+      before the app has a session. `theme` is the key an earlier theme picker
+      wrote, kept as a fallback so a saved choice still paints first: its three
+      light themes land on light, everything else on dark. `system` follows
+      prefers-color-scheme; unset is dark.
+
+      The Content-Security-Policy allows this script by its sha256 hash, which
+      scripts/security-headers.mjs computes from the built index.html, so an
+      edit here needs no manual hash change.
+    -->
+    <script>
+      (function () {
+        var root = document.documentElement
+        var LIGHT = { light: 1, clinical_teal: 1, warm_sand: 1 }
+        try {
+          var s = JSON.parse(localStorage.getItem('referralfinderx.settings') || '{}')
+          var a = s.appearance || s.theme || 'dark'
+          if (a === 'system') {
+            a = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
+          }
+          root.dataset.theme = LIGHT[a] ? 'light' : 'dark'
+          root.dataset.density = s.density || 'comfortable'
+          if (s.zoom) root.style.fontSize = s.zoom + '%'
+        } catch (e) {
+          root.dataset.theme = 'dark'
+          root.dataset.density = 'comfortable'
+        }
+      })()
+    </script>
+    <!--
+      The boot indicator, and why it lives in the HTML rather than in React.
+
+      Everything React renders — including its own loading state — only appears
+      once the bundle has been fetched, parsed and mounted. Until then #root is
+      empty and the page is blank. On a warm connection that is a few hundred
+      milliseconds; on a cold mobile connection it is long enough that people
+      assume the link is broken. Some browsers cover for this with a tab
+      spinner, and some (Brave, and most mobile in-app browsers) show nothing at
+      all, which is why the gap was invisible in testing and obvious in use.
+
+      So the first frame the browser can possibly paint already carries this.
+      React replaces it when it mounts, and its own loading state
+      (src/ui/BootScreen.tsx) wears the same classes, so the handover is not
+      visible.
+
+      Constraints worth knowing before editing:
+        - No script of its own. The CSP allows only the inline script above,
+          by its hash; any other inline script is blocked silently.
+        - No style element here either. The CSP is `style-src 'self'`, which refuses
+          an inline style element (the screen would paint unstyled). The .boot rules live in
+          src/styles/boot.css and ship in the built stylesheet, which Vite
+          links from <head>: render-blocking, so the first frame is styled.
+        - The "taking longer" line is revealed by an animation-delay rather than
+          a timer, for the same no-script reason. So is the "Still not loading?"
+          line under it: a real mailto link,
+          a way out for someone stuck on a cold start.
+        - These comments are not served: the build strips the HTML comments
+          (never a script's text; vite.plugins.ts), and
+          scripts/check-comments.mjs fails the build if one reaches dist/ with
+          a word ZAP flags.
+    -->
+  </head>
+  <body>
+    <div id="root">
+      <div class="boot" role="status" aria-live="polite">
+        <img class="boot__logo rfx-mark rfx-mark--on-dark" src="/rfx-mark.svg" alt="" />
+        <img class="boot__logo rfx-mark rfx-mark--on-light" src="/rfx-mark-on-light.svg" alt="" />
+        <div class="boot__ring" aria-hidden="true"></div>
+        <p class="boot__title">Loading %APP_NAME%</p>
+        <p class="boot__sub boot__slow">
+          The first visit of the day takes longer while the server wakes up. This can take up to a
+          minute.
+        </p>
+        <p class="boot__help boot__slow">
+          Still not loading? Email <a href="mailto:%CONTACT_EMAIL%">%CONTACT_EMAIL%</a>
+        </p>
+      </div>
+    </div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,75 @@
+import type { Office, OfficePoint } from '../lib/types'
+import type { ViewBounds } from './view'
+
+export type Position = Pick<OfficePoint, 'lon' | 'lat'>
+export type Sort = 'distance' | 'name' | 'taking'
+export interface Candidate {
+  office: Office
+  point?: OfficePoint
+  letter: string
+  distance: number
+}
+
+export function letterAt(index: number): string {
+  return index < 26 ? String.fromCharCode(65 + index) : String(index + 1)
+}
+
+const radians = Math.PI / 180
+export function miles(a: Position, b: Position) {
+  const h = Math.sin((b.lat - a.lat) * radians / 2) ** 2 +
+    Math.cos(a.lat * radians) * Math.cos(b.lat * radians) * Math.sin((b.lon - a.lon) * radians / 2) ** 2
+  return 3958.76 * 2 * Math.asin(Math.sqrt(Math.min(1, h)))
+}
+
+export function formatted(number: string) {
+  const digits = number.replace(/\D/g, '')
+  return digits.length === 10 ? digits.replace(/^(\d{3})(\d{3})(\d{4})$/, '$1-$2-$3') : number || 'Unknown'
+}
+
+export function taking(o: Office) {
+  return !o.is_closed && o.new_patients === 'accepted'
+}
+
+export function intake(o: Office) {
+  if (o.is_closed) return 'Closed'
+  if (taking(o)) return 'Taking new patients'
+  return o.new_patients === 'declined' ? 'Existing patients only' : 'Intake unknown'
+}
+
+export function inArea(p: Position | undefined, area: ViewBounds | null) {
+  if (!area) return true
+  const [[w, s], [e, n]] = area
+  return !!p && p.lon >= w && p.lon <= e && p.lat >= s && p.lat <= n
+}
+
+export function order(rows: Candidate[], sort: Sort) {
+  return [...rows].sort((a, b) => {
+    if (sort === 'name') return a.office.provider_name.localeCompare(b.office.provider_name) || a.office.id - b.office.id
+    const priority = sort === 'taking' ? Number(taking(b.office)) - Number(taking(a.office)) : 0
+    return priority || a.distance - b.distance || a.office.id - b.office.id
+  })
+}
+
+export function candidates(offices: Office[], points: OfficePoint[], origin: Position | null, letters: Map<number, string>) {
+  const lookup = new Map(points.map(p => [p.id, p]))
+  const rows = offices.map(office => {
+    const point = lookup.get(office.id)
+    return { office, point, distance: origin && point ? miles(origin, point) : Infinity, letter: letters.get(office.id) ?? '' }
+  })
+  const next = new Map(letters)
+  for (const row of order(rows, 'distance')) {
+    if (!row.letter) {
+      row.letter = letterAt(next.size)
+      next.set(row.office.id, row.letter)
+    }
+  }
+  return { rows, letters: next }
+}
+
+export function street(row: Candidate) {
+  return row.point?.address || row.office.address_line || ''
+}
+
+export function building(row: Candidate) {
+  return street(row).split(',')[0].trim()
+}

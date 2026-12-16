@@ -1,0 +1,114 @@
+/* ==========================================================================
+   SEALS -- the verification seals
+
+   The design system's seals, value for value, from the generated --ds-*
+   tokens.
+
+   - The rosette: verified by the data hygiene engine. A filled green
+     twelve-point seal with a tick (ui/VerificationStamp.tsx, `Seal`).
+   - The team tick: checked by a person who pressed Mark verified. An ink
+     circle and tick, never green, always beside the person's name and date.
+   - The empty outline: not yet verified. The rosette's outline in grey,
+     never a warning colour.
+   The rosette and the tick never share a shape or a colour.
+
+   Every seal here is static. No infinite breathe and no drop-shadow glow:
+   the only loops in the app are the fax
+   header line's colon and the busy state, and those are the shell's. The one
+   moment this file owns is the stamp: a seal pressed once, when someone
+   presses Mark verified (`.vseal--press`), transform and opacity only, and
+   nothing at all under reduced motion.
+
+   UNLAYERED ON PURPOSE: these rules were unlayered in index.css, and an unlayered rule outranks Tailwind's
+   utilities. Nothing here sets a box that a caller's utility class is
+   expected to override, so the file stays unlayered.
+   ========================================================================== */
+
+/* -------------------------------------------------------------- the seals --
+ * Drawn inline by ui/VerificationStamp.tsx (`Seal`, `SealStamp`). The size
+ * is the standard's: 16 on a row or a line, 24 large, the stamp size for the
+ * one big seal with the words around its ring. The colour is the wrapper's
+ * `color`; the rosette's tick is the seal ink on top of the green.
+ */
+.vseal {
+  display: inline-block;
+  flex: none;
+  width: var(--ds-size-seal);
+  height: var(--ds-size-seal);
+  color: var(--ds-color-seal);
+  overflow: visible;
+}
+.vseal--l { width: var(--ds-size-sealLarge); height: var(--ds-size-sealLarge); }
+.vseal--team { color: var(--ds-color-team); }
+.vseal--off { color: var(--ds-color-seal-off); }
+.vseal__tick { stroke: var(--ds-color-seal-ink); }
+
+/* The verification line (the standard's `.seal-line`): the seal, then the
+   words, side by side and centred, 8 px apart. The words are one span so a
+   long line wraps beside the seal, never under it. The line form
+   (`--line`, a record's foot) is 14 px muted text with the date in bold
+   ink; the short form keeps its caller's `meta` reading size. */
+.vstamp {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-1);
+  max-width: 100%;
+}
+.vstamp__words { min-width: 0; }
+.vstamp--line {
+  font-size: var(--ds-type-size-14);
+  color: var(--ds-color-muted);
+}
+.vstamp--line b {
+  color: var(--ds-color-ink);
+  font-weight: var(--ds-type-weight-semibold);
+}
+
+/* The stamp size: the rosette with "Verified by the data hygiene engine ·
+   ReferralFinderX" around its ring at 112 px, or the team tick drawn large
+   at 72 px (the standard's `bigTeam`; no token carries that size). */
+.vseal-stamp {
+  display: inline-block;
+  flex: none;
+  width: var(--ds-size-stamp);
+  height: var(--ds-size-stamp);
+  color: var(--ds-color-seal);
+  overflow: visible;
+}
+.vseal-stamp--team {
+  width: 72px;
+  height: 72px;
+  color: var(--ds-color-team);
+}
+.vseal-stamp__ring {
+  font-family: var(--ds-font-ui);
+  font-size: 10.4px; /* in the 120-unit drawing, not the page: it scales with the seal */
+  font-weight: var(--ds-type-weight-semibold);
+  letter-spacing: .02em;
+  fill: currentColor;
+}
+
+/* The stamp moment: the seal comes down once, slightly turned, overshoots
+   and settles (the reference page's `press`). 320 ms, the standard's slow,
+   on its own easing; it plays once and holds the end state. */
+.vseal--press {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: vseal-press var(--ds-motion-slow) var(--ds-ease-out) 1 both;
+}
+@keyframes vseal-press {
+  0% { transform: scale(2.2) rotate(-14deg); opacity: 0; }
+  62% { transform: scale(.86) rotate(2deg); opacity: 1; }
+  82% { transform: scale(1.06); opacity: 1; }
+  100% { transform: none; opacity: 1; }
+}
+
+/* Reduced motion: the seal is pressed at once (the end state, no move). */
+@media (prefers-reduced-motion: reduce) {
+  .vseal--press { animation: none; }
+}
+/* Paper: no moment. The colours are the light set (index.css's print block
+   sets every --ds-color-* to its light value). */
+@media print {
+  .vseal--press { animation: none; }
+}

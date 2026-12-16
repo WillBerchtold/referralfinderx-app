@@ -1,0 +1,764 @@
+{
+  "bundleVersion": 1,
+  "edition": "1.4",
+  "whatsNew": {
+    "lines": [
+      "Settings has a new switch for How do I…? on each page. It is saved to your account, so it follows you to another computer.",
+      "Choose how results show with Show results on the Search page: By group or Every office. The old setting for it in Settings is gone.",
+      "Town or county on Search lists towns and counties from the official town list, with your own areas above them. A town also finds the offices in its villages and neighbourhoods. Your areas in Advanced settings replaces the old town list."
+    ],
+    "link": null
+  },
+  "entries": [
+    {
+      "id": "signing-in",
+      "kind": "jobaid",
+      "title": "Signing in and out",
+      "answers": "Signing in with your username and password, two-step codes, a forgotten password, and the automatic sign-out.",
+      "minLevel": "lite",
+      "updated": true,
+      "to": "/docs/signing-in",
+      "checked": true
+    },
+    {
+      "id": "searching",
+      "kind": "jobaid",
+      "title": "Searching the directory",
+      "answers": "The name box, the filters the tour does not open, and the switches that shape every search.",
+      "minLevel": "lite",
+      "updated": true,
+      "to": "/docs/searching",
+      "checked": true
+    },
+    {
+      "id": "column-picker",
+      "kind": "jobaid",
+      "title": "Choosing which columns show",
+      "answers": "What picking columns changes on each office, what it leaves alone, and where your choice is kept.",
+      "minLevel": "lite",
+      "updated": false,
+      "to": "/docs/column-picker",
+      "checked": true
+    },
+    {
+      "id": "filter-reference",
+      "kind": "jobaid",
+      "title": "Filter reference",
+      "answers": "What each filter and switch on Search matches, in one list.",
+      "minLevel": "lite",
+      "updated": true,
+      "to": "/docs/filter-reference",
+      "checked": true
+    },
+    {
+      "id": "names-look-alike",
+      "kind": "jobaid",
+      "title": "Names that look alike",
+      "answers": "Which name to pick when two names look alike: Allergy, Neurology, Dentistry and their look-alikes.",
+      "minLevel": "lite",
+      "updated": false,
+      "to": "/docs/names-look-alike",
+      "checked": true
+    },
+    {
+      "id": "reading-a-record",
+      "kind": "jobaid",
+      "title": "Reading an office record",
+      "answers": "What an office's record holds, in order, and what you can do from it.",
+      "minLevel": "lite",
+      "updated": false,
+      "to": "/docs/reading-a-record",
+      "checked": true
+    },
+    {
+      "id": "is-this-current",
+      "kind": "jobaid",
+      "title": "Checking whether a record is current",
+      "answers": "What the word with an office's name means, who checked the record and when, and what to do before you rely on it.",
+      "minLevel": "lite",
+      "updated": false,
+      "to": "/docs/is-this-current",
+      "checked": true
+    },
+    {
+      "id": "no-results",
+      "kind": "jobaid",
+      "title": "Unexpected search results",
+      "answers": "What the empty results are telling you, and the usual reasons an office is missing or a list looks wrong.",
+      "minLevel": "lite",
+      "updated": true,
+      "to": "/docs/no-results",
+      "checked": true
+    },
+    {
+      "id": "exporting",
+      "kind": "jobaid",
+      "title": "Exporting results",
+      "answers": "What the exported file holds and leaves out, how much of the results it takes, and what a copied link to a search carries.",
+      "minLevel": "lite",
+      "updated": false,
+      "to": "/docs/exporting",
+      "checked": true
+    },
+    {
+      "id": "saved-filters",
+      "kind": "jobaid",
+      "title": "Saving the searches you repeat",
+      "answers": "Saving a search under a name, opening it again, putting back a change, and renaming or deleting it.",
+      "minLevel": "lite",
+      "updated": false,
+      "to": "/docs/saved-filters",
+      "checked": true
+    },
+    {
+      "id": "settings",
+      "kind": "jobaid",
+      "title": "Settings, appearance and your account",
+      "answers": "What each Settings tab holds: how the app looks, the help links, your password and two-step sign-in.",
+      "minLevel": "lite",
+      "updated": false,
+      "to": "/docs/settings",
+      "checked": true
+    },
+    {
+      "id": "security-overview",
+      "kind": "jobaid",
+      "title": "Protecting your account and who to ask",
+      "answers": "What keeps your account safe, what the app refuses to store, what it records, and who to ask when something goes wrong.",
+      "minLevel": "lite",
+      "updated": false,
+      "to": "/docs/security-overview",
+      "checked": true
+    },
+    {
+      "id": "filing-a-ticket",
+      "kind": "jobaid",
+      "title": "Sending a ticket and following it up",
+      "answers": "What to fill in when you ask a question or report a problem, where it goes, and what its state means.",
+      "minLevel": "lite",
+      "updated": false,
+      "to": "/docs/filing-a-ticket",
+      "checked": true
+    },
+    {
+      "id": "messages",
+      "kind": "jobaid",
+      "title": "Error and status messages",
+      "answers": "The messages you may meet on Search, an office record, saved searches and Settings, and what to do about each.",
+      "minLevel": "lite",
+      "updated": false,
+      "to": "/docs/messages",
+      "checked": true
+    },
+    {
+      "id": "directory-records",
+      "kind": "jobaid",
+      "title": "Group, place and person records",
+      "answers": "What the directory's group, place and person records hold, and the ways in to each one.",
+      "minLevel": "lite",
+      "updated": false,
+      "to": "/docs/directory-records",
+      "checked": true
+    },
+    {
+      "id": "find-a-doctor",
+      "kind": "jobaid",
+      "title": "Finding a doctor by name or NPI",
+      "answers": "How to find the offices where a doctor works, by name or by NPI, and how a name search turns to doctors.",
+      "minLevel": "lite",
+      "updated": false,
+      "to": "/docs/find-a-doctor",
+      "checked": true
+    },
+    {
+      "id": "go-to-a-page",
+      "kind": "jobaid",
+      "title": "Going to a page or an office from anywhere",
+      "answers": "Jump to an office, a page your level can use or a ticket, from one box and the keyboard.",
+      "minLevel": "lite",
+      "updated": false,
+      "to": "/docs/go-to-a-page",
+      "checked": true
+    },
+    {
+      "id": "my-teams",
+      "kind": "jobaid",
+      "title": "Your teams and the level you work at",
+      "answers": "Each team you are on, how high it goes, and the level you work at there.",
+      "minLevel": "lite",
+      "updated": false,
+      "to": "/docs/my-teams",
+      "checked": true
+    },
+    {
+      "id": "notifications",
+      "kind": "jobaid",
+      "title": "The bell: replies, decisions and other news",
+      "answers": "What the bell lists, how a pop-up relates to it, and how to mark news as read.",
+      "minLevel": "lite",
+      "updated": false,
+      "to": "/docs/notifications",
+      "checked": true
+    },
+    {
+      "id": "report-a-problem",
+      "kind": "jobaid",
+      "title": "Reporting a problem with an office",
+      "answers": "How to tell your clinic that an office's details look wrong, straight from the office.",
+      "minLevel": "lite",
+      "updated": false,
+      "to": "/docs/report-a-problem",
+      "checked": true
+    },
+    {
+      "id": "results-by-group",
+      "kind": "jobaid",
+      "title": "Seeing results by group or office by office",
+      "answers": "The two ways results read, what a group's band tells you, and the two ways each office is drawn.",
+      "minLevel": "lite",
+      "updated": false,
+      "to": "/docs/results-by-group",
+      "checked": true
+    },
+    {
+      "id": "proposals",
+      "kind": "jobaid",
+      "title": "How your changes reach the directory",
+      "answers": "What happens after you send a change, and the two things that apply with no review.",
+      "minLevel": "basic",
+      "updated": false,
+      "to": "/docs/proposals",
+      "checked": true
+    },
+    {
+      "id": "personal-notes",
+      "kind": "jobaid",
+      "title": "My notes and the patient-information warning",
+      "answers": "Who can read your own notes on an office, how to change them, and what the app keeps out of them.",
+      "minLevel": "basic",
+      "updated": false,
+      "to": "/docs/personal-notes",
+      "checked": true
+    },
+    {
+      "id": "marking-verified",
+      "kind": "jobaid",
+      "title": "Marking a record verified",
+      "answers": "What the verified stamp says, when you can add it, and what to do when the record is wrong.",
+      "minLevel": "basic",
+      "updated": true,
+      "to": "/docs/marking-verified",
+      "checked": true
+    },
+    {
+      "id": "proposing-a-correction",
+      "kind": "jobaid",
+      "title": "Suggesting a change to an office",
+      "answers": "What the change form holds, what happens when you send it, and where to follow it.",
+      "minLevel": "basic",
+      "updated": true,
+      "to": "/docs/proposing-a-correction",
+      "checked": true
+    },
+    {
+      "id": "adding-an-office",
+      "kind": "jobaid",
+      "title": "Adding an office",
+      "answers": "The six steps of adding an office or a practice with several locations, and what happens after you send it.",
+      "minLevel": "basic",
+      "updated": true,
+      "to": "/docs/adding-an-office",
+      "checked": true
+    },
+    {
+      "id": "multi-site-practices",
+      "kind": "jobaid",
+      "title": "New locations and changing several at once",
+      "answers": "Adding another location of a practice from its record, and changing the locations your search found in one suggestion.",
+      "minLevel": "basic",
+      "updated": true,
+      "to": "/docs/multi-site-practices",
+      "checked": true
+    },
+    {
+      "id": "closing-an-office",
+      "kind": "jobaid",
+      "title": "Closing an office",
+      "answers": "Sending a closure for review, closing on a later day, what a closure changes, and reopening an office.",
+      "minLevel": "basic",
+      "updated": false,
+      "to": "/docs/closing-an-office",
+      "checked": true
+    },
+    {
+      "id": "group-suggest",
+      "kind": "jobaid",
+      "title": "Changing every office in a group",
+      "answers": "One suggested change for the offices under a group, a practice or a place, and what the choice of offices includes.",
+      "minLevel": "basic",
+      "updated": false,
+      "to": "/docs/group-suggest",
+      "checked": true
+    },
+    {
+      "id": "working-tickets",
+      "kind": "jobaid",
+      "title": "Answering tickets for your team",
+      "answers": "For people who answer a team's tickets, and for Masters: taking one, answering, sending it on, and closing it.",
+      "minLevel": "basic",
+      "updated": false,
+      "to": "/docs/working-tickets",
+      "checked": true
+    },
+    {
+      "id": "stewardship",
+      "kind": "jobaid",
+      "title": "What changes at Advanced level",
+      "answers": "What an Advanced account adds: deciding suggested changes, editing the shared lists, and the one edit that skips review.",
+      "minLevel": "advanced",
+      "updated": true,
+      "to": "/docs/stewardship",
+      "checked": true
+    },
+    {
+      "id": "reviewing-requests",
+      "kind": "jobaid",
+      "title": "Reviewing update requests",
+      "answers": "Working through suggested changes: reading a request, fixing a new name, approving or rejecting, and what each outcome writes.",
+      "minLevel": "advanced",
+      "updated": true,
+      "to": "/docs/reviewing-requests",
+      "checked": true
+    },
+    {
+      "id": "reviewing-closures",
+      "kind": "jobaid",
+      "title": "Reviewing closures and the closed register",
+      "answers": "Deciding a closure or a reopening, what approval does to the office, and keeping the closed offices list correct.",
+      "minLevel": "advanced",
+      "updated": false,
+      "to": "/docs/reviewing-closures",
+      "checked": true
+    },
+    {
+      "id": "specialty-catalog",
+      "kind": "jobaid",
+      "title": "Choosing a specialty, and asking for one that is not on the list",
+      "answers": "Picking specialties from the standard list, and what to do when the one you need is not there.",
+      "minLevel": "advanced",
+      "updated": false,
+      "to": "/docs/specialty-catalog",
+      "checked": true
+    },
+    {
+      "id": "insurance-and-columns",
+      "kind": "jobaid",
+      "title": "Insurance plans and custom fields",
+      "answers": "Choosing the insurers your offices can accept from the standard list, hiding the ones you do not use, and adding or removing the extra fields every office carries.",
+      "minLevel": "advanced",
+      "updated": false,
+      "to": "/docs/insurance-and-columns",
+      "checked": true
+    },
+    {
+      "id": "locations-and-quality",
+      "kind": "jobaid",
+      "title": "Your areas and data quality",
+      "answers": "Naming your own groups of towns for the town filter, and working the lists of offices that need a fix.",
+      "minLevel": "advanced",
+      "updated": true,
+      "to": "/docs/locations-and-quality",
+      "checked": true
+    },
+    {
+      "id": "history-and-undo",
+      "kind": "jobaid",
+      "title": "Undo history",
+      "answers": "Which list changes can be put back, for how long, and who can do it.",
+      "minLevel": "advanced",
+      "updated": true,
+      "to": "/docs/history-and-undo",
+      "checked": true
+    },
+    {
+      "id": "directory-history",
+      "kind": "jobaid",
+      "title": "Directory history",
+      "answers": "Finding who changed what and who decided it, for the whole clinic or one office.",
+      "minLevel": "advanced",
+      "updated": false,
+      "to": "/docs/directory-history",
+      "checked": true
+    },
+    {
+      "id": "master-dashboard",
+      "kind": "jobaid",
+      "title": "Your clinic's dashboard",
+      "answers": "What waits on a Master today, what each dashboard card covers, and how far each person has got with the tour.",
+      "minLevel": "master",
+      "updated": false,
+      "to": "/docs/master-dashboard",
+      "checked": true
+    },
+    {
+      "id": "master-people",
+      "kind": "jobaid",
+      "title": "Adding people and setting their access",
+      "answers": "How to add a person, choose their access level and how they sign in, and what each action on a person's card does.",
+      "minLevel": "master",
+      "updated": true,
+      "to": "/docs/master-people",
+      "checked": true
+    },
+    {
+      "id": "master-records-and-checks",
+      "kind": "jobaid",
+      "title": "The activity log and the patient info check",
+      "answers": "What Logs and Patient info check each record, how to narrow and export the log, and what the daily check removes.",
+      "minLevel": "master",
+      "updated": false,
+      "to": "/docs/master-records-and-checks",
+      "checked": true
+    },
+    {
+      "id": "master-teams",
+      "kind": "jobaid",
+      "title": "Teams and where tickets go",
+      "answers": "How to set up teams, what a team's access level does, leads, archiving, and which team gets each kind of ticket.",
+      "minLevel": "master",
+      "updated": false,
+      "to": "/docs/master-teams",
+      "checked": true
+    },
+    {
+      "id": "ch-1",
+      "kind": "chapter",
+      "title": "The provider directory",
+      "minLevel": "basic",
+      "to": "/docs/ch-1",
+      "answers": "The guided tour shows where this is. The short page for it is being rewritten.",
+      "updated": false,
+      "checked": false
+    },
+    {
+      "id": "ch-2",
+      "kind": "chapter",
+      "title": "Access levels",
+      "minLevel": "basic",
+      "to": "/docs/ch-2",
+      "answers": "The guided tour shows where this is. The short page for it is being rewritten.",
+      "updated": false,
+      "checked": false
+    },
+    {
+      "id": "ch-3",
+      "kind": "chapter",
+      "title": "Signing in and signing out",
+      "minLevel": "basic",
+      "to": "/docs/ch-3",
+      "answers": "The guided tour shows where this is. The short page for it is being rewritten.",
+      "updated": false,
+      "checked": false
+    },
+    {
+      "id": "ch-4",
+      "kind": "chapter",
+      "title": "Searching the directory",
+      "minLevel": "basic",
+      "to": "/docs/ch-4",
+      "answers": "The guided tour shows where this is. The short page for it is being rewritten.",
+      "updated": false,
+      "checked": false
+    },
+    {
+      "id": "ch-5",
+      "kind": "chapter",
+      "title": "Reading a provider record",
+      "minLevel": "basic",
+      "to": "/docs/ch-5",
+      "answers": "The guided tour shows where this is. The short page for it is being rewritten.",
+      "updated": false,
+      "checked": false
+    },
+    {
+      "id": "ch-6",
+      "kind": "chapter",
+      "title": "Exporting results",
+      "minLevel": "basic",
+      "to": "/docs/ch-6",
+      "answers": "The guided tour shows where this is. The short page for it is being rewritten.",
+      "updated": false,
+      "checked": false
+    },
+    {
+      "id": "ch-7",
+      "kind": "chapter",
+      "title": "Saved filters",
+      "minLevel": "basic",
+      "to": "/docs/ch-7",
+      "answers": "The guided tour shows where this is. The short page for it is being rewritten.",
+      "updated": false,
+      "checked": false
+    },
+    {
+      "id": "ch-8",
+      "kind": "chapter",
+      "title": "Settings and your account",
+      "minLevel": "basic",
+      "to": "/docs/ch-8",
+      "answers": "The guided tour shows where this is. The short page for it is being rewritten.",
+      "updated": false,
+      "checked": false
+    },
+    {
+      "id": "ch-9",
+      "kind": "chapter",
+      "title": "Completion notifications",
+      "minLevel": "basic",
+      "to": "/docs/ch-9",
+      "answers": "The guided tour shows where this is. The short page for it is being rewritten.",
+      "updated": false,
+      "checked": false
+    },
+    {
+      "id": "ch-10",
+      "kind": "chapter",
+      "title": "Support tickets",
+      "minLevel": "basic",
+      "to": "/docs/ch-10",
+      "answers": "The guided tour shows where this is. The short page for it is being rewritten.",
+      "updated": false,
+      "checked": false
+    },
+    {
+      "id": "ch-11",
+      "kind": "chapter",
+      "title": "What Basic adds",
+      "minLevel": "basic",
+      "to": "/docs/ch-11",
+      "answers": "The guided tour shows where this is. The short page for it is being rewritten.",
+      "updated": false,
+      "checked": false
+    },
+    {
+      "id": "ch-12",
+      "kind": "chapter",
+      "title": "My notes",
+      "minLevel": "basic",
+      "to": "/docs/ch-12",
+      "answers": "The guided tour shows where this is. The short page for it is being rewritten.",
+      "updated": false,
+      "checked": false
+    },
+    {
+      "id": "ch-13",
+      "kind": "chapter",
+      "title": "Marking a record verified",
+      "minLevel": "basic",
+      "to": "/docs/ch-13",
+      "answers": "The guided tour shows where this is. The short page for it is being rewritten.",
+      "updated": false,
+      "checked": false
+    },
+    {
+      "id": "ch-14",
+      "kind": "chapter",
+      "title": "Submitting an update request",
+      "minLevel": "basic",
+      "to": "/docs/ch-14",
+      "answers": "The guided tour shows where this is. The short page for it is being rewritten.",
+      "updated": false,
+      "checked": false
+    },
+    {
+      "id": "ch-15",
+      "kind": "chapter",
+      "title": "Adding an office",
+      "minLevel": "basic",
+      "to": "/docs/ch-15",
+      "answers": "The guided tour shows where this is. The short page for it is being rewritten.",
+      "updated": false,
+      "checked": false
+    },
+    {
+      "id": "ch-16",
+      "kind": "chapter",
+      "title": "New locations and bulk changes",
+      "minLevel": "basic",
+      "to": "/docs/ch-16",
+      "answers": "The guided tour shows where this is. The short page for it is being rewritten.",
+      "updated": false,
+      "checked": false
+    },
+    {
+      "id": "ch-17",
+      "kind": "chapter",
+      "title": "Closing an office",
+      "minLevel": "basic",
+      "to": "/docs/ch-17",
+      "answers": "The guided tour shows where this is. The short page for it is being rewritten.",
+      "updated": false,
+      "checked": false
+    },
+    {
+      "id": "ch-18",
+      "kind": "chapter",
+      "title": "What Advanced adds",
+      "minLevel": "basic",
+      "to": "/docs/ch-18",
+      "answers": "The guided tour shows where this is. The short page for it is being rewritten.",
+      "updated": false,
+      "checked": false
+    },
+    {
+      "id": "ch-19",
+      "kind": "chapter",
+      "title": "Reviewing update requests",
+      "minLevel": "basic",
+      "to": "/docs/ch-19",
+      "answers": "The guided tour shows where this is. The short page for it is being rewritten.",
+      "updated": false,
+      "checked": false
+    },
+    {
+      "id": "ch-20",
+      "kind": "chapter",
+      "title": "Advanced Settings",
+      "minLevel": "basic",
+      "to": "/docs/ch-20",
+      "answers": "The guided tour shows where this is. The short page for it is being rewritten.",
+      "updated": false,
+      "checked": false
+    },
+    {
+      "id": "ch-22",
+      "kind": "chapter",
+      "title": "Closures and the closed register",
+      "minLevel": "basic",
+      "to": "/docs/ch-22",
+      "answers": "The guided tour shows where this is. The short page for it is being rewritten.",
+      "updated": false,
+      "checked": false
+    },
+    {
+      "id": "ch-23",
+      "kind": "chapter",
+      "title": "Directory history",
+      "minLevel": "basic",
+      "to": "/docs/ch-23",
+      "answers": "The guided tour shows where this is. The short page for it is being rewritten.",
+      "updated": false,
+      "checked": false
+    },
+    {
+      "id": "ch-24",
+      "kind": "chapter",
+      "title": "Error and status messages",
+      "minLevel": "basic",
+      "to": "/docs/ch-24",
+      "answers": "The guided tour shows where this is. The short page for it is being rewritten.",
+      "updated": false,
+      "checked": false
+    },
+    {
+      "id": "ch-25",
+      "kind": "chapter",
+      "title": "Message reference",
+      "minLevel": "basic",
+      "to": "/docs/ch-25",
+      "answers": "The guided tour shows where this is. The short page for it is being rewritten.",
+      "updated": false,
+      "checked": false
+    },
+    {
+      "id": "ch-26",
+      "kind": "chapter",
+      "title": "Unexpected search results",
+      "minLevel": "basic",
+      "to": "/docs/ch-26",
+      "answers": "The guided tour shows where this is. The short page for it is being rewritten.",
+      "updated": false,
+      "checked": false
+    },
+    {
+      "id": "ch-27",
+      "kind": "chapter",
+      "title": "Account security and who to ask",
+      "minLevel": "basic",
+      "to": "/docs/ch-27",
+      "answers": "The guided tour shows where this is. The short page for it is being rewritten.",
+      "updated": false,
+      "checked": false
+    },
+    {
+      "id": "ap-a",
+      "kind": "reference",
+      "title": "Filter semantics",
+      "minLevel": "lite",
+      "to": "/docs/ap-a",
+      "answers": "The guided tour shows where this is. The short page for it is being rewritten.",
+      "updated": false,
+      "checked": false
+    },
+    {
+      "id": "ap-b",
+      "kind": "reference",
+      "title": "Field reference",
+      "minLevel": "lite",
+      "to": "/docs/ap-b",
+      "answers": "The guided tour shows where this is. The short page for it is being rewritten.",
+      "updated": false,
+      "checked": false
+    },
+    {
+      "id": "ap-c",
+      "kind": "reference",
+      "title": "Keyboard reference",
+      "minLevel": "lite",
+      "to": "/docs/ap-c",
+      "answers": "The guided tour shows where this is. The short page for it is being rewritten.",
+      "updated": false,
+      "checked": false
+    },
+    {
+      "id": "ap-d",
+      "kind": "reference",
+      "title": "Limits",
+      "minLevel": "lite",
+      "to": "/docs/ap-d",
+      "answers": "The guided tour shows where this is. The short page for it is being rewritten.",
+      "updated": false,
+      "checked": false
+    },
+    {
+      "id": "ap-e",
+      "kind": "reference",
+      "title": "Glossary",
+      "minLevel": "lite",
+      "to": "/docs/ap-e",
+      "answers": "The guided tour shows where this is. The short page for it is being rewritten.",
+      "updated": false,
+      "checked": false
+    },
+    {
+      "id": "ap-f",
+      "kind": "reference",
+      "title": "Training checklists",
+      "minLevel": "lite",
+      "to": "/docs/ap-f",
+      "answers": "The guided tour shows where this is. The short page for it is being rewritten.",
+      "updated": false,
+      "checked": false
+    },
+    {
+      "id": "ap-g",
+      "kind": "reference",
+      "title": "Figures",
+      "minLevel": "lite",
+      "to": "/docs/ap-g",
+      "answers": "The guided tour shows where this is. The short page for it is being rewritten.",
+      "updated": false,
+      "checked": false
+    }
+  ]
+}

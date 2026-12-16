@@ -1,0 +1,283 @@
+/* ==========================================================================
+   The app's base, controls and surfaces, on the ReferralFinderX design
+   system ("Referral desk").
+
+   The values come from the generated src/styles/tokens.css (`--ds-*`, from
+   the design tokens, which are kept outside this repository; never
+   hand-edited). This file does not
+   declare a color, a radius, a motion time or the face by value: it
+   holds three things.
+     1. the face (@font-face, same-origin woff2 in public/fonts);
+     2. the theme blocks for a [data-theme-scope] subtree (the Appearance
+        preview, the /ui-check gallery), because tokens.css names only the
+        page's own `data-theme` -- a scoped subtree must re-point
+        --ds-color-* and --ds-elev-* at its own theme's raw values;
+     3. the old names as ALIASES of the new tokens, for files that still use
+        the old names.
+   Retired names (--glow-1..3, --faint, --surface-3) have no alias here
+   (--faint is --muted, --surface-3 is --surface-2).
+
+   Design rules carried by the tokens: green is the only accent and there is
+   no blue (the five tag kinds keep their own hues); no glow and no glass
+   (two things glow: the focus light and the primary button on hover, from
+   --ds-color-glow); no aurora.
+
+   The control, surface and list rules live in controls.css (buttons, icon
+   button, field, input, code cells, segmented control), overlays.css
+   (.glass, .panel) and lists.css (chip, tags, status pill); the
+   contributor-mark block is in seals.css. What stays here is the shell's and
+   the base's: the face, the tokens and aliases, the base rules, .kicker, the
+   motion rules and the page insets.
+
+   Imported by src/index.css into @layer components, so a Tailwind utility on
+   an element still beats a rule here, and the reduced-motion rule (important,
+   layered) beats everything. No frosted-glass filter, no web requests, no
+   inline script: everything sits inside the app's current Content-Security-
+   Policy (font-src 'self').
+   ========================================================================== */
+
+/* ---- the face ---------------------------------------------------------- */
+/* Familjen Grotesk, one variable file, the normal face only: there is no
+   italic file and no synthesised slant. Same origin (public/fonts), so the
+   production CSP's `font-src 'self'` covers it; vite.config.ts keeps every
+   font out of the data: URL inliner. Block, not swap: the ledger look has no
+   flash of another face. */
+@font-face {
+  font-family: "Familjen Grotesk";
+  font-style: normal;
+  font-display: block;
+  font-weight: 400 700;
+  src: url("/fonts/familjen-grotesk-latin-wght-normal.woff2") format("woff2-variations"), url("/fonts/familjen-grotesk-latin-wght-normal.woff2") format("woff2");
+}
+
+/* ---- tokens: a scoped subtree wears the theme the page is not in -------- */
+/* tokens.css re-points --ds-color-* for `:root`/`[data-theme]` only. These two
+   blocks do the same for `[data-theme-scope="dark|light"]`, key for key
+   (validate-contrast checks they match tokens.css's own blocks). */
+[data-theme-scope="dark"] {
+  color-scheme: dark;
+  --ds-color-accent: var(--ds-dark-accent);
+  --ds-color-accent-strong: var(--ds-dark-accent-strong);
+  --ds-color-accent-soft: var(--ds-dark-accent-soft);
+  --ds-color-accent-ink: var(--ds-dark-accent-ink);
+  --ds-color-sheet: var(--ds-dark-sheet);
+  --ds-color-surface: var(--ds-dark-surface);
+  --ds-color-surface-2: var(--ds-dark-surface-2);
+  --ds-color-canvas: var(--ds-dark-canvas);
+  --ds-color-ink: var(--ds-dark-ink);
+  --ds-color-muted: var(--ds-dark-muted);
+  --ds-color-line: var(--ds-dark-line);
+  --ds-color-line-2: var(--ds-dark-line-2);
+  --ds-color-form: var(--ds-dark-form);
+  --ds-color-rail: var(--ds-dark-rail);
+  --ds-color-rail-ink: var(--ds-dark-rail-ink);
+  --ds-color-rail-mute: var(--ds-dark-rail-mute);
+  --ds-color-rail-on: var(--ds-dark-rail-on);
+  --ds-color-rail-on-ink: var(--ds-dark-rail-on-ink);
+  --ds-color-rail-line: var(--ds-dark-rail-line);
+  --ds-color-ok: var(--ds-dark-ok);
+  --ds-color-warn: var(--ds-dark-warn);
+  --ds-color-no: var(--ds-dark-no);
+  --ds-color-unknown: var(--ds-dark-unknown);
+  --ds-color-seal: var(--ds-dark-seal);
+  --ds-color-seal-ink: var(--ds-dark-seal-ink);
+  --ds-color-seal-off: var(--ds-dark-seal-off);
+  --ds-color-team: var(--ds-dark-team);
+  --ds-color-k-sub: var(--ds-dark-k-sub);
+  --ds-color-k-proc: var(--ds-dark-k-proc);
+  --ds-color-k-cond: var(--ds-dark-k-cond);
+  --ds-color-k-test: var(--ds-dark-k-test);
+  --ds-color-k-serv: var(--ds-dark-k-serv);
+  --ds-color-scrim: var(--ds-dark-scrim);
+  --ds-color-shadow: var(--ds-dark-shadow);
+  --ds-color-lift: var(--ds-dark-lift);
+  --ds-color-glow: var(--ds-dark-glow);
+  --ds-color-slip: var(--ds-dark-slip);
+  --ds-color-qr-tile: var(--ds-dark-qr-tile);
+  --ds-elev-lift: var(--ds-dark-elev-lift);
+  --ds-elev-float: var(--ds-dark-elev-float);
+  --ds-elev-slip: var(--ds-dark-elev-slip);
+  --ds-elev-primaryGlow: var(--ds-dark-elev-primaryGlow);
+}
+[data-theme-scope="light"] {
+  color-scheme: light;
+  --ds-color-accent: var(--ds-light-accent);
+  --ds-color-accent-strong: var(--ds-light-accent-strong);
+  --ds-color-accent-soft: var(--ds-light-accent-soft);
+  --ds-color-accent-ink: var(--ds-light-accent-ink);
+  --ds-color-sheet: var(--ds-light-sheet);
+  --ds-color-surface: var(--ds-light-surface);
+  --ds-color-surface-2: var(--ds-light-surface-2);
+  --ds-color-canvas: var(--ds-light-canvas);
+  --ds-color-ink: var(--ds-light-ink);
+  --ds-color-muted: var(--ds-light-muted);
+  --ds-color-line: var(--ds-light-line);
+  --ds-color-line-2: var(--ds-light-line-2);
+  --ds-color-form: var(--ds-light-form);
+  --ds-color-rail: var(--ds-light-rail);
+  --ds-color-rail-ink: var(--ds-light-rail-ink);
+  --ds-color-rail-mute: var(--ds-light-rail-mute);
+  --ds-color-rail-on: var(--ds-light-rail-on);
+  --ds-color-rail-on-ink: var(--ds-light-rail-on-ink);
+  --ds-color-rail-line: var(--ds-light-rail-line);
+  --ds-color-ok: var(--ds-light-ok);
+  --ds-color-warn: var(--ds-light-warn);
+  --ds-color-no: var(--ds-light-no);
+  --ds-color-unknown: var(--ds-light-unknown);
+  --ds-color-seal: var(--ds-light-seal);
+  --ds-color-seal-ink: var(--ds-light-seal-ink);
+  --ds-color-seal-off: var(--ds-light-seal-off);
+  --ds-color-team: var(--ds-light-team);
+  --ds-color-k-sub: var(--ds-light-k-sub);
+  --ds-color-k-proc: var(--ds-light-k-proc);
+  --ds-color-k-cond: var(--ds-light-k-cond);
+  --ds-color-k-test: var(--ds-light-k-test);
+  --ds-color-k-serv: var(--ds-light-k-serv);
+  --ds-color-scrim: var(--ds-light-scrim);
+  --ds-color-shadow: var(--ds-light-shadow);
+  --ds-color-lift: var(--ds-light-lift);
+  --ds-color-glow: var(--ds-light-glow);
+  --ds-color-slip: var(--ds-light-slip);
+  --ds-color-qr-tile: var(--ds-light-qr-tile);
+  --ds-elev-lift: var(--ds-light-elev-lift);
+  --ds-elev-float: var(--ds-light-elev-float);
+  --ds-elev-slip: var(--ds-light-elev-slip);
+  --ds-elev-primaryGlow: var(--ds-light-elev-primaryGlow);
+}
+
+/* ---- tokens: what the standard does not carry, per theme ---------------- */
+/* The mark keeps its colours; the theme picks its face (ui/RfxMark.tsx). */
+:root, :root[data-theme="dark"], [data-theme-scope="dark"] {
+  --logo-filter: none;
+  --mark-on-dark: block; --mark-on-light: none;
+}
+:root[data-theme="light"], [data-theme-scope="light"] {
+  --logo-filter: none;
+  --mark-on-dark: none; --mark-on-light: block;
+}
+
+/* ---- tokens: the old names, as aliases of --ds-* ------------------------ */
+/* Declared on `:root` and on every scoped subtree, so each recomputes against
+   its own --ds-color-* (a var() is substituted where it is declared). */
+:root, [data-theme-scope] {
+  /* grounds, inks, lines */
+  --bg: var(--ds-color-sheet);              /* light #f1f4ef is now #ffffff */
+  --bg-deep: var(--ds-color-canvas);
+  --surface: var(--ds-color-surface);
+  --surface-2: var(--ds-color-surface-2);
+  --field: var(--ds-color-surface);         /* fields sit on the surface with the form edge */
+  --ink: var(--ds-color-ink);
+  --muted: var(--ds-color-muted);
+  --line: var(--ds-color-line);
+  --line-strong: var(--ds-color-line-2);
+  --accent: var(--ds-color-accent);
+  --accent-strong: var(--ds-color-accent-strong);
+  --accent-soft: var(--ds-color-accent-soft);
+  --accent-ink: var(--ds-color-accent-ink);
+  /* The light that is allowed: the focused element and the primary button on
+     hover. The old light green glow is gone. */
+  --accent-glow: var(--ds-color-glow);
+
+  /* retired materials: opaque surfaces. The four glass aliases are gone:
+     their users name --ds-color-surface or --ds-color-line. */
+  --card: var(--ds-color-surface);
+  --card-2: var(--ds-color-surface-2);
+  --chrome: var(--ds-color-sheet);
+  --rail-glass: var(--ds-color-rail);
+
+  /* elevation: three levels only (flat, lift, float) */
+  --shadow-l: var(--ds-elev-float);
+  --shadow-m: var(--ds-elev-lift);
+  --shadow-s: var(--ds-elev-lift);
+
+  /* Status: a dot, a word, and this colour. Never the colour alone. The tint
+     and the edge are a mix of the state colour (the -line tokens: index.css). */
+  --ok: var(--ds-color-ok);           --ok-soft: color-mix(in srgb, var(--ds-color-ok) 12%, transparent);
+  --no: var(--ds-color-no);           --no-soft: color-mix(in srgb, var(--ds-color-no) 12%, transparent);
+  --warn: var(--ds-color-warn);       --warn-soft: color-mix(in srgb, var(--ds-color-warn) 12%, transparent);
+  --unknown: var(--ds-color-unknown); --unknown-soft: color-mix(in srgb, var(--ds-color-unknown) 10%, transparent);
+
+  /* The five tag kinds, each with its own shape. */
+  --k-sub: var(--ds-color-k-sub); --k-proc: var(--ds-color-k-proc); --k-cond: var(--ds-color-k-cond);
+  --k-test: var(--ds-color-k-test); --k-serv: var(--ds-color-k-serv);
+
+  /* The QR code's tile stays white in both themes: the standard's qr-tile token. */
+  --qr-tile: var(--ds-color-qr-tile);
+
+  /* Measurement: rem, so the zoom setting scales it. The sizes are the
+     standard's (12 13 14 15 16 17 19 22 26 32 38 44 56) as rem: size / 16.
+     11 retires (micro is 12), 34 retires (32). validate-contrast checks them
+     against tokens.css. */
+  --fs-11: .75rem; --fs-12: .75rem; --fs-13: .8125rem; --fs-14: .875rem;
+  --fs-15: .9375rem; --fs-16: 1rem; --fs-17: 1.0625rem; --fs-19: 1.1875rem; --fs-22: 1.375rem;
+  --fs-26: 1.625rem; --fs-32: 2rem; --fs-34: 2rem; --fs-38: 2.375rem; --fs-44: 2.75rem; --fs-56: 3.5rem;
+  /* radii: the old four map to the standard's 4 / 6 / 8 / 12, in order */
+  --r-xs: var(--ds-radius-s); --r-s: var(--ds-radius-m); --r-m: var(--ds-radius-l); --r-l: var(--ds-radius-xl);
+  --r-pill: var(--ds-radius-pill);
+  --ease: var(--ds-ease-out);
+  --t-fast: var(--ds-motion-fast); --t-mid: var(--ds-motion-mid); --t-slow: var(--ds-motion-slow);
+  --font: var(--ds-font-ui);
+  /* the frame: the rail, the fax header line (48, the old 64 top bar's
+     successor), the phone bar */
+  --rail-w: var(--ds-size-rail); --top-h: var(--ds-size-faxline); --tab-h: var(--ds-size-phoneBar);
+}
+
+/* ---- base -------------------------------------------------------------- */
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--ds-color-sheet);
+  color: var(--ds-color-ink);
+  font-family: var(--ds-font-ui);
+  font-size: var(--fs-15);
+  line-height: var(--ds-type-lh-body);
+  font-feature-settings: "tnum" 0;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+h1, h2, h3, h4 { margin: 0; font-weight: 700; letter-spacing: var(--ds-type-track-title); text-wrap: balance; }
+p { margin: 0; }
+a { color: var(--ds-color-accent); text-decoration: none; text-underline-offset: 3px; }
+@media (hover: hover) { a:hover { text-decoration: underline; } }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+/* The ring is index.css's (unlayered, 2 px of accent); a control's own focus
+   light is its stylesheet's (controls.css). No corner of its own: a focused
+   box keeps the radius it has. */
+:focus-visible { outline: var(--ds-line-rule) solid var(--ds-color-accent); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.ico { display: inline-block; width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.num { font-variant-numeric: tabular-nums; letter-spacing: .01em; }
+/* A section tag is plain words at the label role, never forced
+   capitals or tracking. */
+.kicker { display: inline-flex; align-items: center; gap: var(--ds-space-1); font-size: var(--fs-13); font-weight: 600; color: var(--ds-color-muted); }
+.kicker .k-ico { display: grid; place-items: center; width: 24px; height: 24px; border-radius: var(--ds-radius-m); color: var(--ds-color-accent); background: var(--ds-color-accent-soft); }
+.kicker .k-ico .ico { width: 14px; height: 14px; }
+.muted { color: var(--ds-color-muted); }
+
+/* No aurora (the design has no glow, no glass, no aurora). The side rail is
+   the opaque --ds-color-rail in both themes (shell.css), with no glass
+   override in the light theme. */
+
+/* ---- motion ------------------------------------------------------------ */
+/* A card's rise (the sign-in card): 10 px and the slow time, once. The
+   tour reads this animation by name (components/Tutorial.tsx riseLeft). */
+@keyframes rise { from { opacity: 0; transform: translate3d(0, 10px, 0); } }
+.rise { animation: rise var(--ds-motion-slow) var(--ds-ease-out) both; animation-delay: var(--d, 0ms); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* ---- page insets --------------------------------------------------------- */
+/* `.page`'s own side insets (shell.css: 28 at a desk, 16 on a phone), as
+   tokens for anything that must line up with the page column -- the standing
+   notice (ui/Toast.tsx). Kept in px, not rem, so the line-up holds at 125 %
+   text. Theme-free, so one block serves both themes. */
+:root {
+  --page-x: 28px;
+  --page-x-phone: 16px;   /* = --ds-size-gutterPhone; a test reads the literal (ui/Toast.test.tsx) */
+  /* `.page`'s column width (shell.css: min(1160px, 100%)). */
+  --page-w: 1160px;       /* = --ds-size-page */
+}
