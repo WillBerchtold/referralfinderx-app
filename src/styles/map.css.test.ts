@@ -27,6 +27,11 @@ describe('map.css', () => {
     expect(phone).toContain('.mx .mx-expand { display: inline-flex; }')
   })
 
+  it('writes a shared building\'s count in dark ink on its white plate in the dark theme', () => {
+    expect(css).toMatch(/\.mx \.pin i \{[^}]*background: #fff;/)
+    expect(css).toContain('.mx.dark .pin i { color: var(--on); }')
+  })
+
   it('puts a ring\'s miles on a solid gap in the line, and dims outside a radius as clearly in dark as a town', () => {
     expect(css).toMatch(/\.mx \.mile, \.mx span\.reach \{[^}]*background: var\(--land\);/)
     expect(css).toContain('.mx.dark { --land: #1c283c; --dim: rgb(0 0 0 / .55); }')

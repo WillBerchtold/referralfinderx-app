@@ -333,6 +333,8 @@ main:has(> .mx) > [data-notice-holder] {
   background: #fff;
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--pin) 45%, transparent);
 }
+/* The count's plate is white in both themes, so dark's pale green would not read on it. */
+.mx.dark .pin i { color: var(--on); }
 .mx .pin.count {
   z-index: 1;
   font-size: 12px;
