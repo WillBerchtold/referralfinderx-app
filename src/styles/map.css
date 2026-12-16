@@ -419,7 +419,7 @@ main:has(> .mx) > [data-notice-holder] {
 /* A shared building's offices, listed at its marker. */
 .mx .mx-pop {
   position: absolute;
-  z-index: 6;
+  z-index: 8;
   transform: translate(-50%, -100%);
   width: max-content;
   min-width: 220px;
@@ -672,8 +672,8 @@ main:has(> .mx) > [data-notice-holder] {
 .mx.full .row .addr { display: block; font-size: var(--fs-13); }
 .mx.full .row .line { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; }
 .mx.full .row .line .status { margin: 0; flex: 1 0 auto; }
-.mx.full .row .line { flex-wrap: nowrap; white-space: nowrap; }
-.mx.full .row .line .status { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.mx.full .row .line .status { flex: 1 1 auto; white-space: nowrap; }
+.mx.full .row .line .fax { margin-left: auto; }
 .mx.full .row .fax { color: var(--sub); }
 .mx.full .row .fax strong { font-size: var(--fs-13); font-weight: 650; }
 .mx.full .row .phone { display: inline-flex; align-items: center; gap: 5px; color: var(--sub); }

@@ -538,7 +538,7 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
   const [picked, setPicked] = useState<ResultsView | null>(null)
   const storedRaw = profile?.ui_prefs?.search_group_by
   const preferred: ResultsView = picked
-    ?? (storedRaw === undefined || storedRaw === null ? 'group' : storedView === 'office' ? 'office' : 'group')
+    ?? (full ? 'office' : storedRaw === undefined || storedRaw === null ? 'group' : storedView === 'office' ? 'office' : 'group')
   const view: ResultsView = preferred
   const orgView = !mapOn && view === 'group'
   const chooseView = (next: ResultsView) => {
@@ -1825,7 +1825,16 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
       pending={pending}
       pins={mapPins}
       total={serverTotal}
-      chips={foldChips.filter(c => c.key !== 'taking')}
+      chips={full ? foldChips.filter(c => c.key !== 'taking').map(c => {
+        // On the full page a removed chip is a step Back can undo, like a typed search.
+        const [kind, value] = [c.key.slice(0, c.key.indexOf(':')), c.key.slice(c.key.indexOf(':') + 1)]
+        const step = (spec: string[], locs: string[], ins: string[]) => () =>
+          navigate({ search: searchQueryString(spec, locs, ins, insurancePlans), hash: formatMapHash({ ...mapHash, card: [], within: kind === 'location' ? null : mapHash.within }) })
+        if (kind === 'specialty') return { ...c, onRemove: step(without(specialty, value), locations, insurances) }
+        if (kind === 'location') return { ...c, onRemove: step(specialty, without(locations, value), insurances) }
+        if (kind === 'insurance') return { ...c, onRemove: step(specialty, locations, without(insurances, value)) }
+        return c
+      }) : foldChips.filter(c => c.key !== 'taking')}
       town={locations.length === 1 && locations[0].startsWith('town:') ? placeName(locations[0]) : ''}
       outlines={outlineIds(locations)}
       session={JSON.stringify(session)}

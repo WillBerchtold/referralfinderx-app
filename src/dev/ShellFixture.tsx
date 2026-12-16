@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { BrowserRouter, Link, MemoryRouter, Navigate, Route, Routes, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
+import { mapDrawable } from '../map/access'
 import { SAMPLE_OPENING, initialRoute } from './sampleOpening'
 import { SOURCE_URL } from '../map/MapDirectory'
 import { AuthContext, type AuthState } from '../auth/authContext'
@@ -574,17 +575,19 @@ export default function ShellFixture() {
 /** The map page's opening: an address with no search opens on the sample town. */
 function DemoOpening() {
   const { search, hash } = useLocation()
-  return search || hash ? <Search full /> : <Navigate to={SAMPLE_OPENING} replace />
+  if (!search && !hash) return <Navigate to={SAMPLE_OPENING} replace />
+  // Without WebGL the plain directory opens instead of the map; it says the same.
+  return <><Search full />{!mapDrawable() && <DemoLine here />}</>
 }
 
 /** Over every page of the full app: the data is invented, the code is public, the map is one step back. */
-function DemoLine() {
+function DemoLine({ here = false }: { here?: boolean }) {
   return (
     <p data-demo-line className="fixed bottom-3 left-1/2 z-[70] -translate-x-1/2 m-0 rounded-full border px-3 py-1.5
       bg-[var(--ds-color-surface)] border-[var(--ds-color-line)] text-[length:var(--fs-12)] text-[var(--muted)] shadow-sm whitespace-nowrap">
       Sample data: every office is invented ·{' '}
-      <a className="underline text-[var(--ink)]" href={SOURCE_URL} target="_blank" rel="noopener noreferrer">Code on GitHub</a> ·{' '}
-      <Link className="underline text-[var(--ink)]" to="/">Back to the map</Link>
+      <a className="underline text-[var(--ink)]" href={SOURCE_URL} target="_blank" rel="noopener noreferrer">Code on GitHub</a>
+      {!here && <> · <Link className="underline text-[var(--ink)]" to="/">Back to the map</Link></>}
     </p>
   )
 }
