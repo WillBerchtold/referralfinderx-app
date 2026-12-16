@@ -1,6 +1,7 @@
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import type { Scene } from './Overlay'
 import type { OfficePoint } from '../lib/types'
+import { BADGE, zoomStep } from './placement'
 
 /** The map's first view: `[[west, south], [east, north]]` in degrees. */
 export type ViewBounds = [[number, number], [number, number]]
@@ -55,11 +56,41 @@ export function frame(map: MapLibreMap, scene: Pick<Scene, 'origin' | 'rows' | '
   if (!offices) return
   const whole = outline && !selected && area(outline) <= WHOLE_BORDER * area(offices)
   const bounds = whole ? boundsOf([...points, { id: -2, lon: outline[0][0], lat: outline[0][1] }, { id: -3, lon: outline[1][0], lat: outline[1][1] }])! : offices
+  const clear = controlsClear(map.getContainer())
   const edge = width < 500 ? 36 : 64
-  const top = Math.min(height / 3, height < 330 ? 76 : 94)
-  const bottom = Math.min(height / 4, height < 330 ? 38 : 103)
-  map.fitBounds(bounds, {
-    padding: { left: edge, right: edge, top, bottom },
-    duration: ease && !stillCamera() ? 450 : 0, maxZoom: street ? 17 : selected ? 13.4 : 12.75,
-  })
+  const padding = {
+    left: edge,
+    right: Math.max(edge, clear.right),
+    top: Math.max(Math.min(height / 3, height < 330 ? 76 : 94), clear.top),
+    bottom: Math.max(Math.min(height / 4, height < 330 ? 38 : 103), clear.bottom),
+  }
+  const camera = map.cameraForBounds(bounds, { padding, maxZoom: street ? 17 : selected ? 13.4 : 12.75 })
+  if (!camera) return
+  // Down to the zoom step the markers are laid out at, so what is drawn is what was decided.
+  const view = { center: camera.center, zoom: zoomStep(camera.zoom ?? map.getZoom()), bearing: 0 }
+  if (ease && !stillCamera()) map.easeTo({ ...view, duration: 450 })
+  else map.jumpTo(view)
+}
+
+/**
+ * How far in from each edge a marker must sit to stay clear of the map's own
+ * controls (the starting point, the zoom and layer buttons, the scale and the
+ * credit), in pixels.
+ */
+export function controlsClear(container: HTMLElement) {
+  const room = BADGE / 2 + 8
+  const holder = container.parentElement
+  const out = { top: 0, right: 0, bottom: 0 }
+  if (!holder) return out
+  const box = container.getBoundingClientRect()
+  const of = (selector: string) => {
+    const el = holder.querySelector(selector)
+    const b = el?.getBoundingClientRect()
+    return b && b.width ? b : null
+  }
+  const from = of('.mx-from'), tools = of('.mx-tools'), scale = of('.mx-scale'), credit = of('.mapx-credit')
+  if (from) out.top = from.bottom - box.top + room
+  if (tools) out.right = box.right - tools.left + room
+  for (const b of [scale, credit]) if (b) out.bottom = Math.max(out.bottom, box.bottom - b.top + room)
+  return out
 }

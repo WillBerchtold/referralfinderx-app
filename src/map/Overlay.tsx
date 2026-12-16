@@ -1,7 +1,8 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
-import type { FilterSpecification, Map as MapLibreMap } from 'maplibre-gl'
+import type { FilterSpecification, GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl'
+import { ROOM_SOURCE, roomFor, roomImage } from './room'
 import { type Candidate, type Position, building } from './directory'
-import { CITY_FONT, DENSE, NAME_FONT, clear, layout, linesOver, zoomStep, namePlace, type Box, type Label, type XY } from './placement'
+import { CITY_FONT, DENSE, NAME_FONT, clear, layout, linesOver, zoomStep, namePlace, popPlace, type Box, type Label, type XY } from './placement'
 import { Icon } from './Icon'
 import { frame, stillCamera, type ViewBounds } from './view'
 import { useOutline } from './useOutline'
@@ -18,6 +19,8 @@ export interface Scene {
   custom: boolean
   /** Said when distances start from the middle of the results. */
   note?: string
+  /** The offices are spread so wide that distances mean little: the starting point is not drawn. */
+  wide?: boolean
   /** The page holds only part of the matches: no rings to pick, no map-area search. */
   capped?: boolean
   origin: Position | null
@@ -29,6 +32,13 @@ export interface Scene {
   onHover: (id: number | null) => void
   onOpen: (rows: Candidate[], trigger: HTMLElement) => void
   onMove: (point: Position | null, preview: boolean) => void
+  /**
+   * The offices with a lettered badge on the map at this zoom step (a shared
+   * building's badge counts for all its offices): their rows show the letter,
+   * the rest a plain dot. Told when the step or the results change, never
+   * while panning or hovering.
+   */
+  onBadged?: (ids: ReadonlySet<number> | null) => void
   /** On a phone: the map fills the page, with its zoom buttons. */
   expanded?: boolean
   onExpand?: (expanded: boolean) => void
@@ -46,18 +56,6 @@ function measure(value: string, font = NAME_FONT) {
 }
 let measureContext: CanvasRenderingContext2D | null
 
-/**
- * The base map's names that give way to the markers and office names
- * (style.ts draws them): each layer's kinds, its text size as
- * [zoom, size, zoom, size], and a rough width per letter for its font.
- */
-const GIVE_WAY: { layer: string; source: string; kinds: string[]; extra: unknown[]; size: number[]; wide: number; minzoom: number }[] = [
-  { layer: 'hood', source: 'places', kinds: ['neighbourhood', 'macrohood'], extra: [], size: [12, 10, 15, 13], wide: .8, minzoom: 11.8 },
-  { layer: 'town', source: 'places', kinds: ['locality'], extra: [['<=', ['get', 'min_zoom'], 10]], size: [8, 11, 13, 16], wide: .58, minzoom: 7 },
-  { layer: 'green-label', source: 'pois', kinds: ['park', 'cemetery', 'zoo'], extra: [], size: [13, 12, 16, 12], wide: .58, minzoom: 13.6 },
-  { layer: 'campus', source: 'pois', kinds: ['college', 'university', 'hospital'], extra: [], size: [13, 12, 16, 14], wide: .58, minzoom: 13.2 },
-]
-
 function coordinate(map: MapLibreMap, x: number, y: number) {
   const { lat, lng } = map.unproject([x, y])
   return { lat, lon: lng }
@@ -73,7 +71,13 @@ export default function Overlay({ map, scene, fitKey, styleVersion = 0 }: { map:
   const latest = useRef(scene)
   const [controls, setControls] = useState<HTMLDivElement | null>(null)
   const drag = useRef<number | null>(null)
-  const { rows, selected, origin, radius, onHover, onOpen, onMove } = scene
+  const { rows, selected, origin, radius, onHover, onOpen } = scene
+  // A starting point dropped with a radius on: the view moves once to the new ring.
+  const [dropped, setDropped] = useState(0)
+  const onMove = (point: Position | null, preview: boolean) => {
+    scene.onMove(point, preview)
+    if (!preview && radius) setDropped(n => n + 1)
+  }
   const showingSuites = !!scene.suites
   const openId = selected?.office.id ?? scene.suites?.[0]?.office.id
   const container = map.getContainer()
@@ -83,7 +87,7 @@ export default function Overlay({ map, scene, fitKey, styleVersion = 0 }: { map:
   const zoom = map.getZoom()
 
   // The searched towns' and counties' borders, framed with the offices.
-  const outline = useOutline(map, scene.outlines ?? [], styleVersion)
+  const outline = useOutline(map, scene.outlines ?? [], styleVersion, zoomStep(zoom))
   const outlineBounds = useRef<ViewBounds | null>(null)
   useLayoutEffect(() => { outlineBounds.current = outline })
 
@@ -108,7 +112,7 @@ export default function Overlay({ map, scene, fitKey, styleVersion = 0 }: { map:
       if (latest.current.rows.length) map.easeTo({ ...prior.current, duration: stillCamera() ? 0 : 450 })
       prior.current = null
     } else frame(map, latest.current, false, outlineBounds.current)
-  }, [map, fitKey, openId, scene.street, showingSuites, outline, radius])
+  }, [map, fitKey, openId, scene.street, showingSuites, outline, radius, dropped])
 
   useEffect(() => {
     if (!menu) return
@@ -137,7 +141,8 @@ export default function Overlay({ map, scene, fitKey, styleVersion = 0 }: { map:
   }, [map, scene.town])
 
   const project = (p: Position) => map.project([p.lon, p.lat])
-  const home = origin && project(origin)
+  // Over a country-wide answer the page says distances mean little: no starting dot.
+  const home = origin && !scene.wide && project(origin)
   const target = selected?.point && project(selected.point)
   const ppm = 512 * 2 ** zoom / (24901.46 * Math.cos((origin?.lat ?? map.getCenter().lat) * Math.PI / 180))
   const unit = ppm > 350 ? .5 : ppm < (small ? 44 : 66) ? 2 : 1
@@ -162,11 +167,19 @@ export default function Overlay({ map, scene, fitKey, styleVersion = 0 }: { map:
   // Decided per zoom step: panning alone never changes it.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   [rows, step, selected, scene.hot, names, dense, origin, named])
+  // Which letters the map shows, as nobody hovers or opens anything.
+  const badged = useMemo(() => new Set(layout({ rows: placed, zoom: step, names: false, dense, measure }).markers
+    .filter(m => m.kind === 'badge').flatMap(m => m.rows.map(r => r.office.id))),
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  [rows, step, dense])
+  const badgedKey = [...badged].join(',')
+  const onBadged = useRef(scene.onBadged)
+  useLayoutEffect(() => { onBadged.current = scene.onBadged })
+  useLayoutEffect(() => { onBadged.current?.(badged) }, [badgedKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => () => onBadged.current?.(null), [])
   const townAt = named && cityBox && project(named)
   const town = townAt && { x: townAt.x + cityBox.dx, y: townAt.y + cityBox.dy }
   const displayed = town && clear({ ...town, width: cityBox.width, height: cityBox.height }, width, height, obstacles) ? named.name : undefined
-  // Neighborhood and town names give way to the markers, the office names and
-  // the searched town's own name: a basemap name over any of them is hidden.
   const nameAt = (label: Label, at: XY) => namePlace(label, at, width)
   const drawn: Box[] = []
   for (const m of markers) {
@@ -179,40 +192,26 @@ export default function Overlay({ map, scene, fitKey, styleVersion = 0 }: { map:
   const reach = home && target && selected && Number.isFinite(selected.distance) && Math.hypot(target.x - home.x, target.y - home.y) > 90
     ? [.5, .4, .6, .3, .7].map(t => ({ x: home.x + (target.x - home.x) * t, y: home.y + (target.y - home.y) * t }))
       .find(p => clear({ ...p, width: 44, height: 18 }, width, height, [...obstacles, ...drawn])) : undefined
-  const latestDrawn = useRef(drawn)
-  useLayoutEffect(() => { latestDrawn.current = drawn })
-  const hiddenKey = useRef('')
+  // The base map's names give way to the markers and names exactly (room.ts):
+  // the engine places them around invisible boxes where these are drawn.
   useEffect(() => {
-    hiddenKey.current = ''
-    function sync() {
-      if (!GIVE_WAY.every(g => map.getLayer(g.layer))) return
-      const z = map.getZoom()
-      const hidden = GIVE_WAY.map(g => new Set<string>(g.layer === 'town' ? [displayed ?? ''] : []))
-      GIVE_WAY.forEach((g, i) => {
-        if (z < g.minzoom) return
-        const size = Math.min(g.size[3], Math.max(g.size[1], g.size[1] + (z - g.size[0]) * (g.size[3] - g.size[1]) / (g.size[2] - g.size[0])))
-        for (const f of map.querySourceFeatures('basemap', { sourceLayer: g.source })) {
-          const name = f.properties?.name
-          if (typeof name !== 'string' || f.geometry.type !== 'Point' || !g.kinds.includes(f.properties?.kind)) continue
-          const [lon, lat] = f.geometry.coordinates
-          const box = { ...map.project([lon, lat]), width: name.length * size * g.wide, height: size * 1.3 }
-          if (latestDrawn.current.some(d => Math.abs(d.x - box.x) * 2 < d.width + box.width && Math.abs(d.y - box.y) * 2 < d.height + box.height)) {
-            hidden[i].add(name)
-          }
-        }
-      })
-      const key = hidden.map(h => [...h].sort().join('|')).join('#')
-      if (key === hiddenKey.current) return
-      hiddenKey.current = key
-      GIVE_WAY.forEach((g, i) => map.setFilter(g.layer, ['all', ['in', ['get', 'kind'], ['literal', g.kinds]], ...g.extra, ['has', 'name'],
-        ['!', ['in', ['get', 'name'], ['literal', [...hidden[i]]]]]] as FilterSpecification))
+    const add = (e: { id: string }) => {
+      const image = roomImage(e.id)
+      if (image && !map.hasImage(e.id)) map.addImage(e.id, image)
     }
-    const reset = () => { hiddenKey.current = '' }
-    sync()
-    map.on('idle', sync)
-    map.on('style.load', reset)
-    return () => { map.off('idle', sync); map.off('style.load', reset) }
-  }, [map, displayed, markers, step])
+    map.on('styleimagemissing', add)
+    return () => { map.off('styleimagemissing', add) }
+  }, [map])
+  useEffect(() => {
+    const source = map.getSource(ROOM_SOURCE) as GeoJSONSource | undefined
+    source?.setData(roomFor(markers, displayed ? named : undefined, cityBox))
+  }, [map, markers, displayed, named, cityBox, styleVersion])
+  // The searched town's own name replaces the base map's.
+  useEffect(() => {
+    if (!map.getLayer('town')) return
+    map.setFilter('town', ['all', ['in', ['get', 'kind'], ['literal', ['locality']]], ['<=', ['get', 'min_zoom'], 10],
+      ['!=', ['get', 'name'], displayed ?? '']] as FilterSpecification)
+  }, [map, displayed, styleVersion])
 
   // A shared building's list, open at its marker.
   const [stack, setStack] = useState<number | null>(null)
@@ -303,7 +302,7 @@ export default function Overlay({ map, scene, fitKey, styleVersion = 0 }: { map:
             aria-label={'Within ' + r + ' mi'} onClick={() => scene.onRadius(r)}>{r} mi</button>
       })}
       {reach && <span className="reach" style={position(reach)}>{selected!.distance.toFixed(1)} mi</span>}
-      {markers.map(m => {
+      {markers.map((m, i) => {
         const at = project(m.point)
         if (!inView(at, 30)) return null
         const first = m.rows[0]
@@ -317,7 +316,7 @@ export default function Overlay({ map, scene, fitKey, styleVersion = 0 }: { map:
         return <Fragment key={m.key}>
           <button tabIndex={-1} title={title} aria-label={label} data-pin={m.key} aria-expanded={m.rows.length > 1 && m.kind !== 'count' ? listed === m : undefined}
             className={['pin', m.kind, m.active && 'sel', m.hot && 'hot'].filter(Boolean).join(' ')}
-            style={{ ...position(at), width: m.size, height: m.size }}
+            style={{ ...position(at), width: m.size, height: m.size, zIndex: markers.length - i }}
             onMouseEnter={() => m.kind !== 'count' && onHover(m.key)} onMouseLeave={() => onHover(null)}
             onClick={e => {
               if (m.kind === 'count') zoomBy(2, at.x, at.y)
@@ -329,15 +328,21 @@ export default function Overlay({ map, scene, fitKey, styleVersion = 0 }: { map:
             {m.kind === 'badge' && m.rows.length > 1 && <i>{m.rows.length}</i>}
           </button>
           {shown && <span className={'mx-name' + (m.label!.plate ? ' plate' : '')} aria-hidden="true"
-            style={{ ...position(name), width: m.label!.width, height: m.label!.height }}>{m.label!.lines.map(l => <span key={l}>{l}</span>)}</span>}
+            style={{ ...position(name), width: m.label!.width, height: m.label!.height, zIndex: m.label!.plate ? markers.length + 1 : undefined }}>{m.label!.lines.map(l => <span key={l}>{l}</span>)}</span>}
         </Fragment>
       })}
       {listed && (() => {
-        const at = project(listed.point), half = Math.min(160, (width - 20) / 2)
+        const place = popPlace(project(listed.point), width, height)
         return <div ref={pop} className="mx-pop float" role="dialog" aria-label={listed.rows.length + ' offices at ' + (building(listed.rows[0]) || 'one point')}
-          style={{ left: Math.round(Math.max(half + 10, Math.min(at.x, width - half - (width > 600 ? 70 : 10)))), top: Math.round(at.y) }}
-          data-below={at.y < 220 ? '' : undefined}
-          onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); setStack(null) } }}>
+          style={{ left: place.left, top: place.top, maxHeight: place.maxHeight, zIndex: markers.length + 2 }}
+          data-below={place.below ? '' : undefined}
+          onKeyDown={e => {
+            if (e.key !== 'Escape') return
+            e.stopPropagation()
+            setStack(null)
+            // Back to the marker that opened it.
+            e.currentTarget.parentElement?.querySelector<HTMLElement>(`.pin[data-pin="${listed.key}"]`)?.focus()
+          }}>
           <p>{building(listed.rows[0])}</p>
           {listed.rows.map(row => <button key={row.office.id} data-pin={listed.key} onClick={e => { setStack(null); onOpen([row], e.currentTarget) }}
             onMouseEnter={() => onHover(row.office.id)} onMouseLeave={() => onHover(null)}>

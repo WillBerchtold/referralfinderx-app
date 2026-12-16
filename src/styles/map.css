@@ -49,7 +49,7 @@ main:has(> .mx) > [data-notice-holder] {
   color: var(--ink);
   background: var(--paper);
 }
-.mx.dark { --land: #1c283c; --dim: rgb(0 0 0 / .4); }
+.mx.dark { --land: #1c283c; --dim: rgb(0 0 0 / .55); }
 .mx :where(button,select):where(:not(.ff-form *, .mx-search *, .mx-intake *)) {
   display: inline-flex;
   align-items: center;
@@ -400,8 +400,11 @@ main:has(> .mx) > [data-notice-holder] {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--sub);
-  padding: 0 3px;
-  text-shadow: 0 0 2px var(--land), 0 0 3px var(--land), 0 0 4px var(--land);
+  /* A clean gap in the line it sits on. */
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: var(--land);
+  line-height: 1.3;
 }
 .mx span.reach { z-index: 3; pointer-events: none; color: var(--ink); }
 .mx .mile:hover, .mx .mile[aria-pressed=true] { color: var(--strong); }
@@ -409,18 +412,17 @@ main:has(> .mx) > [data-notice-holder] {
 .mx .mx-pop {
   position: absolute;
   z-index: 6;
-  transform: translate(-50%, calc(-100% - 22px));
+  transform: translate(-50%, -100%);
   width: max-content;
   min-width: 220px;
   max-width: min(320px, calc(100% - 20px));
-  max-height: 260px;
   overflow-y: auto;
   padding: 6px;
   pointer-events: auto;
   white-space: normal;
   animation: mx-fade 140ms ease-out;
 }
-.mx .mx-pop[data-below] { transform: translate(-50%, 22px); }
+.mx .mx-pop[data-below] { transform: translate(-50%, 0); }
 .mx .mx-pop p { padding: 4px 8px 6px; font-size: var(--fs-12); color: var(--sub); }
 .mx .mx-pop button { width: 100%; justify-content: flex-start; text-align: left; gap: 9px; padding: 7px 8px; border-radius: var(--ds-radius-m); }
 .mx .mx-pop button:hover { background: var(--faint); }

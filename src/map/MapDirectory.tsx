@@ -69,7 +69,7 @@ function MiddleNote({ wide, onTown }: { wide: boolean; onTown: () => void }) {
     : <>Distances are from the middle of these results. {town}<span className="mx-drag">, or drag the point,</span> to measure from there.</>
 }
 
-function Result({ row, hot, town, hover, open, current, mapped }: {
+function Result({ row, hot, town, hover, open, current, mapped, badged }: {
   row: Candidate
   hot: boolean
   town: string
@@ -79,8 +79,11 @@ function Result({ row, hot, town, hover, open, current, mapped }: {
   current: boolean
   /** A map is drawn: an office with no point says so. */
   mapped: boolean
+  /** Whether its letter is on the map now: without, the row shows a plain dot. */
+  badged: boolean
 }) {
-  const { office, distance, letter } = row
+  const { office, distance } = row
+  const letter = badged ? row.letter : ''
   const address = street(row).split(', ' + office.location)[0].replace(', Suite ', ' · Ste ')
   return <div className={'row' + (hot ? ' hot' : '')} data-row={office.id}
     onMouseEnter={() => hover(office.id)} onMouseLeave={() => hover(null)}
@@ -133,6 +136,8 @@ export default function MapDirectory(props: Props) {
   const setRadius = (value: number | null) => setHash({ within: value, card: [] })
   const setSelection = (ids: number[]) => setHash({ card: ids })
   const [zoomed, setZoomed] = useState(false)
+  // The offices whose letter the map shows now (Overlay), or null before it is drawn.
+  const [badged, setBadged] = useState<ReadonlySet<number> | null>(null)
   const [registry, setRegistry] = useState({ session, letters: new Map<number, string>() })
   const [lastKey, setLastKey] = useState('')
   const [lastTown, setLastTown] = useState(town)
@@ -264,12 +269,16 @@ export default function MapDirectory(props: Props) {
   }
   const scene: Scene = {
     rows, selected, town, outlines: props.outlines, pending: !ready, suites: chosen.length > 1 ? chosen : undefined, street: zoomed, origin: preview ?? origin,
-    from, radius, hot, custom: !!custom, note, capped, expanded, onExpand: setExpanded,
+    from, radius, hot, custom: !!custom, note, wide: !!middle?.wide, capped, expanded, onExpand: setExpanded, onBadged: setBadged,
     onArea: box => { props.onBrowse(); setArea(box); if (open) setSelection([]) },
     onRadius: changeRadius,
     onOpen: show, onHover: hover, onMove(point, moving) {
       setPreview(moving ? point : null)
-      if (!moving) setCustom(point)
+      // A new starting point re-deals the letters in the new list order.
+      if (!moving) {
+        setCustom(point)
+        setRegistry({ session, letters: new Map() })
+      }
     },
   }
   const chips = props.chips.filter(c => c.key !== 'name')
@@ -363,7 +372,8 @@ export default function MapDirectory(props: Props) {
             rows.length === 0 && !pending ? <div className="empty">No offices match these filters.
               {drop && <button onClick={drop.onDrop}>Remove {drop.label} · {drop.count} {drop.count === 1 ? 'office' : 'offices'}</button>}
             </div> : rows.map(row => <Result key={row.office.id} row={row} town={town} hot={hot === row.office.id} hover={setHot} open={show}
-              current={row.office.id === current} mapped={pins.status !== 'nomap' && pins.status !== 'error'} />)}
+              current={row.office.id === current} mapped={pins.status !== 'nomap' && pins.status !== 'error'}
+              badged={!badged || badged.has(row.office.id)} />)}
         </div>
       </section>
       {open && <section className="mx-card" aria-label="Office details">

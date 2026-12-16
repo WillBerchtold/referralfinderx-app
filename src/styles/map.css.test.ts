@@ -26,4 +26,9 @@ describe('map.css', () => {
     expect(phone).toContain('.mx:not(.expanded) :is(.mx-zoom, .mx-fit) { display: none; }')
     expect(phone).toContain('.mx .mx-expand { display: inline-flex; }')
   })
+
+  it('puts a ring\'s miles on a solid gap in the line, and dims outside a radius as clearly in dark as a town', () => {
+    expect(css).toMatch(/\.mx \.mile, \.mx span\.reach \{[^}]*background: var\(--land\);/)
+    expect(css).toContain('.mx.dark { --land: #1c283c; --dim: rgb(0 0 0 / .55); }')
+  })
 })

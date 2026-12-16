@@ -13,6 +13,8 @@ export const DENSE = 200
 export const SAME_POINT = 6
 /** From this zoom on, offices closer than SAME_POINT share one marker. */
 export const STREET_ZOOM = 14
+/** How far two badges may overlap, in pixels, before the later one becomes a dot: the nearer stays on top. */
+export const OVERLAP = 7
 const CELL = 56
 const LINE = 15
 const WRAP = 180
@@ -111,9 +113,9 @@ const hits = (a: Box, b: Box) => Math.abs(a.x - b.x) * 2 < a.width + b.width && 
  *
  *  - Offices at one address, or within SAME_POINT at street zoom, share one
  *    marker that lists them.
- *  - The 26 lettered offices get badges; when two badges would touch, the
- *    one first by priority keeps it (open, then hovered, then list order)
- *    and the other is a dot. Offices past Z are dots. A hovered dot is raised.
+ *  - The 26 lettered offices get badges. Badges may overlap a little, the
+ *    one first by priority on top (open, then hovered, then list order);
+ *    only where its letter would be covered does the other become a dot. Offices past Z are dots. A hovered dot is raised.
  *  - With DENSE offices in view, the dots are counted per cell instead.
  *  - Names sit beside badges where they cover no marker or other name:
  *    a few at town zoom, nearly all at street zoom.
@@ -152,7 +154,7 @@ export function layout({ rows, zoom, selected, hot, names, dense, origin, city, 
     const raised = g.rows.some(r => r.office.id === hot)
     const letter = g.rows.find(lettered)?.letter ?? ''
     const size = active ? SELECTED : BADGE
-    const free = !placed.some(p => Math.hypot(p.x - g.xy.x, p.y - g.xy.y) < (p.r + size) / 2 + 2)
+    const free = !placed.some(p => Math.hypot(p.x - g.xy.x, p.y - g.xy.y) < (p.r + size) / 2 - OVERLAP)
     const base = { key: first.office.id, rows: g.rows, point: first.point!, letter, active, hot: raised }
     // Crowded: all but the open and hovered office go to the cells below.
     if (dense && !active && !raised) counted.push(g)
@@ -174,7 +176,7 @@ export function layout({ rows, zoom, selected, hot, names, dense, origin, city, 
     const all = members.flatMap(m => m.rows)
     if (members.length === 1) {
       const g = members[0], letter = g.rows.find(lettered)?.letter ?? ''
-      const free = !placed.some(p => Math.hypot(p.x - g.xy.x, p.y - g.xy.y) < (p.r + BADGE) / 2 + 2)
+      const free = !placed.some(p => Math.hypot(p.x - g.xy.x, p.y - g.xy.y) < (p.r + BADGE) / 2 - OVERLAP)
       if (letter && free) placed.push({ ...g.xy, width: BADGE, height: BADGE, r: BADGE })
       markers.push({ key: all[0].office.id, rows: all, point: all[0].point!, kind: letter && free ? 'badge' : 'dot',
         letter: free ? letter : '', size: letter && free ? BADGE : DOT, active: false, hot: false })
@@ -250,6 +252,23 @@ export function namePlace(label: Label, at: XY, width: number): XY {
   const x = at.x + label.dx, half = label.width / 2
   const off = label.plate && label.dy === 0 && (x + half > width - 8 || x - half < 8)
   return { x: off ? at.x - label.dx : x, y: at.y + label.dy }
+}
+
+/**
+ * Where a shared building's list opens: above or below its marker, on the
+ * side with more room, kept off the map's foot (the scale and the credit)
+ * and no taller than 60 percent of the map; past that it scrolls.
+ */
+export function popPlace(at: XY, width: number, height: number, foot = 30) {
+  const gap = 22, half = Math.min(160, (width - 20) / 2)
+  const above = at.y - gap - 8, below = height - foot - at.y - gap
+  const down = below >= above
+  return {
+    left: Math.round(Math.max(half + 10, Math.min(at.x, width - half - (width > 600 ? 70 : 10)))),
+    top: Math.round(down ? at.y + gap : at.y - gap),
+    below: down,
+    maxHeight: Math.floor(Math.max(0, Math.min(height * .6, down ? below : above))),
+  }
 }
 
 /** Whether a box in the map's pixels is wholly inside the map and clear of every obstacle. */

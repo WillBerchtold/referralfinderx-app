@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BADGE, DENSE, SAME_POINT, STREET_ZOOM, layout, namePlace, worldOf, wrap, zoomStep } from './placement'
+import { BADGE, DENSE, OVERLAP, SAME_POINT, STREET_ZOOM, layout, namePlace, popPlace, worldOf, wrap, zoomStep } from './placement'
 import { candidates, letterAt, type Candidate } from './directory'
 
 const measure = (text: string) => text.length * 7
@@ -65,6 +65,16 @@ describe('layout', () => {
     // Hovered or focused beats list order; the open office beats both.
     expect(kinds({ hot: 2 })).toEqual([[1, 'dot'], [2, 'badge']])
     expect(kinds({ hot: 1, selected: 2 })).toEqual([[1, 'dot'], [2, 'badge']])
+  })
+
+  it('lets badges overlap a little before one becomes a dot, the nearer one on top (rule 4)', () => {
+    const lonPx = (px: number) => px / (512 * 2 ** 12) * 360
+    const pair = (px: number) => layout({ rows: [office(0, 43.04, -87.91), office(1, 43.04, -87.91 + lonPx(px))], zoom: 12, names: false, dense: false, measure })
+      .markers.map(m => m.kind)
+    // Centers 18 px apart: both letters read, the first drawn over the second.
+    expect(BADGE - OVERLAP).toBe(17)
+    expect(pair(18)).toEqual(['badge', 'badge'])
+    expect(pair(16)).toEqual(['badge', 'dot'])
   })
 
   it('decides per zoom step, so panning and zooming within a step never change a marker (rule 4)', () => {
@@ -138,5 +148,18 @@ describe('layout', () => {
     expect(namePlace(label, { x: 300, y: 50 }, 800)).toEqual({ x: 400, y: 50 })
     expect(namePlace(label, { x: 700, y: 50 }, 800)).toEqual({ x: 600, y: 50 })
     expect(namePlace({ ...label, plate: false }, { x: 700, y: 50 }, 800)).toEqual({ x: 800, y: 50 })
+  })
+
+  it('opens a shared building\'s list on the side with more room, off the scale and credit, at most 60 percent of the map', () => {
+    // A phone map, 375 by 374, marker low: the list opens above it.
+    const low = popPlace({ x: 250, y: 300 }, 375, 374)
+    expect(low.below).toBe(false)
+    expect(low.maxHeight).toBe(Math.floor(374 * .6))
+    // Marker high: below, kept clear of the 30 px foot.
+    const high = popPlace({ x: 250, y: 60 }, 375, 374)
+    expect(high.below).toBe(true)
+    expect(high.top + high.maxHeight).toBeLessThanOrEqual(374 - 30)
+    // Inside the map's sides.
+    expect(high.left - 160).toBeGreaterThanOrEqual(10)
   })
 })

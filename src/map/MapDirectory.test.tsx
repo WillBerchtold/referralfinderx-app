@@ -17,6 +17,7 @@ vi.mock('./MapPanel', () => ({
     <button onPointerMove={() => scene.onMove({ lat: .04, lon: 0 }, true)}
       onPointerUp={() => scene.onMove({ lat: .04, lon: 0 }, false)}>Origin</button>
     <button onClick={e => scene.onOpen(scene.rows.slice(0, 2), e.currentTarget)}>Two suites</button>
+    <button onClick={() => scene.onBadged?.(new Set([scene.rows[0].office.id]))}>Badge only the first</button>
     <output data-testid="hot">{String(scene.hot)}</output>
   </>,
 }))
@@ -208,17 +209,24 @@ describe('directory interactions', () => {
     expect(rows()).toHaveLength(3)
   })
 
-  it('previews distance while dragging and reorders on pointer release', async () => {
+  it('previews distance while dragging, then reorders and re-deals the letters on release', async () => {
     await mount()
     const initial = ids()
-    const before = letters()
     const origin = screen.getByText('Origin')
     fireEvent.pointerMove(origin)
     expect(rows()[2].querySelector('.dist')).toHaveTextContent('0.0 mi')
     expect(ids()).toEqual(initial)
     fireEvent.pointerUp(origin)
     expect(ids()).toEqual(initial.reverse())
-    expect(letters()).toEqual(before)
+    expect(rows().map(row => row.querySelector('.letter')!.textContent)).toEqual(['A', 'B', 'C'])
+  })
+
+  it('shows a row\'s letter only while the map shows it; the rest get a plain dot', async () => {
+    await mount()
+    fireEvent.click(screen.getByText('Badge only the first'))
+    const shown = rows().map(row => row.querySelector('.letter')!)
+    expect(shown.map(l => l.textContent)).toEqual(['A', '', ''])
+    expect(shown.slice(1).every(l => l.classList.contains('dot'))).toBe(true)
   })
 
   it('pairs suite numbers with distinct phone and fax details and opens the chosen record', async () => {
@@ -266,21 +274,54 @@ it('starts distances from the middle of the answer when the points carry no town
 
 it('fits actual results and keeps the last camera for an empty answer even with an origin', () => {
   const { rows } = candidates(list, points, center, new Map())
-  const fitBounds = vi.fn()
-  const map = { getContainer: () => ({ clientHeight: 500, clientWidth: 750 }), fitBounds } as unknown as Parameters<typeof frame>[0]
+  const { map, jumpTo } = camera()
   frame(map, { rows, street: false, origin: center })
-  expect(fitBounds).toHaveBeenCalledOnce()
+  expect(jumpTo).toHaveBeenCalledOnce()
   frame(map, { rows: [], street: false, origin: center })
   frame(map, { rows: [], street: false, origin: null }, true)
-  expect(fitBounds).toHaveBeenCalledOnce()
+  expect(jumpTo).toHaveBeenCalledOnce()
+})
+
+/** A map that answers the fitted camera, at a zoom between two steps. */
+function camera(container: Partial<HTMLElement> = {}) {
+  const cameraForBounds = vi.fn(() => ({ center: { lng: 0, lat: 0 }, zoom: 12.37 }))
+  const jumpTo = vi.fn(), easeTo = vi.fn()
+  const map = { getContainer: () => ({ clientHeight: 500, clientWidth: 750, ...container }), cameraForBounds, jumpTo, easeTo, getZoom: () => 10 } as unknown as Parameters<typeof frame>[0]
+  return { map, cameraForBounds, jumpTo, easeTo }
+}
+
+it('fits at the zoom step the markers are laid out at, never between (rule 1 of the letters)', () => {
+  const { rows } = candidates(list, points, center, new Map())
+  const { map, jumpTo } = camera()
+  frame(map, { rows, street: false, origin: center })
+  expect(jumpTo.mock.lastCall![0]).toMatchObject({ zoom: 12 })
+})
+
+it('keeps the fitted offices clear of the map\'s own controls', () => {
+  const { rows } = candidates(list, points, center, new Map())
+  const holder = document.createElement('div')
+  const box = (left: number, top: number, width: number, height: number) =>
+    () => ({ left, top, width, height, right: left + width, bottom: top + height }) as DOMRect
+  const container = document.createElement('div')
+  container.getBoundingClientRect = box(0, 0, 750, 500)
+  holder.append(container)
+  for (const [name, b] of [['mx-from', box(14, 14, 217, 40)], ['mx-tools', box(694, 14, 42, 182)], ['mapx-credit', box(580, 470, 160, 20)]] as const) {
+    const el = document.createElement('div'); el.className = name; el.getBoundingClientRect = b; holder.append(el)
+  }
+  const { map, cameraForBounds } = camera({ parentElement: holder, getBoundingClientRect: container.getBoundingClientRect })
+  frame(map, { rows, street: false, origin: center })
+  const { padding } = (cameraForBounds.mock.lastCall as unknown[])[1] as { padding: { right: number; top: number; bottom: number } }
+  // The tools column is 56 px in from the right: a badge's half and a gap more.
+  expect(padding.right).toBe(56 + 20)
+  expect(padding.top).toBeGreaterThanOrEqual(54 + 20)
+  expect(padding.bottom).toBeGreaterThanOrEqual(30 + 20)
 })
 
 it('frames the offices, and shows a searched town\'s whole border only when it is close to their size (rule 9)', () => {
   const spread = points.map((p, i) => ({ ...p, lon: [0, .01, .02][i] }))
   const { rows } = candidates(list, spread, center, new Map())
-  const fitBounds = vi.fn()
-  const map = { getContainer: () => ({ clientHeight: 500, clientWidth: 750 }), fitBounds } as unknown as Parameters<typeof frame>[0]
-  const fitted = () => fitBounds.mock.lastCall![0] as [[number, number], [number, number]]
+  const { map, cameraForBounds } = camera()
+  const fitted = () => (cameraForBounds.mock.lastCall as unknown[])[0] as [[number, number], [number, number]]
   // The offices and the starting point (0, 0) fill 0 to 0.02 east and 0 to 0.04 north.
   const offices = boundsOf([...spread, { id: 0, ...center }])
   // A border many times their area runs off the edge: the offices are framed.
