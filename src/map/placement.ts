@@ -120,3 +120,18 @@ export function place({ width, height, left, zoom, origin, visible, obstacles, c
     return { pins, labels, town }
   }
 }
+
+/**
+ * The lines laid over the map, as boxes in the map's own pixels: the
+ * unplaced count, the no-streets line, and a notice floating over the map's
+ * corner. No badge or label is placed under them.
+ */
+export function linesOver(container: HTMLElement): Box[] {
+  const { left, top } = container.getBoundingClientRect()
+  const over = [container.parentElement?.querySelector('.mapx-unplaced'), container.parentElement?.querySelector('.mapx-outside'),
+    container.ownerDocument.querySelector('[data-notice-holder] [role="status"], [data-notice-holder] [role="alert"]')]
+  return over.flatMap(el => {
+    const b = el?.getBoundingClientRect()
+    return b?.width ? [{ x: b.left - left + b.width / 2, y: b.top - top + b.height / 2, width: b.width + 10, height: b.height + 10 }] : []
+  })
+}

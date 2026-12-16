@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { type Candidate, type Position, building } from './directory'
-import { place, type Box, type XY } from './placement'
+import { linesOver, place, type Box, type XY } from './placement'
 import { Icon } from './Icon'
 import { frame, type ViewBounds } from './view'
 import { useOutline } from './useOutline'
@@ -135,9 +135,7 @@ export default function Overlay({ map, scene, fitKey, styleVersion = 0 }: { map:
     if (b.width) obstacles.push({ x: b.left - start + b.width / 2, y: b.top - top + b.height / 2, width: b.width + 14, height: b.height + 12 })
   }
   obstacles.push({ x: width - 94, y: height - 12, width: 188, height: 24 })
-  const unplaced = container.parentElement?.querySelector('.mapx-unplaced')?.getBoundingClientRect()
-  if (unplaced) obstacles.push({ x: unplaced.left - start + unplaced.width / 2, y: unplaced.top - top + unplaced.height / 2,
-    width: unplaced.width + 10, height: unplaced.height + 10 })
+  obstacles.push(...linesOver(container))
   const visible = rows.flatMap(row => {
     if (!row.point) return []
     const { x, y } = project(row.point)
