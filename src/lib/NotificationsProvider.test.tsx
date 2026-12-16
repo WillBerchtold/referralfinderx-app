@@ -1,6 +1,7 @@
 import { afterEach, describe, it, expect, vi } from 'vitest'
 import { cleanup, render, waitFor } from '@testing-library/react'
 import { NotificationsProvider } from './NotificationsProvider'
+import { useNotifications } from './useNotifications'
 import type { AppNotification } from './types'
 
 afterEach(cleanup)
@@ -128,5 +129,22 @@ describe('NotificationsProvider phi_removed notice', () => {
         }),
       ),
     )
+  })
+})
+
+describe('NotificationsProvider in the sample', () => {
+  afterEach(() => { vi.unstubAllEnvs(); toastSpy.mockClear() })
+
+  it('pops nothing up while the bell keeps its count', async () => {
+    vi.stubEnv('MODE', 'sample')
+    listNotifications.mockResolvedValue([fieldNotice()])
+    let unread = -1
+    function Bell() {
+      unread = useNotifications().unread
+      return null
+    }
+    render(<NotificationsProvider><Bell /></NotificationsProvider>)
+    await waitFor(() => expect(unread).toBe(1))
+    expect(toastSpy).not.toHaveBeenCalled()
   })
 })

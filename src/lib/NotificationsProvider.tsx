@@ -300,7 +300,9 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       }
       const listed = new Set(pops.map((p) => p.key))
       for (const key of [...hushed.current]) if (!listed.has(key)) hushed.current.delete(key)
-      const visible = pops.filter((p) => !hushed.current.has(p.key)).slice(0, MAX_TOASTS)
+      // The sample (vite --mode sample) opens quietly: the bell keeps its
+      // count, and nothing pops up over the page a visitor came to see.
+      const visible = import.meta.env.MODE === 'sample' ? [] : pops.filter((p) => !hushed.current.has(p.key)).slice(0, MAX_TOASTS)
       const visibleKeys = new Set(visible.map((p) => p.key))
 
       // Anything we are showing that the server no longer lists is finished --
