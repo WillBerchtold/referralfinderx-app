@@ -9,7 +9,8 @@ const marks = {
   copy: 'M9 9h12v12H9zM5 15H3V3h12v2', list: 'M8 6h13M8 12h13M8 18h13M3 6h.1M3 12h.1M3 18h.1',
   map: 'm3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3ZM9 3v15M15 6v15',
   group: 'M3 20V7h11v13M8 7V3h13v17H2M7 11h3m-3 4h3m7-7h1m-1 4h1',
-  sort: 'M7 20V4L3 8m4-4 4 4m6-4v16l-4-4m4 4 4-4'
+  sort: 'M7 20V4L3 8m4-4 4 4m6-4v16l-4-4m4 4 4-4',
+  expand: 'M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7', shrink: 'M20 10h-6V4M4 14h6v6M14 10l7-7M10 14l-7 7'
 }
 
 export function Icon({ name, size = 18 }: { name: keyof typeof marks; size?: number }) {

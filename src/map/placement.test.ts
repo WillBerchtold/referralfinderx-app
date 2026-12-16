@@ -1,30 +1,135 @@
 import { describe, expect, it } from 'vitest'
-import { place, type Projected } from './placement'
-import { letterAt, type Candidate } from './directory'
+import { BADGE, DENSE, SAME_POINT, STREET_ZOOM, layout, worldOf, wrap, zoomStep } from './placement'
+import { candidates, letterAt, type Candidate } from './directory'
 
-/** `n` offices, each at its own street, spread over a small square around (cx, cy). */
-function crowd(n: number, cx: number, cy: number, spread: number): Projected[] {
+const measure = (text: string) => text.length * 7
+
+/** An office at a point, with a letter by its place in the list (A to Z, then none). */
+function office(i: number, lat: number, lon: number, street = `${100 + i} Main Street`): Candidate {
+  return {
+    office: { id: i + 1, provider_name: `Office ${i + 1}`, location: 'Milwaukee', address_line: `${street}, Milwaukee, WI` },
+    point: { id: i + 1, lat, lon, address: `${street}, Milwaukee, WI` },
+    letter: letterAt(i), distance: i,
+  } as unknown as Candidate
+}
+
+/** `n` offices on a spiral around a point, `spread` degrees across. */
+function crowd(n: number, spread: number, lat = 43.04, lon = -87.91) {
   return Array.from({ length: n }, (_, i) => {
-    const row = { office: { id: i + 1, provider_name: `Office ${i + 1}`, location: 'Milwaukee', street: `${100 + i} Main Street` }, letter: letterAt(i), distance: i } as unknown as Candidate
-    const a = i * 2.399
-    return { x: cx + Math.cos(a) * spread * Math.sqrt(i / n), y: cy + Math.sin(a) * spread * Math.sqrt(i / n), row }
+    const a = i * 2.399, r = spread * Math.sqrt(i / n) / 2
+    return office(i, lat + r * Math.sin(a), lon + r * Math.cos(a))
   })
 }
 
-const overlaps = (a: { u: number; v: number; w: number }, b: { u: number; v: number; w: number }) =>
-  Math.abs(a.u - b.u) * 2 < a.w + b.w && Math.abs(a.v - b.v) < 30
+describe('layout', () => {
+  it('puts every marker on its own office’s point: nothing is moved off it (rule 1)', () => {
+    const rows = crowd(34, .08)
+    for (const zoom of [10, 12, 14, 16]) {
+      const { markers } = layout({ rows, zoom, names: true, dense: false, measure })
+      for (const m of markers.filter(m => m.kind !== 'count')) {
+        expect(m.rows.some(r => r.point!.lat === m.point.lat && r.point!.lon === m.point.lon)).toBe(true)
+      }
+      // Every office is drawn, once.
+      expect(markers.flatMap(m => m.rows.map(r => r.office.id)).sort((a, b) => a - b)).toEqual(rows.map(r => r.office.id))
+    }
+  })
 
-describe('place', () => {
-  it('in a crowd with no room left, draws the rest as dots on their points: every office drawn, no badge on another', () => {
-    const visible = crowd(34, 187, 140, 45)
-    // A wall of obstacles leaves room for only a few badges.
-    const obstacles = [{ x: 187, y: 40, width: 375, height: 80 }, { x: 187, y: 240, width: 375, height: 80 }]
-    const { pins } = place({ width: 375, height: 280, left: 0, zoom: 14, radii: [], ppm: 30, visible, obstacles, names: true, measure: (t) => t.length * 7 })
-    expect(pins.flatMap(p => p.rows.map(r => r.office.id)).sort((a, b) => a - b)).toEqual(visible.map(v => v.row.office.id))
-    const dots = pins.filter(p => p.bare)
-    expect(dots.length).toBeGreaterThan(0)
-    for (const d of dots) expect([d.u, d.v, d.tag]).toEqual([d.x, d.y, ''])
-    const boxes = pins.filter(p => !p.bare).map(p => ({ u: p.u, v: p.v, w: p.cluster ? (p.rows.length + ' offices').length * 7 + 26 : 34 }))
-    for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) expect(overlaps(boxes[i], boxes[j])).toBe(false)
+  it('letters the first 26 only: past Z the list and the map show a plain dot, never a numeral (rule 3)', () => {
+    expect([0, 25, 26, 27, 999].map(letterAt)).toEqual(['A', 'Z', '', '', ''])
+    const rows = Array.from({ length: 30 }, (_, i) => office(i, 43 + i * .05, -87.9))
+    const { markers } = layout({ rows, zoom: 12, names: false, dense: false, measure })
+    const kind = (id: number) => markers.find(m => m.key === id)!
+    expect(kind(26).kind).toBe('badge')
+    expect(kind(26).letter).toBe('Z')
+    for (const id of [27, 28, 29, 30]) expect([kind(id).kind, kind(id).letter]).toEqual(['dot', ''])
+    expect(markers.some(m => /\d/.test(m.letter))).toBe(false)
+  })
+
+  it('gives an office with no point no letter, so the letters on the map run on without a gap', () => {
+    const offices = [1, 2, 3].map(id => ({ id, provider_name: `Office ${id}`, location: 'Milwaukee' })) as Candidate['office'][]
+    const points = [{ id: 1, lat: 43, lon: -87.9 }, { id: 3, lat: 43.01, lon: -87.9 }]
+    const { rows } = candidates(offices, points, { lat: 43, lon: -87.9 }, new Map())
+    expect(rows.map(r => r.letter)).toEqual(['A', '', 'B'])
+  })
+
+  it('when two badges would touch, keeps the badge for the one first by priority and makes the other a dot (rule 4)', () => {
+    // Two offices 10 pixels apart at zoom 12.
+    const a = worldOf({ lat: 43.04, lon: -87.91 }, 12)
+    const lonStep = 10 / (512 * 2 ** 12) * 360
+    const rows = [office(0, 43.04, -87.91), office(1, 43.04, -87.91 + lonStep)]
+    expect(worldOf(rows[1].point!, 12).x - a.x).toBeCloseTo(10, 0)
+    const kinds = (extra: object) => layout({ rows, zoom: 12, names: false, dense: false, measure, ...extra })
+      .markers.map(m => [m.key, m.kind]).sort()
+    // List order: A keeps its badge.
+    expect(kinds({})).toEqual([[1, 'badge'], [2, 'dot']])
+    // Hovered or focused beats list order; the open office beats both.
+    expect(kinds({ hot: 2 })).toEqual([[1, 'dot'], [2, 'badge']])
+    expect(kinds({ hot: 1, selected: 2 })).toEqual([[1, 'dot'], [2, 'badge']])
+  })
+
+  it('decides per zoom step, so panning and zooming within a step never change a marker (rule 4)', () => {
+    const rows = crowd(34, .08)
+    const at = (zoom: number) => layout({ rows, zoom, names: true, dense: false, measure }).markers
+      .map(m => [m.key, m.kind, m.label?.dx, m.label?.dy])
+    expect(zoomStep(12.2)).toBe(12)
+    expect(zoomStep(12.7)).toBe(12.5)
+    expect(at(12.01)).toEqual(at(12.49))
+    // Badges that do not touch at the step stay apart up to the next one: the map only grows.
+    const { markers } = layout({ rows, zoom: 12.49, names: false, dense: false, measure })
+    const badges = markers.filter(m => m.kind === 'badge').map(m => worldOf(m.point, 12.49))
+    for (let i = 0; i < badges.length; i++) for (let j = i + 1; j < badges.length; j++) {
+      expect(Math.hypot(badges[i].x - badges[j].x, badges[i].y - badges[j].y)).toBeGreaterThanOrEqual(BADGE)
+    }
+  })
+
+  it('draws offices at one address as one badge that lists them, at every zoom (rule 5)', () => {
+    const rows = [office(0, 43.04, -87.91, '770 North Market Street'), office(1, 43.04, -87.91, '770 North Market Street'),
+      office(2, 43.05, -87.91)]
+    rows[1].point!.address = '770 North Market Street, Suite 100, Milwaukee, WI'
+    for (const zoom of [11, 16]) {
+      const { markers } = layout({ rows, zoom, names: true, dense: false, measure })
+      expect(markers).toHaveLength(2)
+      const shared = markers.find(m => m.rows.length === 2)!
+      expect([shared.kind, shared.letter, shared.rows.map(r => r.office.id)]).toEqual(['badge', 'A', [1, 2]])
+    }
+  })
+
+  it('at street zoom, offices within a few pixels share one marker; at town zoom their dots may overlap (rule 5)', () => {
+    const lonStep = (SAME_POINT - 2) / (512 * 2 ** STREET_ZOOM) * 360
+    const rows = [office(0, 43.04, -87.91), office(1, 43.04, -87.91 + lonStep)]
+    expect(layout({ rows, zoom: STREET_ZOOM, names: false, dense: false, measure }).markers).toHaveLength(1)
+    expect(layout({ rows, zoom: 12, names: false, dense: false, measure }).markers).toHaveLength(2)
+  })
+
+  it('counts crowded places only when the map holds more offices than dots can show', () => {
+    const rows = crowd(DENSE + 50, 6)
+    const dense = layout({ rows, zoom: 5, names: false, dense: true, measure }).markers
+    const counts = dense.filter(m => m.kind === 'count')
+    expect(counts.length).toBeGreaterThan(0)
+    expect(dense.reduce((n, m) => n + m.rows.length, 0)).toBe(rows.length)
+    // No two counts overlap.
+    const xy = counts.map(c => ({ ...worldOf(c.point, 5), r: c.size / 2 }))
+    for (let i = 0; i < xy.length; i++) for (let j = i + 1; j < xy.length; j++) {
+      expect(Math.hypot(xy[i].x - xy[j].x, xy[i].y - xy[j].y)).toBeGreaterThanOrEqual(xy[i].r + xy[j].r)
+    }
+    expect(layout({ rows: rows.slice(0, 34), zoom: 12, names: false, dense: false, measure }).markers.some(m => m.kind === 'count')).toBe(false)
+  })
+
+  it('puts names beside badges where they cover no marker, a few at town zoom and nearly all at street zoom', () => {
+    const rows = crowd(26, .1)
+    const named = (zoom: number) => layout({ rows, zoom, names: true, dense: false, measure }).markers.filter(m => m.label).length
+    expect(named(11)).toBeLessThanOrEqual(6)
+    expect(named(16)).toBeGreaterThan(20)
+    expect(layout({ rows, zoom: 16, names: false, dense: false, measure }).markers.filter(m => m.label)).toHaveLength(0)
+    // The open office's name is always drawn, on its plate.
+    const open = layout({ rows, zoom: 11, names: false, dense: false, measure, selected: 5 }).markers.find(m => m.key === 5)!
+    expect(open.label?.plate).toBe(true)
+  })
+
+  it('wraps a long name onto two even lines, never cutting it', () => {
+    expect(wrap('Hallowmere Clinic', measure).lines).toEqual(['Hallowmere Clinic'])
+    const long = wrap('Larkhollow Gastroenterology Associates', measure)
+    expect(long.lines.join(' ')).toBe('Larkhollow Gastroenterology Associates')
+    expect(long.lines).toHaveLength(2)
   })
 })

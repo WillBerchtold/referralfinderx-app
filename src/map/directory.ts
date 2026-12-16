@@ -10,8 +10,9 @@ export interface Candidate {
   distance: number
 }
 
+/** A to Z for the first 26 offices; past Z an office has no letter, never a numeral. */
 export function letterAt(index: number): string {
-  return index < 26 ? String.fromCharCode(65 + index) : String(index + 1)
+  return index < 26 ? String.fromCharCode(65 + index) : ''
 }
 
 const radians = Math.PI / 180
@@ -58,7 +59,8 @@ export function candidates(offices: Office[], points: OfficePoint[], origin: Pos
   })
   const next = new Map(letters)
   for (const row of order(rows, 'distance')) {
-    if (!row.letter) {
+    // An office not on the map gets no letter: there is nothing to point at.
+    if (!next.has(row.office.id) && row.point) {
       row.letter = letterAt(next.size)
       next.set(row.office.id, row.letter)
     }

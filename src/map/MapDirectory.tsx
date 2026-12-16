@@ -13,7 +13,7 @@ import { candidates, formatted, inArea, miles, order, street, type Candidate, ty
 import { RADII, useMapHash } from './hashState'
 import { Icon } from './Icon'
 import MapStage from './MapStage'
-import { CAPPED_RINGS, MIDDLE_NOTE, WIDE_NOTE, cappedLine } from './words'
+import { CAPPED_RINGS, MIDDLE_NOTE, NOT_ON_MAP, WIDE_NOTE, cappedLine, unplacedLine } from './words'
 import { OfficeCard, Status, SuitePicker, Telephone } from './OfficeCard'
 import type { Scene } from './Overlay'
 import type { MapPins } from './useMapPins'
@@ -69,32 +69,38 @@ function MiddleNote({ wide, onTown }: { wide: boolean; onTown: () => void }) {
     : <>Distances are from the middle of these results. {town}<span className="mx-drag">, or drag the point,</span> to measure from there.</>
 }
 
-function Result({ row, hot, town, hover, open }: {
+function Result({ row, hot, town, hover, open, current, mapped }: {
   row: Candidate
   hot: boolean
   town: string
   hover: (id: number | null) => void
   open: (rows: Candidate[], trigger: HTMLElement) => void
+  /** The one row the Tab key reaches; arrows move it (MapDirectory). */
+  current: boolean
+  /** A map is drawn: an office with no point says so. */
+  mapped: boolean
 }) {
   const { office, distance, letter } = row
   const address = street(row).split(', ' + office.location)[0].replace(', Suite ', ' · Ste ')
   return <div className={'row' + (hot ? ' hot' : '')} data-row={office.id}
     onMouseEnter={() => hover(office.id)} onMouseLeave={() => hover(null)}
     onFocus={() => hover(office.id)} onBlur={() => hover(null)}>
-    <span className="letter" aria-hidden="true">{letter}</span>
+    <span className={'letter' + (letter ? '' : row.point ? ' dot' : ' none')} aria-hidden="true">{letter}</span>
     <div className="detail">
       <div className="name">
         <div className="identity">
-          <button aria-label={letter + ', ' + office.provider_name} onClick={e => open([row], e.currentTarget)}><b>{office.provider_name}</b></button>
+          <button tabIndex={current ? 0 : -1} aria-label={(letter ? letter + ', ' : '') + office.provider_name}
+            onClick={e => open([row], e.currentTarget)}><b>{office.provider_name}</b></button>
           <span className="specialty">{office.specialty}</span>
           {!town && <span className="town">{office.location}</span>}
         </div>
-        {Number.isFinite(distance) && <span className="dist" title="Straight-line miles">{distance.toFixed(1)} mi</span>}
+        {Number.isFinite(distance) ? <span className="dist" title="Straight-line miles">{distance.toFixed(1)} mi</span>
+          : mapped && !row.point && <span className="dist off">{NOT_ON_MAP}</span>}
       </div>
       <div className="addr">{[address, office.location].filter(Boolean).join(' · ')}</div>
       <div className="line">
         <span className="fax">Fax <strong>{formatted(office.fax)}</strong></span>
-        <span className="phone"><span className="caption">Phone </span><Telephone number={office.phone} /></span>
+        <span className="phone"><span className="caption">Phone </span><Telephone number={office.phone} tabIndex={-1} /></span>
         <Status row={row} compact />
       </div>
     </div>
@@ -105,6 +111,7 @@ export default function MapDirectory(props: Props) {
   const { offices, pins, active, pending, town, session } = props
   const [sort, setSort] = useState<Sort>('distance')
   const [list, setList] = useState(false)
+  const [expanded, setExpanded] = useState(false)
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [custom, setCustom] = useState<Position | null>(null)
   const [preview, setPreview] = useState<Position | null>(null)
@@ -115,6 +122,8 @@ export default function MapDirectory(props: Props) {
   const capped = props.active && props.total > props.offices.length
   const area = capped ? null : chosenArea
   const [hot, setHot] = useState<number | null>(null)
+  // The results are one stop for the Tab key: this row's. Arrows move it.
+  const [cursor, setCursor] = useState<number | null>(null)
   // The radius and the open card live in the address's fragment, so Back
   // closes a card and a reload keeps both (hashState.ts).
   const [hash, setHash, pushedCard] = useMapHash()
@@ -255,7 +264,7 @@ export default function MapDirectory(props: Props) {
   }
   const scene: Scene = {
     rows, selected, town, outlines: props.outlines, pending: !ready, suites: chosen.length > 1 ? chosen : undefined, street: zoomed, origin: preview ?? origin,
-    from, radius, hot, custom: !!custom, note, capped,
+    from, radius, hot, custom: !!custom, note, capped, expanded, onExpand: setExpanded,
     onArea: box => { props.onBrowse(); setArea(box); if (open) setSelection([]) },
     onRadius: changeRadius,
     onOpen: show, onHover: hover, onMove(point, moving) {
@@ -272,10 +281,20 @@ export default function MapDirectory(props: Props) {
   ]
   const drop = alternatives.find(a => a.count > 0) ?? (!radius && !area ? props.drop : undefined)
   const projected = rows.flatMap(r => r.point ? [r.point] : [])
-  const visiblePins = { ...pins, key: lastKey, points: projected, // Past the cap a row can miss its pin only because the pins are a
-    // different thousand: the capped line says what the page holds instead.
-    unplaced: ready && !capped ? rows.length - projected.length : 0 }
-  return <div ref={root} className={['mx', props.theme, list && 'list', open && 'detailOpen'].filter(Boolean).join(' ')}
+  // Past the cap a row can miss its pin only because the pins are a
+  // different thousand: the capped line says what the page holds instead.
+  const unplaced = ready && !capped && pins.status !== 'nomap' && pins.status !== 'error' ? rows.length - projected.length : 0
+  const visiblePins = { ...pins, key: lastKey, points: projected }
+  const current = rows.some(r => r.office.id === cursor) ? cursor : rows[0]?.office.id
+  function move(e: React.KeyboardEvent) {
+    const at = rows.findIndex(r => r.office.id === current)
+    const next = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: rows.length - 1 }[e.key]
+    if (next === undefined || !rows[next] || at < 0) return
+    e.preventDefault()
+    setCursor(rows[next].office.id)
+    root.current?.querySelector<HTMLElement>('[data-row="' + rows[next].office.id + '"] .name button')?.focus()
+  }
+  return <div ref={root} className={['mx', props.theme, list && 'list', expanded && 'expanded', open && 'detailOpen'].filter(Boolean).join(' ')}
     onKeyDown={e => {
       if (e.defaultPrevented) return
       if (filtersOpen && e.key === 'Escape') {
@@ -299,11 +318,13 @@ export default function MapDirectory(props: Props) {
         }}>Skip to map controls</button>
         <button className="mx-filter" ref={filterButton} aria-expanded={filtersOpen}
           onClick={() => setFiltersOpen(!filtersOpen)}><Icon name="tune" />Filters</button>
-        <div className="mx-intake" inert={filtersOpen} aria-hidden={filtersOpen}>{props.intakeToggle}</div>
-        {chips.length > 0 && <div className="mx-chips">
-          {chips.map(c => <button key={c.key} className="chip" onClick={c.onRemove} aria-label={'Remove ' + c.label}>
-            {c.label}<Icon size={14} name="x" /></button>)}
-        </div>}
+        <div className="mx-also">
+          <div className="mx-intake" inert={filtersOpen} aria-hidden={filtersOpen}>{props.intakeToggle}</div>
+          {chips.length > 0 && <div className="mx-chips">
+            {chips.map(c => <button key={c.key} className="chip" onClick={c.onRemove} aria-label={'Remove ' + c.label}>
+              {c.label}<Icon size={14} name="x" /></button>)}
+          </div>}
+        </div>
         <p className="mx-distance">{origin && 'Straight-line miles from ' + from}</p>
         {props.notice}
       </header>
@@ -324,7 +345,8 @@ export default function MapDirectory(props: Props) {
       <section className="mx-results" data-tour="results" hidden={open}>
         <div className="mx-summary">
           <h1 aria-live="polite" data-tour="result-count">{!active ? 'Find an office' : pending && !offices.length ? 'Searching…' :
-            rows.length + (rows.length === 1 ? ' office' : ' offices')}</h1>
+            rows.length + (rows.length === 1 ? ' office' : ' offices')}{active && unplaced > 0 && !(pending && !offices.length) &&
+            <span className="mx-unplaced">, {unplacedLine(unplaced)}</span>}</h1>
           {active && <label className="mx-sort"><Icon name="sort" size={15} />
             <select value={sort} aria-label="Sort by" title="Nearest uses straight-line miles" onChange={e => setSort(e.target.value as Sort)}>
               <option value="distance">Nearest first</option><option value="name">Name</option><option value="taking">Taking first</option>
@@ -333,11 +355,15 @@ export default function MapDirectory(props: Props) {
         </div>
         <p className="mx-note" role="status">{capped && !pending ? cappedLine(offices.length, props.total)
           : middle && rows.length > 0 && <MiddleNote wide={middle.wide} onTown={chooseTown} />}</p>
-        <div className="mx-rows" key={session}>
+        <div className="mx-rows" key={session} onKeyDown={move} onFocus={e => {
+          const id = Number((e.target as HTMLElement).closest('[data-row]')?.getAttribute('data-row'))
+          if (id) setCursor(id)
+        }}>
           {!active ? <p className="empty">Type a name or choose a specialty, town or plan in Filters.</p> :
             rows.length === 0 && !pending ? <div className="empty">No offices match these filters.
               {drop && <button onClick={drop.onDrop}>Remove {drop.label} · {drop.count} {drop.count === 1 ? 'office' : 'offices'}</button>}
-            </div> : rows.map(row => <Result key={row.office.id} row={row} town={town} hot={hot === row.office.id} hover={setHot} open={show} />)}
+            </div> : rows.map(row => <Result key={row.office.id} row={row} town={town} hot={hot === row.office.id} hover={setHot} open={show}
+              current={row.office.id === current} mapped={pins.status !== 'nomap' && pins.status !== 'error'} />)}
         </div>
       </section>
       {open && <section className="mx-card" aria-label="Office details">

@@ -1,134 +1,262 @@
-import { building, type Candidate } from './directory'
+import { building, type Candidate, type Position } from './directory'
 
 export interface XY { x: number; y: number }
 export interface Box extends XY { width: number; height: number }
-export interface Projected extends XY { row: Candidate }
-export interface Group extends XY { rows: Candidate[] }
+
+/** Marker diameters in pixels: a lettered badge, a plain dot, the open office. */
+export const BADGE = 24
+export const DOT = 10
+export const SELECTED = 30
+/** Past this many offices in view, crowded places are counted, not dotted. */
+export const DENSE = 200
+/** Offices closer than this (pixels) at street zoom share one marker. */
+export const SAME_POINT = 6
+/** From this zoom on, offices closer than SAME_POINT share one marker. */
+export const STREET_ZOOM = 14
+const CELL = 56
+const LINE = 15
+const WRAP = 180
+
+/** The zoom step decisions are made at: they change per half zoom level, never per frame. */
+export function zoomStep(zoom: number) {
+  return Math.floor(zoom * 2) / 2
+}
+
+/** A point in Web Mercator pixels at `zoom` (512-pixel tiles, as the map draws them). */
+export function worldOf(p: Position, zoom: number): XY {
+  const scale = 512 * 2 ** zoom
+  const sin = Math.sin(Math.max(-85, Math.min(85, p.lat)) * Math.PI / 180)
+  return { x: (p.lon + 180) / 360 * scale, y: (.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * scale }
+}
 
 export function sameBuilding(a: Candidate, b: Candidate) {
   const street = building(a)
   return Boolean(street && street === building(b) && a.office.location === b.office.location)
 }
 
-export function groupPins(visible: Projected[], threshold: number, selected?: number) {
-  const groups: Group[] = []
-  for (const { x, y, row } of visible) {
-    const group = groups.find(g => sameBuilding(g.rows[0], row) ||
-      (g.rows[0].office.id !== selected && row.office.id !== selected && Math.hypot(g.x - x, g.y - y) < threshold))
-    if (group) {
-      group.rows.push(row)
-      group.x += (x - group.x) / group.rows.length
-      group.y += (y - group.y) / group.rows.length
-    } else groups.push({ x, y, rows: [row] })
-  }
-  return groups
+/** Whether a row has one of the 26 letters. Past Z an office has none. */
+export function lettered(row: Candidate) {
+  return /^[A-Z]$/.test(row.letter)
 }
 
-interface Placement {
+export interface Label {
+  /** The label's center, from the marker's point, in pixels. */
+  dx: number
+  dy: number
+  lines: string[]
   width: number
   height: number
-  left: number
-  zoom: number
-  origin?: XY
-  visible: Projected[]
-  obstacles: Box[]
-  city?: XY & { name: string }
-  radii: number[]
-  ppm: number
-  selected?: number
-  names: boolean
-  measure: (value: string) => number
+  /** The open or hovered office: drawn on a solid plate. */
+  plate: boolean
 }
 
-// All boxes use canvas pixels, with their centers as anchors.
-export function place({ width, height, left, zoom, origin, visible, obstacles, city, radii, ppm, selected, names, measure }: Placement) {
-  const small = width - left < 480
-  const region = zoom < 9.2
-  return attempt(region ? 54 : small ? 38 : 23)
+export interface Marker {
+  key: number
+  /** The offices drawn by this marker, in list order. More than one: they share a point. */
+  rows: Candidate[]
+  point: Position
+  kind: 'badge' | 'dot' | 'count'
+  letter: string
+  size: number
+  active: boolean
+  hot: boolean
+  label?: Label
+}
 
-  function attempt(threshold: number) {
-    const taken = [...obstacles]
-    const free = (x: number, y: number, w: number, h: number) =>
-      x - w / 2 > left && x + w / 2 < width && y - h / 2 > 0 && y + h / 2 < height &&
-      !taken.some(b => Math.abs(b.x - x) * 2 < b.width + w && Math.abs(b.y - y) * 2 < b.height + h)
-    if (origin) taken.push({ ...origin, width: 42, height: 42 })
-    const groups = groupPins(visible, threshold, selected)
-    let town: XY | undefined
-    if (city && !region && zoom < 14.4 && !(small && selected)) {
-      const w = measure(city.name) * (small ? 1.65 : 2.25) + 14
-      const h = small ? 30 : 36
-      for (const [dx, dy] of [[0, 0], [0, 40], [0, -43], [0, 74], [0, -84], [-85, 18], [86, 20], [-105, 45]]) {
-        const x = city.x + dx, y = city.y + dy
-        if (!free(x, y, w, h)) continue
-        town = { x, y }
-        taken.push({ ...town, width: w, height: h })
-        break
+export interface Layout {
+  markers: Marker[]
+  /** The searched town's name, from its point, or nothing when it has no free spot. */
+  city?: { dx: number; dy: number; width: number; height: number }
+}
+
+interface LayoutInput {
+  /** Offices with a point, in list order. */
+  rows: Candidate[]
+  zoom: number
+  selected?: number
+  hot?: number | null
+  names: boolean
+  /** Many more offices in view than dots can show: crowded places are counted. */
+  dense: boolean
+  origin?: Position | null
+  city?: Position & { name: string }
+  measure: (value: string, font?: string) => number
+}
+
+export const NAME_FONT = '600 12.5px "Familjen Grotesk", sans-serif'
+export const CITY_FONT = '500 17px "Familjen Grotesk", sans-serif'
+
+/** A whole name on one line, or on two split at the space that keeps them most even. */
+export function wrap(name: string, measure: (value: string, font?: string) => number) {
+  const whole = measure(name, NAME_FONT)
+  if (whole <= WRAP) return { lines: [name], width: Math.ceil(whole) }
+  let best = { lines: [name], width: Math.ceil(whole) }
+  for (let i = name.indexOf(' '); i > 0; i = name.indexOf(' ', i + 1)) {
+    const lines = [name.slice(0, i), name.slice(i + 1)]
+    const width = Math.ceil(Math.max(...lines.map(l => measure(l, NAME_FONT))))
+    if (width < best.width) best = { lines, width }
+  }
+  return best
+}
+
+const hits = (a: Box, b: Box) => Math.abs(a.x - b.x) * 2 < a.width + b.width && Math.abs(a.y - b.y) * 2 < a.height + b.height
+
+/**
+ * Which office gets which marker, where names go, and where the town's name
+ * goes. Every marker sits on its own office's point: nothing is moved off it.
+ *
+ * Decided in map pixels at the zoom step (`zoomStep`), so panning never
+ * changes the answer; the map only scales between steps, and only up, so
+ * what is apart at the step stays apart until the next one.
+ *
+ *  - Offices at one address, or within SAME_POINT at street zoom, share one
+ *    marker that lists them.
+ *  - The 26 lettered offices get badges; when two badges would touch, the
+ *    one first by priority keeps it (open, then hovered, then list order)
+ *    and the other is a dot. Offices past Z are dots. A hovered dot is raised.
+ *  - With DENSE offices in view, the dots are counted per cell instead.
+ *  - Names sit beside badges where they cover no marker or other name:
+ *    a few at town zoom, nearly all at street zoom.
+ */
+export function layout({ rows, zoom, selected, hot, names, dense, origin, city, measure }: LayoutInput): Layout {
+  const step = zoomStep(zoom)
+  const at = (p: Position) => worldOf(p, step)
+  const rank = (row: Candidate) => row.office.id === selected ? 0 : row.office.id === hot ? 1 : 2
+
+  // Offices at one point.
+  const groups: { rows: Candidate[]; xy: XY }[] = []
+  const byBuilding = new Map<string, number>()
+  for (const row of rows) {
+    if (!row.point) continue
+    const xy = at(row.point)
+    const key = building(row) && building(row) + '|' + row.office.location
+    let index = key ? byBuilding.get(key) : undefined
+    if (index === undefined && step >= STREET_ZOOM) {
+      const near = groups.findIndex(g => Math.hypot(g.xy.x - xy.x, g.xy.y - xy.y) < SAME_POINT)
+      if (near >= 0) index = near
+    }
+    if (index === undefined) {
+      index = groups.push({ rows: [row], xy }) - 1
+    } else groups[index].rows.push(row)
+    if (key && !byBuilding.has(key)) byBuilding.set(key, index)
+  }
+
+  const order = groups.map((g, i) => ({ ...g, i, rank: Math.min(...g.rows.map(rank)) }))
+    .sort((a, b) => a.rank - b.rank || a.i - b.i)
+  const placed: (Box & { r: number })[] = []
+  const markers: Marker[] = []
+  const counted: typeof order = []
+  for (const g of order) {
+    const first = g.rows.find(r => r.office.id === selected) ?? g.rows.find(r => r.office.id === hot) ?? g.rows[0]
+    const active = g.rows.some(r => r.office.id === selected)
+    const raised = g.rows.some(r => r.office.id === hot)
+    const letter = g.rows.find(lettered)?.letter ?? ''
+    const size = active ? SELECTED : BADGE
+    const free = !placed.some(p => Math.hypot(p.x - g.xy.x, p.y - g.xy.y) < (p.r + size) / 2 + 2)
+    const base = { key: first.office.id, rows: g.rows, point: first.point!, letter, active, hot: raised }
+    // Crowded: all but the open and hovered office go to the cells below.
+    if (dense && !active && !raised) counted.push(g)
+    else if ((active || raised || letter) && (free || active)) {
+      placed.push({ ...g.xy, width: size, height: size, r: size })
+      markers.push({ ...base, kind: 'badge', size })
+    } else markers.push({ ...base, kind: 'dot', letter: '', size: DOT })
+  }
+
+  // Crowded places: one count per cell, at the middle of its offices. An
+  // office alone in its cell keeps its badge, or its dot.
+  const cells = new Map<string, typeof order>()
+  for (const g of counted) {
+    const key = Math.floor(g.xy.x / CELL) + ':' + Math.floor(g.xy.y / CELL)
+    cells.set(key, [...cells.get(key) ?? [], g])
+  }
+  const counts: Candidate[][] = []
+  for (const members of cells.values()) {
+    const all = members.flatMap(m => m.rows)
+    if (members.length === 1) {
+      const g = members[0], letter = g.rows.find(lettered)?.letter ?? ''
+      const free = !placed.some(p => Math.hypot(p.x - g.xy.x, p.y - g.xy.y) < (p.r + BADGE) / 2 + 2)
+      if (letter && free) placed.push({ ...g.xy, width: BADGE, height: BADGE, r: BADGE })
+      markers.push({ key: all[0].office.id, rows: all, point: all[0].point!, kind: letter && free ? 'badge' : 'dot',
+        letter: free ? letter : '', size: letter && free ? BADGE : DOT, active: false, hot: false })
+      continue
+    }
+    counts.push(all)
+  }
+  // Counts that would overlap become one.
+  const countAt = (all: Candidate[]) => {
+    const lat = all.reduce((s, r) => s + r.point!.lat, 0) / all.length
+    const lon = all.reduce((s, r) => s + r.point!.lon, 0) / all.length
+    return { point: { lat, lon }, xy: at({ lat, lon }), size: Math.round(Math.min(46, 26 + 4 * Math.log2(all.length))) }
+  }
+  for (let merged = true; merged;) {
+    merged = false
+    for (let i = 0; i < counts.length && !merged; i++) for (let j = i + 1; j < counts.length && !merged; j++) {
+      const a = countAt(counts[i]), b = countAt(counts[j])
+      if (Math.hypot(a.xy.x - b.xy.x, a.xy.y - b.xy.y) < (a.size + b.size) / 2 + 4) {
+        counts[i] = [...counts[i], ...counts[j]]
+        counts.splice(j, 1)
+        merged = true
       }
     }
-    const labels = radii.flatMap(radius => {
-      if (!origin) return []
-      for (const angle of [-.18, -.38, -.65, .54, 2.63, 3.64, 1.55, -1.4, ...Array.from({ length: 32 }, (_, i) => i * Math.PI / 16)]) {
-        const x = origin.x + radius * ppm * Math.cos(angle)
-        const y = origin.y + radius * ppm * Math.sin(angle)
-        if (!free(x, y, 46, 30)) continue
-        if (groups.some(g => Math.abs(x - g.x) < 20 && Math.abs(y - g.y) < 15)) continue
-        taken.push({ x, y, width: 50, height: 32 })
-        return [{ x, y, radius }]
-      }
-      return []
-    })
-
-    const pins = groups.flatMap(group => {
-      const { x, y, rows } = group
-      const first = rows[0]
-      const active = selected === first.office.id
-      const stack = !active && rows.length > 1 && rows.every(row => sameBuilding(first, row))
-      const cluster = !active && rows.length > 1 && !stack
-      const badge = stack ? 60 : cluster ? Math.ceil(measure(rows.length + ' offices')) + 26 : first.letter.length > 2 ? 46 : 34
-      // A label is a whole name or a whole shared street. If neither fits,
-      // the identifier alone links the point to its row.
-      const name = stack ? building(first) : cluster || region && !active ? '' : first.office.provider_name
-      const options: [number, number, number, string][] = []
-      if ((names || active) && name && (!small || active || (!selected && (groups.length <= 6 || /^[A-C]$/.test(first.letter))))) {
-        const w = Math.ceil(measure(name)) + badge + 19
-        if (active && small) options.push([x + w / 2 - 17, y, w, name])
-        for (const [dx, dy] of [[0, -34], [0, 34], [w / 2 + 10, 0], [-w / 2 - 10, 0], [w / 2 - 17, -32], [17 - w / 2, -32]]) {
-          options.push([x + dx, y + dy, w, name])
-        }
-      }
-      for (const [dx, dy] of [[0, 0], [0, -33], [0, 33], [35, 0], [-35, 0]]) options.push([x + dx, y + dy, badge, ''])
-      let choice = options.find(([u, v, w]) => free(u, v, w + 7, 42) &&
-        !groups.some(g => g !== group && Math.abs(g.x - u) < w / 2 + 11 && Math.abs(g.y - v) < 27))
-      for (let r = 40; r < 190 && !choice; r += 15) {
-        for (let i = 0; i < 16; i++) {
-          const u = x + r * Math.cos(i * Math.PI / 8), v = y + r * Math.sin(i * Math.PI / 8)
-          if (free(u, v, badge + 6, 42)) { choice = [u, v, badge, '']; break }
-        }
-      }
-      // No free slot anywhere near: the office is drawn as a small dot on its
-      // own point, so it is never dropped from the map unseen and no badge is
-      // drawn over another. Its letter stays in the list.
-      if (!choice) {
-        taken.push({ x, y, width: 14, height: 14 })
-        return [{ ...group, u: x, v: y, stack, cluster, active, tag: '', bare: true }]
-      }
-      const [u, v, w, tag] = choice
-      taken.push({ x: u, y: v, width: w + 5, height: 41 }, { x, y, width: 14, height: 14 })
-      return [{ ...group, u, v, stack, cluster, active, tag, bare: false }]
-    })
-
-    return { pins, labels, town }
   }
+  for (const all of counts) {
+    const { point, size } = countAt(all)
+    markers.push({ key: all[0].office.id, rows: all, point, kind: 'count', letter: '', size, active: false, hot: false })
+  }
+
+  // What names may not cover, in map pixels: every marker and the starting point.
+  const taken: Box[] = markers.map(m => ({ ...at(m.point), width: m.size + 4, height: m.size + 4 }))
+  if (origin) taken.push({ ...at(origin), width: 22, height: 22 })
+
+  let cityBox: Layout['city']
+  if (city) {
+    const width = Math.ceil(measure(city.name, CITY_FONT)) + 8, height = 24
+    const c = at(city)
+    for (const [dx, dy] of [[0, 0], [0, 30], [0, -30], [0, 56], [0, -56], [-width / 2 - 30, 0], [width / 2 + 30, 0]]) {
+      const box = { x: c.x + dx, y: c.y + dy, width, height }
+      if (taken.some(t => hits(t, box))) continue
+      taken.push(box)
+      cityBox = { dx, dy, width, height }
+      break
+    }
+  }
+
+  // A few names at town zoom, nearly all at street zoom.
+  let budget = step < 11 ? 4 : step < 12.5 ? 6 : step < STREET_ZOOM ? 10 : Infinity
+  for (const m of markers) {
+    if (m.kind !== 'badge') continue
+    const plate = m.active || m.hot
+    if (!plate && (!names || budget <= 0)) continue
+    const row = m.rows.length > 1 && !plate ? undefined : m.rows.find(r => r.office.id === (m.active ? selected : hot)) ?? m.rows[0]
+    const name = row ? row.office.provider_name : m.rows.length + ' offices at ' + building(m.rows[0])
+    const { lines, width: w } = wrap(name, measure)
+    const width = w + (plate ? 16 : 4), height = lines.length * LINE + (plate ? 8 : 2)
+    const p = at(m.point), r = m.size / 2 + 4
+    for (const [dx, dy] of [[r + width / 2, 0], [-r - width / 2, 0], [0, -r - height / 2], [0, r + height / 2]]) {
+      const box = { x: p.x + dx, y: p.y + dy, width, height }
+      if (!plate && taken.some(t => hits(t, box))) continue
+      taken.push(box)
+      m.label = { dx, dy, lines, width, height, plate }
+      if (!plate) budget--
+      break
+    }
+  }
+  return { markers, city: cityBox }
+}
+
+/** Whether a box in the map's pixels is wholly inside the map and clear of every obstacle. */
+export function clear(box: Box, width: number, height: number, obstacles: Box[]) {
+  return box.x - box.width / 2 >= 0 && box.x + box.width / 2 <= width && box.y - box.height / 2 >= 0 &&
+    box.y + box.height / 2 <= height && !obstacles.some(o => hits(o, box))
 }
 
 /**
  * The lines laid over the map, as boxes in the map's own pixels: the
- * unplaced count, the no-streets line, and a notice floating over the map's
- * corner. No badge or label is placed under them.
+ * no-streets line and a notice over the map. No name is drawn under them.
  */
 export function linesOver(container: HTMLElement): Box[] {
   const { left, top } = container.getBoundingClientRect()
-  const over = [container.parentElement?.querySelector('.mapx-unplaced'), container.parentElement?.querySelector('.mapx-outside'),
+  const over = [container.parentElement?.querySelector('.mapx-outside'),
     container.ownerDocument.querySelector('[data-notice-holder] [role="status"], [data-notice-holder] [role="alert"]')]
   return over.flatMap(el => {
     const b = el?.getBoundingClientRect()

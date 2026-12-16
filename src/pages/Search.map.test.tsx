@@ -220,7 +220,9 @@ describe('Search with the map', () => {
     fireEvent.click(taking(true))
     await waitFor(() => expect(countLine()).toBe('31 offices'))
     expect(document.querySelector('[data-row="' + first + '"] .letter')).toHaveTextContent('A')
-    expect(labels()).toContain('31')
+    // Past Z an office has no letter: never a numeral.
+    expect(labels()).toContain('Z')
+    expect(labels().some(l => /\d/.test(l ?? ''))).toBe(false)
     fireEvent.click(screen.getByRole('button', { name: 'Back to directory' }))
     await screen.findByRole('button', { name: 'Show map' })
     expect(taking(false)).toBeVisible()
@@ -232,7 +234,7 @@ describe('Search with the map', () => {
     fireEvent.click(remove)
     await waitFor(() => expect(countLine()).toBe('40 offices'))
     await waitFor(() => expect(labels().slice(0, 3)).toEqual(['A', 'B', 'C']))
-    expect(labels().slice(-1)).toEqual(['40'])
+    expect(labels().slice(-1)).toEqual([''])
     expect(screen.getByRole('region', { name: 'Map showing 40 offices' })).toBeVisible()
   })
 
@@ -272,16 +274,14 @@ describe('Search with the map', () => {
     expect(pointsCall()[0]).toEqual(withoutOrder(listCall()))
   })
 
-  it('keeps the list’s count, which equals the pins’ total; the unplaced offices get one line on the map', async () => {
+  it('keeps the list’s count, which equals the pins’ total; the unplaced offices are counted beside it', async () => {
     renderSearch()
     await waitFor(() => expect(countLine()).toMatch(/\d/))
     const withMap = countLine()
     const answer = await api.listOfficePoints.mock.results[0].value as { total: number; points: unknown[]; unplaced: number }
     expect(withMap).toContain(`${answer.total} offices`)
     expect(answer.unplaced).toBeGreaterThan(0)
-    expect(await screen.findByText(
-      answer.unplaced === 1 ? '1 office in the list isn’t on the map yet.' : `${answer.unplaced} offices in the list aren’t on the map yet.`,
-    )).toBeInTheDocument()
+    expect(await screen.findByText(`, ${answer.unplaced} not on the map`)).toBeInTheDocument()
     expect(screen.getByRole('region', { name: `Map showing ${answer.points.length} offices` })).toBeInTheDocument()
     cleanup()
     profileRef.current = { ...PERSON, map_view: false }

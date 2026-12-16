@@ -5,9 +5,8 @@ import { offices } from '../dev/fixtureData'
 import type { MapPanelProps } from './MapPanel'
 import MapDirectory from './MapDirectory'
 import { CAPPED_RINGS, MIDDLE_NOTE, WIDE_NOTE, cappedLine } from './words'
-import { groupPins, place } from './placement'
-import { candidates, letterAt } from './directory'
-import { frame } from './view'
+import { candidates } from './directory'
+import { boundsOf, frame } from './view'
 
 vi.mock('./webgl', () => ({ webglSupported: () => true }))
 vi.mock('./engine', () => ({ loadMapEngine: async () => ({}) }))
@@ -18,6 +17,7 @@ vi.mock('./MapPanel', () => ({
     <button onPointerMove={() => scene.onMove({ lat: .04, lon: 0 }, true)}
       onPointerUp={() => scene.onMove({ lat: .04, lon: 0 }, false)}>Origin</button>
     <button onClick={e => scene.onOpen(scene.rows.slice(0, 2), e.currentTarget)}>Two suites</button>
+    <output data-testid="hot">{String(scene.hot)}</output>
   </>,
 }))
 
@@ -58,6 +58,40 @@ function Where() {
   return <output data-testid="where">{location.hash}</output>
 }
 
+describe('the keyboard (rule 17)', () => {
+  it('reaches the results in one stop; arrows move through the rows, light the marker, and Enter opens the card', async () => {
+    await mount()
+    const buttons = () => rows().map(row => row.querySelector<HTMLButtonElement>('.name button')!)
+    // One tab stop for the list: the first row's name. Nothing else in a row is reached by Tab.
+    expect(buttons().map(b => b.tabIndex)).toEqual([0, -1, -1])
+    for (const link of document.querySelectorAll('.mx-rows a')) expect((link as HTMLElement).tabIndex).toBe(-1)
+    buttons()[0].focus()
+    fireEvent.keyDown(buttons()[0], { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(buttons()[1])
+    expect(buttons().map(b => b.tabIndex)).toEqual([-1, 0, -1])
+    expect(rows()[1]).toHaveClass('hot')
+    expect(screen.getByTestId('hot')).toHaveTextContent(String(list[1].id))
+    fireEvent.keyDown(buttons()[1], { key: 'End' })
+    expect(document.activeElement).toBe(buttons()[2])
+    fireEvent.keyDown(buttons()[2], { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(buttons()[2])
+    fireEvent.keyDown(buttons()[2], { key: 'Home' })
+    expect(document.activeElement).toBe(buttons()[0])
+    // Enter on a focused button is a click: it opens the card.
+    fireEvent.click(document.activeElement!)
+    expect(screen.getByRole('heading', { name: list[0].provider_name })).toBeVisible()
+  })
+
+  it('puts the map\'s controls next after the results, with the skip button kept', async () => {
+    await mount()
+    const tabbable = [...document.querySelectorAll<HTMLElement>('.mx button, .mx a, .mx select, .mx input')]
+      .filter(el => el.tabIndex >= 0 && !(el as HTMLButtonElement).disabled)
+    const list = tabbable.indexOf(rows()[0].querySelector('.name button')!)
+    expect(tabbable[list + 1].closest('.mapx-map')).not.toBeNull()
+    expect(screen.getByText('Skip to map controls')).toBeInTheDocument()
+  })
+})
+
 describe('directory interactions', () => {
   it('opening a card is a step Back undoes; the ring and the card are in the address', async () => {
     render(<MemoryRouter initialEntries={['/?specialty=X']}><MapDirectory {...model} /><Where /><Back /></MemoryRouter>)
@@ -95,7 +129,7 @@ describe('directory interactions', () => {
     expect(screen.queryByRole('heading', { name: list[1].provider_name })).toBeNull()
   })
 
-  it('keeps letters through a sort, area filter and removal, using numbers after Z', async () => {
+  it('keeps letters through a sort, area filter and removal', async () => {
     await mount()
     const initial = letters()
     fireEvent.change(screen.getByLabelText('Sort by'), { target: { value: 'name' } })
@@ -105,7 +139,6 @@ describe('directory interactions', () => {
     expect(ids()).toEqual([list[0].id])
     fireEvent.click(screen.getByLabelText('Remove Map area'))
     expect(letters()).toEqual(initial)
-    expect([25, 26, 51, 52, 999].map(letterAt)).toEqual(['Z', '27', '52', '53', '1000'])
   })
 
   it('starts a new search at A only when the matching list and points arrive', async () => {
@@ -231,28 +264,6 @@ it('starts distances from the middle of the answer when the points carry no town
   expect(rows().map(row => row.querySelector('.letter')!.textContent)).toEqual(['A', 'B', 'C'])
 })
 
-it('distinguishes suites from close points and places a ring button away from the origin', () => {
-  const { rows: records } = candidates(list, points, center, new Map())
-  const visible = records.map((row, i) => ({ x: 100 + i * 2, y: 100, row }))
-  expect(groupPins(visible, 1).map(g => g.rows.length)).toEqual([2, 1])
-  expect(groupPins(visible, 20)).toHaveLength(1)
-  const { pins, labels } = place({ width: 700, height: 500, left: 0, zoom: 12,
-    origin: { x: 350, y: 250 }, radii: [1], ppm: 110, visible, obstacles: [], names: true, measure: () => 100 })
-  expect(pins[0].cluster).toBe(true)
-  expect(labels).toHaveLength(1)
-  expect(Math.hypot(labels[0].x - 350, labels[0].y - 250)).toBeCloseTo(110)
-})
-
-it('draws every office: a pin with no free slot keeps a bare badge on its own point', () => {
-  const { rows: records } = candidates(list, points, center, new Map())
-  const visible = records.map((row, i) => ({ x: 100 + i * 200, y: 100, row }))
-  // Obstacles cover the whole canvas, so no slot is free anywhere.
-  const { pins } = place({ width: 700, height: 500, left: 0, zoom: 16, radii: [], ppm: 110, visible,
-    obstacles: [{ x: 350, y: 250, width: 2000, height: 2000 }], names: true, measure: () => 100 })
-  expect(pins.flatMap(p => p.rows.map(r => r.office.id)).sort()).toEqual(records.map(r => r.office.id).sort())
-  for (const pin of pins) expect([pin.u, pin.v, pin.tag]).toEqual([pin.x, pin.y, ''])
-})
-
 it('fits actual results and keeps the last camera for an empty answer even with an origin', () => {
   const { rows } = candidates(list, points, center, new Map())
   const fitBounds = vi.fn()
@@ -264,28 +275,24 @@ it('fits actual results and keeps the last camera for an empty answer even with 
   expect(fitBounds).toHaveBeenCalledOnce()
 })
 
-it('frames a searched town\'s whole border with the offices, but not while a card is open or on a phone-sized map', () => {
-  const { rows } = candidates(list, points, center, new Map())
+it('frames the offices, and shows a searched town\'s whole border only when it is close to their size (rule 9)', () => {
+  const spread = points.map((p, i) => ({ ...p, lon: [0, .01, .02][i] }))
+  const { rows } = candidates(list, spread, center, new Map())
   const fitBounds = vi.fn()
   const map = { getContainer: () => ({ clientHeight: 500, clientWidth: 750 }), fitBounds } as unknown as Parameters<typeof frame>[0]
-  const border: [[number, number], [number, number]] = [[-89.5, 42.1], [-86.5, 44.2]]
-  frame(map, { rows, street: false, origin: null }, false, border)
-  const [[w, s], [e, n]] = fitBounds.mock.lastCall![0] as typeof border
-  expect([w <= -89.5, s <= 42.1, e >= -86.5, n >= 44.2]).toEqual([true, true, true, true])
-  frame(map, { rows, street: false, origin: null, selected: rows[0] }, false, border)
-  expect((fitBounds.mock.lastCall![0] as typeof border)[1][1]).toBeLessThan(44.2)
-  const phone = { getContainer: () => ({ clientHeight: 260, clientWidth: 375 }), fitBounds } as unknown as Parameters<typeof frame>[0]
-  frame(phone, { rows, street: false, origin: null }, false, border)
-  expect((fitBounds.mock.lastCall![0] as typeof border)[1][1]).toBeLessThan(44.2)
-})
-
-it('uses complete names even at phone width and drops the tag when it cannot fit', () => {
-  const { rows } = candidates(list, points, center, new Map())
-  const row = rows[0]
-  const layout = { width: 375, height: 400, left: 0, radii: [], ppm: 80, zoom: 13, names: true,
-    visible: [{ row, x: 180, y: 160 }], obstacles: [], selected: row.office.id }
-  expect(place({ ...layout, measure: () => 150 }).pins[0].tag).toBe(row.office.provider_name)
-  expect(place({ ...layout, measure: () => 400 }).pins[0].tag).toBe('')
+  const fitted = () => fitBounds.mock.lastCall![0] as [[number, number], [number, number]]
+  // The offices and the starting point (0, 0) fill 0 to 0.02 east and 0 to 0.04 north.
+  const offices = boundsOf([...spread, { id: 0, ...center }])
+  // A border many times their area runs off the edge: the offices are framed.
+  frame(map, { rows, street: false, origin: center }, false, [[-1, -1], [1, 1]])
+  expect(fitted()).toEqual(offices)
+  // A border under 1.4 times their area is shown whole.
+  const near: [[number, number], [number, number]] = [[-.001, -.001], [.021, .042]]
+  frame(map, { rows, street: false, origin: center }, false, near)
+  expect(fitted()).toEqual(near)
+  // Never while a card has the map on one office.
+  frame(map, { rows, street: false, origin: center, selected: rows[0] }, false, near)
+  expect(fitted()[1][1]).toBeLessThan(.042)
 })
 
 describe('what distances start from, when it is only the middle of the results', () => {
@@ -362,15 +369,18 @@ describe('past the cap, and offices with no point', () => {
     expect(document.querySelector('[aria-label*="page" i]')).toBeNull()
   })
 
-  it('keeps an office with no point in the list and in the unplaced line under a ring', async () => {
+  it('keeps an office with no point in the list, says so in its row and beside the count, under a ring', async () => {
     const placed = points.slice(0, 2)
     render(<MemoryRouter><MapDirectory {...model} pins={{ ...model.pins, points: placed, unplaced: 1 }} /></MemoryRouter>)
     await screen.findByText('Origin')
     fireEvent.click(screen.getByText('Within 1 mi'))
     expect(ids()).toEqual([list[0].id, list[2].id])
-    expect(screen.getByText('1 office in the list isn’t on the map yet.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('2 offices, 1 not on the map')
+    const row = document.querySelector(`[data-row="${list[2].id}"]`)!
+    expect(row.querySelector('.dist')).toHaveTextContent('Not on the map')
+    expect(row.querySelector('.letter')).toHaveTextContent('')
     fireEvent.click(screen.getByText('Map area'))
     expect(ids()).toContain(list[2].id)
-    expect(screen.getByText('1 office in the list isn’t on the map yet.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('1 not on the map')
   })
 })

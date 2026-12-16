@@ -4,10 +4,10 @@ import { stalenessOf } from '../lib/staleness'
 import { type Candidate, formatted, intake, street, taking } from './directory'
 import { Icon } from './Icon'
 
-export function Telephone({ number }: { number: string }) {
+export function Telephone({ number, tabIndex }: { number: string; tabIndex?: number }) {
   const digits = number.replace(/\D/g, '')
   if (!digits) return <>Unknown</>
-  return <a href={'tel:' + (digits.length === 10 ? '+1' : '') + digits}>{formatted(number)}</a>
+  return <a href={'tel:' + (digits.length === 10 ? '+1' : '') + digits} tabIndex={tabIndex}>{formatted(number)}</a>
 }
 
 export function Status({ row: { office }, compact }: { row: Candidate; compact?: boolean }) {

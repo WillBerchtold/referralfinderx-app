@@ -200,15 +200,9 @@ describe('MapStage', () => {
     spy.mockRestore()
   })
 
-  it('says on the map how many listed offices have no point yet, and only when some have none', async () => {
+  it('lays no line about unplaced offices over the map: the list says it beside its count', async () => {
     renderStage(pins({ unplaced: 24, total: 40 }))
-    expect(screen.getByText('24 offices in the list aren’t on the map yet.')).toBeInTheDocument()
-    cleanup()
-    renderStage(pins({ unplaced: 1 }))
-    expect(screen.getByText('1 office in the list isn’t on the map yet.')).toBeInTheDocument()
-    cleanup()
-    renderStage(pins({ unplaced: 0 }))
-    expect(screen.queryByText(/on the map yet/)).toBeNull()
+    expect(screen.queryByText(/not on the map|on the map yet/)).toBeNull()
   })
 
   it('while the route says the map is off for the organization (404), shows the line and no unplaced count', () => {

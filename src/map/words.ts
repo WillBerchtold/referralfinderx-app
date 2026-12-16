@@ -19,11 +19,13 @@ export function mapLabel(shown: number): string {
 
 /** The one line beside the map when some of the listed offices have no point
  *  yet. They stay in the list. */
+/** Beside the count above the list: "16 offices, 4 not on the map". */
 export function unplacedLine(n: number): string {
-  return n === 1
-    ? '1 office in the list isn’t on the map yet.'
-    : `${n.toLocaleString()} offices in the list aren’t on the map yet.`
+  return `${n.toLocaleString()} not on the map`
 }
+
+/** In the row of an office with no point yet. */
+export const NOT_ON_MAP = 'Not on the map'
 
 /** The basemap's credit (OpenStreetMap data, ODbL). Shown on the map, as a
  *  link, whenever a basemap is drawn; never folded behind a button. */

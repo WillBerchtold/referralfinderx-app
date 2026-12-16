@@ -4,7 +4,7 @@ import type { MapFailure, MapPanelProps } from './MapPanel'
 import type { MapPins } from './useMapPins'
 import { mapTilesUrl } from './config'
 import { webglSupported } from './webgl'
-import { MAP_NO_WEBGL, MAP_OUTSIDE, MAP_OUTSIDE_SAMPLE, MAP_UNAVAILABLE, OSM_COPYRIGHT_URL, OSM_CREDIT_TEXT, mapLabel, unplacedLine } from './words'
+import { MAP_NO_WEBGL, MAP_OUTSIDE, MAP_OUTSIDE_SAMPLE, MAP_UNAVAILABLE, OSM_COPYRIGHT_URL, OSM_CREDIT_TEXT, mapLabel } from './words'
 
 /**
  * The map stage: the rail (search, results, card) and the map. Search renders
@@ -107,9 +107,6 @@ export default function MapStage({ pins, theme, children, onDrawn, scene }: MapS
         )}
         {!line && Panel && !covered && (
           <p className="mapx-outside" role="status">{import.meta.env.MODE === 'sample' ? MAP_OUTSIDE_SAMPLE : MAP_OUTSIDE}</p>
-        )}
-        {!line && pins.unplaced > 0 && (
-          <p className="mapx-unplaced">{unplacedLine(pins.unplaced)}</p>
         )}
       </section>
     </div>
