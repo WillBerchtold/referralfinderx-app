@@ -59,7 +59,7 @@ export function frame(map: MapLibreMap, scene: Pick<Scene, 'origin' | 'rows' | '
   const clear = controlsClear(map.getContainer())
   const edge = width < 500 ? 36 : 64
   const padding = {
-    left: edge,
+    left: Math.max(edge, clear.left),
     right: Math.max(edge, clear.right),
     top: Math.max(Math.min(height / 3, height < 330 ? 76 : 94), clear.top),
     bottom: Math.max(Math.min(height / 4, height < 330 ? 38 : 103), clear.bottom),
@@ -80,7 +80,7 @@ export function frame(map: MapLibreMap, scene: Pick<Scene, 'origin' | 'rows' | '
 export function controlsClear(container: HTMLElement) {
   const room = BADGE / 2 + 8
   const holder = container.parentElement
-  const out = { top: 0, right: 0, bottom: 0 }
+  const out = { top: 0, right: 0, bottom: 0, left: 0 }
   if (!holder) return out
   const box = container.getBoundingClientRect()
   const of = (selector: string) => {
@@ -88,9 +88,12 @@ export function controlsClear(container: HTMLElement) {
     const b = el?.getBoundingClientRect()
     return b && b.width ? b : null
   }
-  const from = of('.mx-from'), tools = of('.mx-tools'), scale = of('.mx-scale'), credit = of('.mapx-credit')
+  const from = of('.mx-from'), tools = of('.mx-tools'), scale = of('.mx-scale'), credit = of('.mapx-credit'), scope = of('.mx-scope')
+  // A rail floating over the map (the full map page) hides what lies under it.
+  const rail = holder.closest('.mapx-stage')?.querySelector('.mapx-rail')?.getBoundingClientRect()
+  if (rail && rail.width && rail.left <= box.left + 40 && rail.right > box.left) out.left = rail.right - box.left + room
   if (from) out.top = from.bottom - box.top + room
   if (tools) out.right = box.right - tools.left + room
-  for (const b of [scale, credit]) if (b) out.bottom = Math.max(out.bottom, box.bottom - b.top + room)
+  for (const b of [scale, credit, scope]) if (b) out.bottom = Math.max(out.bottom, box.bottom - b.top + room)
   return out
 }

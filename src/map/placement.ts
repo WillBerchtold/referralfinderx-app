@@ -16,8 +16,6 @@ export const STREET_ZOOM = 14
 /** How far two badges may overlap, in pixels, before the later one becomes a dot: the nearer stays on top. */
 export const OVERLAP = 7
 const CELL = 56
-const LINE = 15
-const WRAP = 180
 
 /** The zoom step decisions are made at: they change per half zoom level, never per frame. */
 export function zoomStep(zoom: number) {
@@ -41,11 +39,17 @@ export function lettered(row: Candidate) {
   return /^[A-Z]$/.test(row.letter)
 }
 
+/**
+ * An office's name tag: its letter and its name in one tag, held off its
+ * point by a short leader. Where the tag finds no free room the marker
+ * shrinks to its letter on the point, and where the letter has none, to a dot.
+ */
 export interface Label {
-  /** The label's center, from the marker's point, in pixels. */
+  /** The tag's center, from the marker's point, in pixels. */
   dx: number
   dy: number
-  lines: string[]
+  /** The tag's words: the office's short name, a shared building's street. */
+  text: string
   width: number
   height: number
   /** The open or hovered office: drawn on a solid plate. */
@@ -85,21 +89,31 @@ interface LayoutInput {
   measure: (value: string, font?: string) => number
 }
 
-export const NAME_FONT = '600 12.5px "Familjen Grotesk", sans-serif'
-export const CITY_FONT = '500 17px "Familjen Grotesk", sans-serif'
+export const NAME_FONT = '600 13px "Familjen Grotesk", sans-serif'
+/** A tag's height, and its width beyond the words: the letter's disc and the padding. */
+export const TAG_HEIGHT = 34
+export const TAG_EXTRA = 28 + 3 + 7 + 10
+/** A shared building's tag carries a building and a count in place of a letter. */
+export const STACK_EXTRA = 16
 
-/** A whole name on one line, or on two split at the space that keeps them most even. */
-export function wrap(name: string, measure: (value: string, font?: string) => number) {
-  const whole = measure(name, NAME_FONT)
-  if (whole <= WRAP) return { lines: [name], width: Math.ceil(whole) }
-  let best = { lines: [name], width: Math.ceil(whole) }
-  for (let i = name.indexOf(' '); i > 0; i = name.indexOf(' ', i + 1)) {
-    const lines = [name.slice(0, i), name.slice(i + 1)]
-    const width = Math.ceil(Math.max(...lines.map(l => measure(l, NAME_FONT))))
-    if (width < best.width) best = { lines, width }
+const GENERIC = /\s+(?:&|and|associates|clinic|institute|practice|center|centre|group|partners|health|care|medical|specialists|services|office|offices|llc|pc)$/i
+
+/**
+ * The name a tag shows: the office's name without the words every office
+ * has ("Associates", "Clinic", "Care Center"), at most 22 characters, never
+ * cut inside a word.
+ */
+export function shortName(name: string) {
+  let short = name.trim()
+  for (;;) {
+    const next = short.replace(GENERIC, '')
+    if (next === short || !next.includes(' ') && next.length < 6) break
+    short = next
   }
-  return best
+  while (short.length > 22 && short.includes(' ')) short = short.slice(0, short.lastIndexOf(' ')).replace(/\s*(?:&|and|of|the)$/i, '')
+  return short
 }
+export const CITY_FONT = '500 17px "Familjen Grotesk", sans-serif'
 
 const hits = (a: Box, b: Box) => Math.abs(a.x - b.x) * 2 < a.width + b.width && Math.abs(a.y - b.y) * 2 < a.height + b.height
 
@@ -117,8 +131,9 @@ const hits = (a: Box, b: Box) => Math.abs(a.x - b.x) * 2 < a.width + b.width && 
  *    one first by priority on top (open, then hovered, then list order);
  *    only where its letter would be covered does the other become a dot. Offices past Z are dots. A hovered dot is raised.
  *  - With DENSE offices in view, the dots are counted per cell instead.
- *  - Names sit beside badges where they cover no marker or other name:
- *    a few at town zoom, nearly all at street zoom.
+ *  - A lettered office's tag (letter and short name, Label) goes above,
+ *    below or beside its point where it covers no marker, origin or other
+ *    tag; with no room the letter alone stays on the point.
  */
 export function layout({ rows, zoom, selected, hot, names, dense, origin, city, measure }: LayoutInput): Layout {
   const step = zoomStep(zoom)
@@ -223,26 +238,24 @@ export function layout({ rows, zoom, selected, hot, names, dense, origin, city, 
     }
   }
 
-  // A few names at town zoom, nearly all at street zoom.
-  let budget = step < 11 ? 4 : step < 12.5 ? 6 : step < STREET_ZOOM ? 10 : Infinity
+  // Tags in priority order (open, hovered, then list order), each where it is free.
   for (const m of markers) {
     if (m.kind !== 'badge') continue
     const plate = m.active || m.hot
-    if (!plate && (!names || budget <= 0)) continue
-    const row = m.rows.length > 1 && !plate ? undefined : m.rows.find(r => r.office.id === (m.active ? selected : hot)) ?? m.rows[0]
-    const name = row ? row.office.provider_name : m.rows.length + ' offices at ' + building(m.rows[0])
-    const { lines, width: w } = wrap(name, measure)
-    const width = w + (plate ? 16 : 4), height = lines.length * LINE + (plate ? 8 : 2)
-    // A shared building's count rides on its badge's upper right: clear it.
-    const p = at(m.point), r = m.size / 2 + 4, pip = m.rows.length > 1 ? 6 : 0
-    for (const [dx, dy] of [[r + pip + width / 2, 0], [-r - width / 2, 0], [0, -r - height / 2], [0, r + height / 2]]) {
-      const box = { x: p.x + dx, y: p.y + dy, width, height }
-      if (!plate && taken.some(t => hits(t, box))) continue
-      taken.push(box)
-      m.label = { dx, dy, lines, width, height, plate }
-      if (!plate) budget--
-      break
-    }
+    if (!plate && !names) continue
+    const stack = m.rows.length > 1
+    const row = m.rows.find(r => r.office.id === (m.active ? selected : hot)) ?? m.rows[0]
+    const text = stack ? building(m.rows[0]) : shortName(row.office.provider_name) +
+      (m.active && Number.isFinite(row.distance) ? ' · ' + row.distance.toFixed(1) + ' mi' : '')
+    const width = Math.ceil(measure(text, NAME_FONT)) + TAG_EXTRA + (stack ? STACK_EXTRA : 0), height = TAG_HEIGHT
+    const p = at(m.point), up = height / 2 + 17
+    const spots = [[0, -up], [0, up], [width / 2 + 16, 0], [-width / 2 - 16, 0], [width / 2 - 17, -up], [17 - width / 2, -up], [width / 2 - 17, up], [17 - width / 2, up]]
+    const boxAt = ([dx, dy]: number[]) => ({ x: p.x + dx, y: p.y + dy, width: width + 6, height: height + 6 })
+    // The open or hovered office's tag always shows: where it is free, else above its point.
+    const spot = spots.find(d => !taken.some(t => hits(t, boxAt(d)))) ?? (plate ? spots[0] : undefined)
+    if (!spot) continue
+    taken.push(boxAt(spot))
+    m.label = { dx: spot[0], dy: spot[1], text, width, height, plate }
   }
   return { markers, city: cityBox }
 }

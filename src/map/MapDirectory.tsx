@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 // The map page's stylesheet, unlayered (it restyles maplibre's own elements,
 // whose stylesheet, fetched with the map, is unlayered too). It loads with this
 // lazy page, so the ordinary directory never fetches it.
@@ -7,9 +7,12 @@ import '../styles/map.css'
 import { useFaxLine, type FaxLineSay } from '../components/faxLine'
 import type { FoldChip } from '../components/FiltersSection'
 import type { ThemeKey } from '../lib/themes'
+import { APP_NAME } from '../lib/appName'
+import { useSettings } from '../lib/SettingsProvider'
+import RfxMark from '../ui/RfxMark'
 import type { Office, OfficePoint } from '../lib/types'
 import type { DropFilter } from '../ui/EmptyState'
-import { candidates, formatted, inArea, miles, order, street, type Candidate, type Position, type Sort } from './directory'
+import { candidates, formatted, inArea, miles, order, street, taking, type Candidate, type Position, type Sort } from './directory'
 import { RADII, useMapHash } from './hashState'
 import { Icon } from './Icon'
 import MapStage from './MapStage'
@@ -41,6 +44,39 @@ interface Props {
   active: boolean
   pending: boolean
   notice: ReactNode
+  /** The map alone, filling the window, with the rail floating over it (the public demo). */
+  full?: boolean
+}
+
+/** Where the code is published: the public demo links to it. */
+export const SOURCE_URL = 'https://github.com/WillBerchtold/referralfinderx-app'
+
+const CHIP_ICON = { specialty: 'heart', location: 'pin', insurance: 'shield', radius: 'origin', area: 'map' } as const
+
+/** The full map page's brand line: the mark and name, "Sample data" and the theme switch. */
+function Brand({ theme }: { theme: ThemeKey }) {
+  const { update } = useSettings()
+  const [open, setOpen] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return undefined
+    const close = (e: Event) => { if (!box.current?.contains(e.target as Node)) setOpen(false) }
+    document.addEventListener('pointerdown', close)
+    return () => document.removeEventListener('pointerdown', close)
+  }, [open])
+  return <div className="mx-brand" ref={box} onKeyDown={e => { if (e.key === 'Escape' && open) { e.stopPropagation(); setOpen(false) } }}>
+    <RfxMark size={30} />
+    <span className="word">{APP_NAME}</span>
+    <button className="mx-sample" aria-expanded={open} onClick={() => setOpen(!open)}>Sample data</button>
+    <button className="icon" aria-label={theme === 'dark' ? 'Light mode' : 'Dark mode'} title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
+      onClick={() => update({ appearance: theme === 'dark' ? 'light' : 'dark' })}><Icon name={theme === 'dark' ? 'sun' : 'moon'} /></button>
+    {open && <div className="mx-about float" role="dialog" aria-label="Sample data">
+      <p>Every office, phone and fax number here is invented. The streets and places are real, from OpenStreetMap.</p>
+      <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer">The code on GitHub <Icon name="right" size={14} /></a>
+      <Link to="/tickets">Explore the full app <Icon name="right" size={14} /></Link>
+      <p className="small">Changes you make there stay in this browser tab.</p>
+    </div>}
+  </div>
 }
 
 function startOf(town: string, points: OfficePoint[]) {
@@ -69,7 +105,9 @@ function MiddleNote({ wide, onTown }: { wide: boolean; onTown: () => void }) {
     : <>Distances are from the middle of these results. {town}<span className="mx-drag">, or drag the point,</span> to measure from there.</>
 }
 
-function Result({ row, hot, town, hover, open, current, mapped, badged }: {
+function Result({ row, hot, town, hover, open, current, mapped, badged, full }: {
+  /** The full map page's row: name and miles, the address, then intake, phone and fax. */
+  full?: boolean
   row: Candidate
   hot: boolean
   town: string
@@ -85,6 +123,25 @@ function Result({ row, hot, town, hover, open, current, mapped, badged }: {
   const { office, distance } = row
   const letter = badged ? row.letter : ''
   const address = street(row).split(', ' + office.location)[0].replace(', Suite ', ' · Ste ')
+  if (full) return <div className={'row' + (hot ? ' hot' : '')} data-row={office.id}
+    onMouseEnter={() => hover(office.id)} onMouseLeave={() => hover(null)}
+    onFocus={() => hover(office.id)} onBlur={() => hover(null)}>
+    <span className={'letter' + (letter ? '' : row.point ? ' dot' : ' none')} aria-hidden="true">{letter}</span>
+    <div className="detail">
+      <div className="name">
+        <button tabIndex={current ? 0 : -1} aria-label={(letter ? letter + ', ' : '') + office.provider_name}
+          onClick={e => open([row], e.currentTarget)}><b>{office.provider_name}</b></button>
+        {Number.isFinite(distance) ? <span className="dist" title="Straight-line miles">{distance.toFixed(1)} mi</span>
+          : mapped && !row.point && <span className="dist off">{NOT_ON_MAP}</span>}
+      </div>
+      <div className="addr">{[office.specialty, address, !town && office.location].filter(Boolean).join(' · ')}</div>
+      <div className="line">
+        <Status row={row} compact />
+        <span className="phone"><Icon name="phone" size={13} /><span className="caption">Phone </span><Telephone number={office.phone} tabIndex={-1} /></span>
+        <span className="fax">Fax <strong>{formatted(office.fax)}</strong></span>
+      </div>
+    </div>
+  </div>
   return <div className={'row' + (hot ? ' hot' : '')} data-row={office.id}
     onMouseEnter={() => hover(office.id)} onMouseLeave={() => hover(null)}
     onFocus={() => hover(office.id)} onBlur={() => hover(null)}>
@@ -177,7 +234,9 @@ export default function MapDirectory(props: Props) {
   // area: it cannot be measured, and the line beside the map counts it.
   const matches = (r: Candidate, limit = radius, box = area) =>
     !r.point || (inArea(r.point, box) && (limit === null || r.distance <= limit))
-  const scope = base.filter(row => matches(row))
+  const onlyTaking = !!props.full && hash.taking
+  const eligible = base.filter(row => matches(row))
+  const scope = onlyTaking ? eligible.filter(row => taking(row.office)) : eligible
   const ordered = order(scope, sort)
   const rows = preview ? ordered.map(r => r.point ? { ...r, distance: miles(preview, r.point) } : r) : ordered
   const summary = props.summary
@@ -267,9 +326,14 @@ export default function MapDirectory(props: Props) {
     props.onBrowse()
     setRadius(radius === value ? null : value)
   }
+  const intakeSwitch = props.full && active ? <div className="mx-scope float" role="group" aria-label="Which offices">
+    <button aria-pressed={!onlyTaking} onClick={() => setHash({ taking: false, card: [] })}>All offices <small>{eligible.length}</small></button>
+    <button aria-pressed={onlyTaking} onClick={() => setHash({ taking: true, card: [] })}><Icon name="person" size={15} />Taking new patients <small>{eligible.filter(r => taking(r.office)).length}</small></button>
+  </div> : undefined
   const scene: Scene = {
+    scope: intakeSwitch,
     rows, selected, town, outlines: props.outlines, pending: !ready, suites: chosen.length > 1 ? chosen : undefined, street: zoomed, origin: preview ?? origin,
-    from, radius, hot, custom: !!custom, note, wide: !!middle?.wide, capped, expanded, onExpand: setExpanded, onBadged: setBadged,
+    from, radius, hot, custom: !!custom, note, wide: !!middle?.wide, capped, expanded, onExpand: props.full ? undefined : setExpanded, onBadged: setBadged,
     onArea: box => { props.onBrowse(); setArea(box); if (open) setSelection([]) },
     onRadius: changeRadius,
     onOpen: show, onHover: hover, onMove(point, moving) {
@@ -303,7 +367,7 @@ export default function MapDirectory(props: Props) {
     setCursor(rows[next].office.id)
     root.current?.querySelector<HTMLElement>('[data-row="' + rows[next].office.id + '"] .name button')?.focus()
   }
-  return <div ref={root} className={['mx', props.theme, list && 'list', expanded && 'expanded', open && 'detailOpen'].filter(Boolean).join(' ')}
+  return <div ref={root} className={['mx', props.full && 'full', props.theme, list && 'list', expanded && 'expanded', open && 'detailOpen'].filter(Boolean).join(' ')}
     onKeyDown={e => {
       if (e.defaultPrevented) return
       if (filtersOpen && e.key === 'Escape') {
@@ -319,7 +383,23 @@ export default function MapDirectory(props: Props) {
       }
     }}>
     <MapStage theme={props.theme} pins={visiblePins} scene={scene}>
-      <header className="mx-head">
+      {props.full ? <header className="mx-head">
+        <Brand theme={props.theme} />
+        <div className="mx-search">{props.search}</div>
+        <div className="mx-also">
+          <div className="mx-chips">
+            {chips.map(c => <button key={c.key} className="chip" onClick={c.onRemove} aria-label={'Remove ' + c.label}>
+              {CHIP_ICON[c.key.split(':')[0] as keyof typeof CHIP_ICON] && <Icon size={15} name={CHIP_ICON[c.key.split(':')[0] as keyof typeof CHIP_ICON]} />}
+              {c.label}<Icon size={13} name="x" /></button>)}
+          </div>
+          <button className="mx-filter icon" ref={filterButton} aria-expanded={filtersOpen} aria-label="Filters" title="Filters"
+            onClick={() => setFiltersOpen(!filtersOpen)}><Icon name="tune" /></button>
+        </div>
+        <button className="mx-skip" onClick={() => {
+          root.current?.querySelector<HTMLElement>('.mapx-map button:not(:disabled), .mapx-map a')?.focus()
+        }}>Skip to map controls</button>
+        {props.notice}
+      </header> : <header className="mx-head">
         <button className="mx-back" onClick={props.onExit}><Icon name="back" />Back to directory</button>
         <div className="mx-search">{props.search}</div>
         <button className="mx-skip" onClick={() => {
@@ -336,7 +416,7 @@ export default function MapDirectory(props: Props) {
         </div>
         <p className="mx-distance">{origin && 'Straight-line miles from ' + from}</p>
         {props.notice}
-      </header>
+      </header>}
       {filtersOpen && <div className="mx-filter-panel" role="region" aria-label="Search filters">
         <div className="mx-filter-title"><h2>Filters</h2><button onClick={() => { setFiltersOpen(false); filterButton.current?.focus() }}>Show results</button></div>
         {props.filters}
@@ -373,7 +453,7 @@ export default function MapDirectory(props: Props) {
               {drop && <button onClick={drop.onDrop}>Remove {drop.label} · {drop.count} {drop.count === 1 ? 'office' : 'offices'}</button>}
             </div> : rows.map(row => <Result key={row.office.id} row={row} town={town} hot={hot === row.office.id} hover={setHot} open={show}
               current={row.office.id === current} mapped={pins.status !== 'nomap' && pins.status !== 'error'}
-              badged={!badged || badged.has(row.office.id)} />)}
+              badged={!badged || badged.has(row.office.id)} full={props.full} />)}
         </div>
       </section>
       {open && <section className="mx-card" aria-label="Office details">

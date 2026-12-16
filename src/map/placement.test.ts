@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BADGE, DENSE, OVERLAP, SAME_POINT, STREET_ZOOM, layout, namePlace, popPlace, worldOf, wrap, zoomStep } from './placement'
+import { BADGE, DENSE, OVERLAP, SAME_POINT, STREET_ZOOM, layout, namePlace, popPlace, shortName, worldOf, zoomStep } from './placement'
 import { candidates, letterAt, type Candidate } from './directory'
 
 const measure = (text: string) => text.length * 7
@@ -125,26 +125,39 @@ describe('layout', () => {
     expect(layout({ rows: rows.slice(0, 34), zoom: 12, names: false, dense: false, measure }).markers.some(m => m.kind === 'count')).toBe(false)
   })
 
-  it('puts names beside badges where they cover no marker, a few at town zoom and nearly all at street zoom', () => {
+  it('gives a lettered office a name tag where it is free; a crowd keeps its letters on the points', () => {
     const rows = crowd(26, .1)
-    const named = (zoom: number) => layout({ rows, zoom, names: true, dense: false, measure }).markers.filter(m => m.label).length
-    expect(named(11)).toBeLessThanOrEqual(6)
-    expect(named(16)).toBeGreaterThan(20)
+    const tagged = (zoom: number) => layout({ rows, zoom, names: true, dense: false, measure }).markers.filter(m => m.label)
+    // Crowded at town zoom: fewer tags than letters. Spread out at street zoom: nearly all.
+    expect(tagged(11).length).toBeLessThan(26)
+    expect(tagged(16).length).toBeGreaterThan(20)
+    // A tag sits off its point, carrying the short name.
+    const tag = tagged(16)[0].label!
+    expect(Math.hypot(tag.dx, tag.dy)).toBeGreaterThan(20)
+    expect(tag.text.length).toBeGreaterThan(0)
+    // No two tags overlap.
+    const boxes = tagged(16).map(m => ({ ...worldOf(m.point, 16), w: m.label!.width, h: m.label!.height, dx: m.label!.dx, dy: m.label!.dy }))
+    for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+      const a = boxes[i], b = boxes[j]
+      const apart = Math.abs(a.x + a.dx - b.x - b.dx) * 2 >= a.w + b.w || Math.abs(a.y + a.dy - b.y - b.dy) * 2 >= a.h + b.h
+      expect(apart).toBe(true)
+    }
     expect(layout({ rows, zoom: 16, names: false, dense: false, measure }).markers.filter(m => m.label)).toHaveLength(0)
-    // The open office's name is always drawn, on its plate.
+    // The open office's tag is always drawn, filled, with its miles.
     const open = layout({ rows, zoom: 11, names: false, dense: false, measure, selected: 5 }).markers.find(m => m.key === 5)!
     expect(open.label?.plate).toBe(true)
   })
 
-  it('wraps a long name onto two even lines, never cutting it', () => {
-    expect(wrap('Hallowmere Clinic', measure).lines).toEqual(['Hallowmere Clinic'])
-    const long = wrap('Larkhollow Gastroenterology Associates', measure)
-    expect(long.lines.join(' ')).toBe('Larkhollow Gastroenterology Associates')
-    expect(long.lines).toHaveLength(2)
+  it('shortens a name to what tells offices apart, never inside a word', () => {
+    expect(shortName('Canal Heart Associates')).toBe('Canal Heart')
+    expect(shortName('Hallowmere Clinic')).toBe('Hallowmere')
+    expect(shortName('Greywick Family Medicine Care Center')).toBe('Greywick Family')
+    expect(shortName('Ace Clinic')).toBe('Ace Clinic')
+    expect(shortName('Rookwell & Valemont Endocrinology')).toBe('Rookwell & Valemont')
   })
 
   it('turns an open office\'s plate inside the map at its edge', () => {
-    const label = { dx: 100, dy: 0, lines: ['A long office name'], width: 170, height: 24, plate: true }
+    const label = { dx: 100, dy: 0, text: 'A long office name', width: 170, height: 24, plate: true }
     expect(namePlace(label, { x: 300, y: 50 }, 800)).toEqual({ x: 400, y: 50 })
     expect(namePlace(label, { x: 700, y: 50 }, 800)).toEqual({ x: 600, y: 50 })
     expect(namePlace({ ...label, plate: false }, { x: 700, y: 50 }, 800)).toEqual({ x: 800, y: 50 })

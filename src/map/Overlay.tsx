@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { Fragment, type ReactNode, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
 import type { FilterSpecification, GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl'
 import { ROOM_SOURCE, roomFor, roomImage } from './room'
 import { type Candidate, type Position, building } from './directory'
@@ -8,6 +8,8 @@ import { frame, stillCamera, type ViewBounds } from './view'
 import { useOutline } from './useOutline'
 
 export interface Scene {
+  /** The full map page's All offices / Taking new patients switch, at the map's foot. */
+  scope?: ReactNode
   town: string
   /** The towns and counties the search is filtered by: their borders are drawn and framed (outlines.ts). */
   outlines?: readonly string[]
@@ -156,6 +158,10 @@ export default function Overlay({ map, scene, fitKey, styleVersion = 0 }: { map:
     if (b.width) obstacles.push({ x: b.left - start + b.width / 2, y: b.top - top + b.height / 2, width: b.width + 14, height: b.height + 12 })
   }
   obstacles.push({ x: width - 94, y: height - 12, width: 188, height: 24 })
+  const rail = container.closest('.mapx-stage')?.querySelector('.mapx-rail')?.getBoundingClientRect()
+  if (rail && rail.width && rail.left <= start + 40 && rail.right > start) {
+    obstacles.push({ x: (rail.left + rail.right) / 2 - start, y: rail.top + rail.height / 2 - top, width: rail.width + 16, height: rail.height + 16 })
+  }
   obstacles.push(...linesOver(container))
   const inView = ({ x, y }: XY, margin = 0) => x >= -margin && x <= width + margin && y >= -margin && y <= height + margin
   const placed = rows.filter(row => row.point)
@@ -177,15 +183,25 @@ export default function Overlay({ map, scene, fitKey, styleVersion = 0 }: { map:
   useLayoutEffect(() => { onBadged.current = scene.onBadged })
   useLayoutEffect(() => { onBadged.current?.(badged) }, [badgedKey]) // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => () => onBadged.current?.(null), [])
+  // A shared building's list, open at its marker.
+  const [stack, setStack] = useState<number | null>(null)
+  const listed = markers.find(m => m.key === stack && m.rows.length > 1)
   const townAt = named && cityBox && project(named)
   const town = townAt && { x: townAt.x + cityBox.dx, y: townAt.y + cityBox.dy }
   const displayed = town && clear({ ...town, width: cityBox.width, height: cityBox.height }, width, height, obstacles) ? named.name : undefined
   const nameAt = (label: Label, at: XY) => namePlace(label, at, width)
   const drawn: Box[] = []
+  // Where each marker's tag shows: beside its point where it is clear of the
+  // controls and lines over the map (the open office's always), else nowhere.
+  const tags = new Map<number, XY>()
   for (const m of markers) {
     const at = project(m.point)
     drawn.push({ ...at, width: m.size + 6, height: m.size + 6 })
-    if (m.label) drawn.push({ ...nameAt(m.label, at), width: m.label.width, height: m.label.height })
+    if (!m.label || listed === m) continue
+    const tag = nameAt(m.label, at)
+    if (!m.label.plate && !clear({ ...tag, width: m.label.width, height: m.label.height }, width, height, obstacles)) continue
+    tags.set(m.key, tag)
+    drawn.push({ ...tag, width: m.label.width, height: m.label.height })
   }
   if (displayed && town) drawn.push({ ...town, width: cityBox.width, height: cityBox.height })
   // The selected office's miles, on the line to it, where they cover no marker or name.
@@ -213,9 +229,6 @@ export default function Overlay({ map, scene, fitKey, styleVersion = 0 }: { map:
       ['!=', ['get', 'name'], displayed ?? '']] as FilterSpecification)
   }, [map, displayed, styleVersion])
 
-  // A shared building's list, open at its marker.
-  const [stack, setStack] = useState<number | null>(null)
-  const listed = markers.find(m => m.key === stack && m.rows.length > 1)
   const pop = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!listed) return undefined
@@ -243,6 +256,7 @@ export default function Overlay({ map, scene, fitKey, styleVersion = 0 }: { map:
     <div className="mx-controls" ref={setControls} onKeyDown={e => {
       if (e.key === 'Escape' && menu) { e.stopPropagation(); setMenu(null) }
     }}>
+      {scene.scope}
       <button className="float mx-from" title={scene.note} aria-label={origin ? 'From ' + scene.from : 'Set starting point'} aria-expanded={menu === 'origin'} onClick={() => setMenu(menu === 'origin' ? null : 'origin')}>
         <Icon name="origin" />{origin ? <><span>From</span>{scene.from}</> : 'Set starting point'}<Icon name="down" size={14} />
       </button>
@@ -278,6 +292,12 @@ export default function Overlay({ map, scene, fitKey, styleVersion = 0 }: { map:
         {guides.map(r => <circle key={r} className="guide" cx={home.x} cy={home.y} r={r * ppm} />)}
         {target && <line className="reach" x1={home.x} y1={home.y} x2={target.x} y2={target.y} />}
       </>}
+      {markers.map(m => {
+        const tag = tags.get(m.key)
+        if (!tag) return null
+        const at = project(m.point)
+        return <line key={m.key} className={'leader' + (m.active || m.hot ? ' on' : '')} x1={at.x} y1={at.y} x2={tag.x} y2={tag.y} />
+      })}
     </svg>
     <div className="mx-markers">
       {displayed && town && <span className="city" style={position(town)}>{displayed}</span>}
@@ -311,12 +331,13 @@ export default function Overlay({ map, scene, fitKey, styleVersion = 0 }: { map:
         const label = m.kind === 'count' ? m.rows.length + ' offices here. Zoom in' : m.rows.length > 1
           ? m.rows.length + ' offices at ' + (building(first) || 'one point') + ': ' + title
           : (first.letter ? first.letter + ', ' : '') + office.provider_name + (Number.isFinite(distance) ? ', ' + distance.toFixed(1) + ' miles' : '')
-        const name = m.label && nameAt(m.label, at)
-        const shown = name && m.label && listed !== m && (m.label.plate || clear({ ...name, width: m.label.width, height: m.label.height }, width, height, obstacles))
+        const tag = tags.get(m.key)
+        const stacked = m.kind === 'badge' && m.rows.length > 1
         return <Fragment key={m.key}>
+          {tag && <span className={'mx-point' + (m.active || m.hot ? ' on' : '')} style={position(at)} aria-hidden="true" />}
           <button tabIndex={-1} title={title} aria-label={label} data-pin={m.key} aria-expanded={m.rows.length > 1 && m.kind !== 'count' ? listed === m : undefined}
-            className={['pin', m.kind, m.active && 'sel', m.hot && 'hot'].filter(Boolean).join(' ')}
-            style={{ ...position(at), width: m.size, height: m.size, zIndex: markers.length - i }}
+            className={['pin', tag ? 'tag' : m.kind, stacked && 'stack', m.active && 'sel', m.hot && 'hot'].filter(Boolean).join(' ')}
+            style={{ ...position(tag ?? at), ...(tag ? {} : { width: m.size, height: m.size }), zIndex: markers.length - i + (tag ? markers.length : 0) + (m.active || m.hot ? 2 * markers.length : 0) }}
             onMouseEnter={() => m.kind !== 'count' && onHover(m.key)} onMouseLeave={() => onHover(null)}
             onClick={e => {
               if (m.kind === 'count') zoomBy(2, at.x, at.y)
@@ -324,11 +345,10 @@ export default function Overlay({ map, scene, fitKey, styleVersion = 0 }: { map:
               else onOpen([first], e.currentTarget)
             }}>
             {m.kind === 'count' ? (m.rows.length < 1000 ? m.rows.length : (m.rows.length / 1000).toFixed(1) + 'k')
+              : tag ? <><span className="letter">{stacked ? <><Icon name="group" size={14} />{m.rows.length}</> : m.letter}</span><em>{m.label!.text}</em></>
               : m.kind === 'badge' && m.letter}
-            {m.kind === 'badge' && m.rows.length > 1 && <i>{m.rows.length}</i>}
+            {!tag && stacked && <i>{m.rows.length}</i>}
           </button>
-          {shown && <span className={'mx-name' + (m.label!.plate ? ' plate' : '')} aria-hidden="true"
-            style={{ ...position(name), width: m.label!.width, height: m.label!.height, zIndex: m.label!.plate ? markers.length + 1 : undefined }}>{m.label!.lines.map(l => <span key={l}>{l}</span>)}</span>}
         </Fragment>
       })}
       {listed && (() => {

@@ -26,6 +26,8 @@ import CompactGroups from './search/compact/CompactGroups'
 import CompactOffices from './search/compact/CompactOffices'
 import { SuggestOfficeContext } from './search/compact/suggestOffice'
 import NameBox from './search/NameBox'
+import PhraseBox from './search/PhraseBox'
+import type { PhraseFilters, PhraseVocabulary } from '../lib/phrase'
 import RecentMenu from './search/RecentMenu'
 import AgePicker from './search/AgePicker'
 import Glyph from './search/glyphs'
@@ -63,7 +65,7 @@ import PhoneRecordSheet from './search/PhoneRecordSheet'
 import { faxWords } from './search/faxWords'
 import { recordNoteLines, referralOf, specialistNoteLookup, SpecialistNotesContext, type SpecialistNoteLookup } from './search/specialistReferred'
 import HowDoI from '../components/HowDoI'
-import { useMapHash } from '../map/hashState'
+import { formatMapHash, useMapHash } from '../map/hashState'
 import { mapAllowed, mapDrawable } from '../map/access'
 import { outlineIds } from '../map/outlines'
 import { pinsFilters, useMapPins } from '../map/useMapPins'
@@ -388,7 +390,12 @@ function DirectorySummary({ say }: { say: FaxLineSay | null }) {
   return null
 }
 
-export default function Search() {
+/**
+ * `full`: the map page alone, filling the window, with the one phrase box
+ * ("Search by specialty, place or plan") in place of the name box and the
+ * map's own All offices / Taking new patients switch (the public demo).
+ */
+export default function Search({ full = false }: { full?: boolean } = {}) {
   const { profile } = useAuth()
   // Map page or ordinary directory: in the address's fragment (`#view=list`),
   // so Back returns to the other one and a reload keeps it (map/hashState.ts).
@@ -432,7 +439,7 @@ export default function Search() {
   const [ageUnit, setAgeUnit] = useState<AgeUnit>('years')
   const [ageBand, setAgeBand] = useState<AgeBand | null>(null)
   const [spanish, setSpanish] = useState(false)
-  const [newPatients, setNewPatients] = useState(true)
+  const [newPatients, setNewPatients] = useState(!full)
   const [showUnknown, setShowUnknown] = useState(true)
   const [includeClosed, setIncludeClosed] = useState(false)
 
@@ -743,6 +750,12 @@ export default function Search() {
   const placeLabelMap = useMemo(() => placeLabels(placeRows), [placeRows])
   useEffect(() => { rememberPlaceLabels(placeLabelMap) }, [placeLabelMap])
   const placeName = useCallback((v: string) => placeWord(v, placeLabelMap), [placeLabelMap])
+  // The phrase box's lists: the directory's own specialties, towns and counties, and plans.
+  const phraseVocabulary = useMemo<PhraseVocabulary>(() => ({
+    specialties: specialties.map((v) => v.value),
+    places: placeRows.filter((p) => p.kind !== 'area').map((p) => ({ id: p.id, label: placeLabelMap.get(p.id) ?? p.label })),
+    plans: insurancePlans.map((p) => p.name),
+  }), [specialties, placeRows, placeLabelMap, insurancePlans])
 
   /**
    * The age query in force. The box is read after the same 250ms pause the
@@ -1794,6 +1807,13 @@ export default function Search() {
   )
 
   if (mapOn) {
+    const phraseCurrent = { specialty: specialty[0] ?? null, location: locations[0] ?? null, plan: insurances[0] ?? null, taking: mapHash.taking }
+    const applyPhrase = (next: PhraseFilters) => {
+      const qs = searchQueryString(next.specialty ? [next.specialty] : [], next.location ? [next.location] : [],
+        next.plan ? [next.plan] : [], insurancePlans)
+      const townChanged = next.location !== phraseCurrent.location
+      navigate({ search: qs, hash: formatMapHash({ ...mapHash, card: [], taking: next.taking, within: townChanged ? null : mapHash.within }) })
+    }
     const pending = loading || (hasActiveCriteria && !error && answeredFor !== filters)
     // Intake, page and sort changes preserve identifiers for offices already seen.
     const session = pinsQuery && { ...pinsFilters(pinsQuery), new_patients: undefined, show_unknown: undefined }
@@ -1818,13 +1838,15 @@ export default function Search() {
         {viaPerson && !pending && <p>No office or practice is named “{viaPerson}”. These are the offices where someone by that name works.</p>}
         {(error || optionsError) && <button onClick={error ? runSearch : loadOptions}>{error || optionsError} Try again</button>}
       </>}
-      search={<NameBox ref={nameBox} value={name} onChange={setName} field={searchField} onField={setSearchField} />}
+      full={full}
+      search={full ? <PhraseBox ref={nameBox} vocabulary={phraseVocabulary} current={phraseCurrent} onApply={applyPhrase} />
+        : <NameBox ref={nameBox} value={name} onChange={setName} field={searchField} onField={setSearchField} />}
       filters={<section ref={pageRef} aria-label="Search the directory" data-tour="finder">
         <FiltersSection fields={fields} clauses={clauses} sheet={phone}
           extra={<AgePicker ageText={ageText} ageUnit={ageUnit} ageBand={ageBand} ageQuery={ageQuery}
             refusal={ageRefusal} onType={typeAge} onUnit={setAgeUnit} onBand={chooseBand} onClear={clearAge} />}
           toggles={<FilterChips>
-            {intakeToggle}
+            {!full && intakeToggle}
             <ToggleChip pressed={spanish} onToggle={() => setSpanish(!spanish)}>Spanish spoken</ToggleChip>
             <ToggleChip pressed={includeClosed} onToggle={() => setIncludeClosed(!includeClosed)}>Include closed offices</ToggleChip>
           </FilterChips>}

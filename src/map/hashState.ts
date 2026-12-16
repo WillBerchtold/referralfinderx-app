@@ -6,7 +6,9 @@ import { useLocation, useNavigate } from 'react-router-dom'
  *
  *  - `view=list`: the ordinary directory instead of the map page;
  *  - `within=2`: the distance ring that filters the list;
- *  - `card=12` (or `card=12,13` for the suites of one building): the open card.
+ *  - `card=12` (or `card=12,13` for the suites of one building): the open card;
+ *  - `taking=1`: only offices taking new patients (the map's All offices /
+ *    Taking new patients switch).
  *
  * Opening a card adds a history entry, so Back (or a phone's back gesture)
  * closes the card instead of leaving the page. Every other change replaces
@@ -24,6 +26,7 @@ export interface MapHash {
   list: boolean
   within: number | null
   card: number[]
+  taking: boolean
 }
 
 export function parseMapHash(hash: string): MapHash {
@@ -34,14 +37,16 @@ export function parseMapHash(hash: string): MapHash {
     list: params.get('view') === 'list',
     within: (RADII as readonly number[]).includes(within) ? within : null,
     card: [...new Set(card)].slice(0, 50),
+    taking: params.get('taking') === '1',
   }
 }
 
-export function formatMapHash({ list, within, card }: MapHash): string {
+export function formatMapHash({ list, within, card, taking }: MapHash): string {
   const params = new URLSearchParams()
   if (list) params.set('view', 'list')
   if (within !== null && !list) params.set('within', String(within))
   if (card.length && !list) params.set('card', card.join(','))
+  if (taking && !list) params.set('taking', '1')
   const text = params.toString().replace(/%2C/g, ',')
   return text ? '#' + text : ''
 }
