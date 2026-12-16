@@ -24,6 +24,7 @@ exit 22
   writeFileSync(join(bin, 'pmtiles'), `#!/bin/sh
 echo "pmtiles $*" >> "${log}"
 case " $* " in *" --dry-run "*) echo "would fetch 3 tiles"; exit 0 ;; esac
+if [ "$1" = merge ]; then for last in "$@"; do :; done; printf 'PMTiles merged' > "$last"; exit 0; fi
 printf 'PMTiles stand-in' > "$3"
 echo "Extract transferred 16 B"
 `)
@@ -81,6 +82,33 @@ describe('sample-tiles.sh', () => {
     assert.match(readFileSync(log, 'utf8'), /--maxzoom=14/)
     assert.ok(existsSync(join(out, 'two.pmtiles')))
     assert.match(readFileSync(join(out, 'two.pmtiles.txt'), 'utf8'), /region sample-places\.geojson \(features: columbus,madras\)/)
+  })
+
+  it('cuts the city sample in tiers with --plan, one zoom range per area, and merges them into one file', () => {
+    const { bin, log } = stubs()
+    const out = mkdtempSync(join(tmpdir(), 'sample-tiles-out-'))
+    const plan = join(repo, 'scripts', 'map', 'sample-city.json')
+    const r = run(['--out', out, '--plan', plan, '--name', 'city.pmtiles'], { bin, buildOk: today() })
+    assert.equal(r.status, 0, r.stderr)
+    const calls = readFileSync(log, 'utf8')
+    const tiers = JSON.parse(readFileSync(plan, 'utf8'))
+    for (const t of tiers) {
+      assert.match(calls, new RegExp(`--bbox=${t.bbox.join(',').replace(/\./g, '\\.')} --minzoom=${t.minzoom} --maxzoom=${t.maxzoom} `))
+    }
+    assert.match(calls, new RegExp(`pmtiles merge( \\S+tier\\d\\.pmtiles){${tiers.length}} \\S+city\\.pmtiles`))
+    assert.equal(readFileSync(join(out, 'city.pmtiles'), 'utf8'), 'PMTiles merged')
+    assert.match(readFileSync(join(out, 'city.pmtiles.txt'), 'utf8'), /zoom 0 to 14, region sample-city\.json \(tiers\)/)
+  })
+
+  it('refuses a plan whose zooms do not follow on from each other', () => {
+    const { bin } = stubs()
+    const out = mkdtempSync(join(tmpdir(), 'sample-tiles-out-'))
+    const plan = join(out, 'gap.json')
+    writeFileSync(plan, JSON.stringify([{ bbox: [-90, 40, -80, 45], minzoom: 0, maxzoom: 5 }, { bbox: [-88, 42, -87, 43], minzoom: 7, maxzoom: 9 }]))
+    const r = run(['--out', out, '--plan', plan], { bin, buildOk: today() })
+    assert.notEqual(r.status, 0)
+    assert.match(r.stderr, /zooms that follow on/)
+    assert.ok(!existsSync(join(out, 'sample.pmtiles')))
   })
 
   it('names a place the region file does not have', () => {

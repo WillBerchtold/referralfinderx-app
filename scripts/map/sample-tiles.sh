@@ -7,6 +7,11 @@
 #
 # Options:
 #   --small            stop at zoom 14 instead of 15 (about half the size)
+#   --plan FILE        cut in tiers instead of one region: a JSON list of
+#                      {"bbox": [w, s, e, n], "minzoom": a, "maxzoom": b}, each
+#                      cut on its own and merged into one file (see
+#                      scripts/map/sample-city.json, the city sample mode opens
+#                      on: the country zoomed out, the city close in)
 #   --region FILE      a GeoJSON Polygon or MultiPolygon file to cut instead of
 #                      scripts/map/sample-places.geojson
 #   --only a,b         only the features of the region file with these names
@@ -31,6 +36,7 @@ repo=$(cd "$here/../.." && pwd)
 
 maxzoom=15
 region="$here/sample-places.geojson"
+plan=""
 only=""
 name="sample.pmtiles"
 date=""
@@ -40,7 +46,7 @@ into_repo=0
 dry_run=0
 
 usage() {
-  sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,29p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 die() {
@@ -51,6 +57,7 @@ die() {
 while [ $# -gt 0 ]; do
   case "$1" in
     --small) maxzoom=14 ;;
+    --plan) [ $# -ge 2 ] || die "--plan needs a file"; plan=$2; shift ;;
     --region) [ $# -ge 2 ] || die "--region needs a file"; region=$2; shift ;;
     --only) [ $# -ge 2 ] || die "--only needs names"; only=$2; shift ;;
     --name) [ $# -ge 2 ] || die "--name needs a file name"; name=$2; shift ;;
@@ -74,6 +81,8 @@ case "$threads" in
   ''|*[!0-9]*) die "--threads must be a whole number" ;;
 esac
 [ -f "$region" ] || die "no region file at $region"
+[ -z "$plan" ] || [ -f "$plan" ] || die "no plan file at $plan"
+[ -z "$plan" ] || [ -z "$only" ] || die "give --plan or --only, not both"
 command -v curl >/dev/null 2>&1 || die "curl is not installed"
 command -v pmtiles >/dev/null 2>&1 || die "the pmtiles command is not installed (github.com/protomaps/go-pmtiles)"
 
@@ -129,18 +138,56 @@ case "$date" in
   *) die "--date must be YYYYMMDD" ;;
 esac
 source_url="$BUILDS/$date.pmtiles"
-echo "sample-tiles: build $date, zoom 0 to $maxzoom"
 
-if [ "$dry_run" -eq 1 ]; then
-  pmtiles extract "$source_url" "$work/dry.pmtiles" --region="$region" --maxzoom="$maxzoom" \
-    --download-threads="$threads" --dry-run 2>&1 | tee "$work/extract.log"
-  exit 0
+if [ -n "$plan" ]; then
+  # One line per tier: "w,s,e,n minzoom maxzoom".
+  node -e '
+    const tiers = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"))
+    if (!Array.isArray(tiers) || !tiers.length) { console.error("sample-tiles: the plan is not a list of tiers"); process.exit(1) }
+    let next = 0
+    for (const t of tiers) {
+      const b = t.bbox
+      const ok = Array.isArray(b) && b.length === 4 && b.every(Number.isFinite) && b[0] < b[2] && b[1] < b[3]
+        && Number.isInteger(t.minzoom) && Number.isInteger(t.maxzoom) && t.minzoom === next && t.maxzoom >= t.minzoom && t.maxzoom <= 15
+      if (!ok) { console.error("sample-tiles: each tier needs a bbox [w, s, e, n] and zooms that follow on from the last, up to 15"); process.exit(1) }
+      next = t.maxzoom + 1
+      console.log(b.join(",") + " " + t.minzoom + " " + t.maxzoom)
+    }
+  ' "$plan" >"$work/tiers" || exit 1
+  region_label="$(basename "$plan") (tiers)"
+  maxzoom=$(tail -n 1 "$work/tiers" | cut -d' ' -f3)
+  echo "sample-tiles: build $date, $(wc -l <"$work/tiers" | tr -d ' ') tiers, zoom 0 to $maxzoom"
+  i=0
+  parts=""
+  while read -r bbox zmin zmax; do
+    i=$((i + 1))
+    if [ "$dry_run" -eq 1 ]; then
+      echo "tier $i: $bbox, zoom $zmin to $zmax"
+      pmtiles extract "$source_url" "$work/dry.pmtiles" --bbox="$bbox" --minzoom="$zmin" --maxzoom="$zmax" \
+        --download-threads="$threads" --dry-run 2>&1 | tee -a "$work/extract.log"
+      continue
+    fi
+    pmtiles extract "$source_url" "$work/tier$i.pmtiles" --bbox="$bbox" --minzoom="$zmin" --maxzoom="$zmax" \
+      --download-threads="$threads" 2>&1 | tee -a "$work/extract.log"
+    [ -s "$work/tier$i.pmtiles" ] || die "pmtiles wrote no file for tier $i"
+    parts="$parts $work/tier$i.pmtiles"
+  done <"$work/tiers"
+  [ "$dry_run" -eq 0 ] || exit 0
+  # shellcheck disable=SC2086 # the tier paths are ours and hold no spaces
+  pmtiles merge $parts "$work/$name" 2>&1 | tee -a "$work/extract.log"
+  [ -s "$work/$name" ] || die "pmtiles wrote no file"
+else
+  echo "sample-tiles: build $date, zoom 0 to $maxzoom"
+  if [ "$dry_run" -eq 1 ]; then
+    pmtiles extract "$source_url" "$work/dry.pmtiles" --region="$region" --maxzoom="$maxzoom" \
+      --download-threads="$threads" --dry-run 2>&1 | tee "$work/extract.log"
+    exit 0
+  fi
+  # Cut into a temporary file first, so a failed run leaves no half file behind.
+  pmtiles extract "$source_url" "$work/$name" --region="$region" --maxzoom="$maxzoom" \
+    --download-threads="$threads" 2>&1 | tee "$work/extract.log"
+  [ -s "$work/$name" ] || die "pmtiles wrote no file"
 fi
-
-# Cut into a temporary file first, so a failed run leaves no half file behind.
-pmtiles extract "$source_url" "$work/$name" --region="$region" --maxzoom="$maxzoom" \
-  --download-threads="$threads" 2>&1 | tee "$work/extract.log"
-[ -s "$work/$name" ] || die "pmtiles wrote no file"
 mv "$work/$name" "$out/$name"
 
 if command -v shasum >/dev/null 2>&1; then
