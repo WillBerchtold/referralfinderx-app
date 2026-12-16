@@ -17,22 +17,19 @@ describe('outlines', () => {
 
   it('finds a town by its full id, then by its place code, and a county by its code', () => {
     const { features, bounds } = outlinesFor(file, ['town:5507953000', 'town:0803120000', 'county:55079'])
-    expect(features.features.map(f => f.properties.id)).toEqual(['town:5507953000', 'town:0803120000', 'county:55079', OUTSIDE])
+    expect(features.features.map(f => f.properties.id)).toEqual(['town:5507953000', 'town:0803120000', 'county:55079'])
     expect(bounds).toEqual([[-105.1, 39.61], [-87.82, 43.19]])
   })
 
-  it('adds the world outside the borders, for the map to dim, with no hole inside another border', () => {
-    const { features } = outlinesFor(file, ['town:5507953000', 'town:0803120000', 'county:55079'])
-    const outside = features.features.find(f => f.properties.id === OUTSIDE)!
-    const [polygon] = outside.geometry.coordinates
-    expect(outside.geometry.coordinates).toHaveLength(1)
+  it('adds the world outside one border, for the map to dim; several borders get no dim', () => {
+    const one = outlinesFor(file, ['county:55079']).features.features
+    expect(one.map(f => f.properties.id)).toEqual(['county:55079', OUTSIDE])
+    const [polygon] = one[1].geometry.coordinates
+    expect(one[1].geometry.coordinates).toHaveLength(1)
     expect(polygon[0]).toEqual([[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]])
-    // Holes for Denver and Milwaukee County; Milwaukee lies inside its county and gets none of its own.
-    const holes = polygon.slice(1)
-    expect(holes).toEqual([
-      ...features.features[1].geometry.coordinates.map(p => p[0]),
-      ...features.features[2].geometry.coordinates.map(p => p[0]),
-    ])
+    expect(polygon.slice(1)).toEqual(one[0].geometry.coordinates.map(p => p[0]))
+    const several = outlinesFor(file, ['town:5507953000', 'county:55079']).features.features
+    expect(several.map(f => f.properties.id)).toEqual(['town:5507953000', 'county:55079'])
   })
 
   it('draws nothing and frames nothing for a place the file does not have', () => {

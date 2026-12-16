@@ -39,7 +39,7 @@ describe('buildMapStyle', () => {
 
   it('draws a searched place\'s border under every label, from an empty source the overlay fills', () => {
     const { layers, sources } = buildMapStyle('light', OPTS)
-    expect(sources[OUTLINE_SOURCE]).toEqual({ type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
+    expect(sources[OUTLINE_SOURCE]).toEqual({ type: 'geojson', data: { type: 'FeatureCollection', features: [] }, tolerance: 0 })
     const ids = layers.map(l => l.id)
     const firstLabel = layers.findIndex(l => l.type === 'symbol')
     for (const id of ['outline-dim', 'outline-halo', 'outline']) expect(ids.indexOf(id)).toBeGreaterThan(ids.indexOf('grid'))

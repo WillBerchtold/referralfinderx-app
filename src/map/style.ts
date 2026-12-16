@@ -136,7 +136,8 @@ export function buildMapStyle(theme: ThemeKey, opts: MapStyleOptions): StyleSpec
     glyphs: `${opts.glyphsBase}/{fontstack}/{range}.pbf`,
     sources: {
       [BASEMAP_SOURCE]: { type: 'vector', url: pmtilesUrl(opts.tilesUrl, new URL(opts.glyphsBase).origin) },
-      [OUTLINE_SOURCE]: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+      // Not simplified: a hole simplified away leaves a sliver across the dimmed world.
+      [OUTLINE_SOURCE]: { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, tolerance: 0 },
     },
     layers,
   }
