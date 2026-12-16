@@ -26,7 +26,7 @@
     "headers": "node scripts/security-headers.mjs dist"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.119.2",
+    "@supabase/supabase-js": "^2.120.0",
     "maplibre-gl": "6.22.0",
     "pmtiles": "4.5.0",
     "react": "^19.3.1",
@@ -37,15 +37,15 @@
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.3",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
     "jsdom": "^30.1.3",
-    "oxlint": "1.95.0",
+    "oxlint": "1.97.0",
     "tailwindcss": "^4.3.3",
     "typescript": "~6.0.2",
-    "vite": "^8.4.0",
+    "vite": "^8.4.2",
     "vitest": "^5.0.5"
   },
   "engines": {
