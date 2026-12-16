@@ -8,10 +8,9 @@
  * Needs SCREENS_BROWSER (or the platform default in paths.mjs) and puppeteer-core
  * (see paths.mjs), as every screen script does.
  */
-import { existsSync } from 'node:fs'
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { BROWSER, loadPuppeteer } from './paths.mjs'
+import { BROWSER, browserTestSkip, loadPuppeteer } from './paths.mjs'
 import { measure } from './layout-check.mjs'
 
 const CSS = `
@@ -24,14 +23,11 @@ const CSS = `
 const page = (body) => `<!doctype html><html><head><style>${CSS}</style></head><body><main>${body}</main></body></html>`
 const overlaps = (v) => v.filter((x) => x.kind === 'text-overlap')
 
-const browserPath = BROWSER
-const haveBrowser = existsSync(browserPath)
-
-describe('layout-check reads inherited opacity', { skip: haveBrowser ? false : `no browser at ${browserPath}` }, () => {
+describe('layout-check reads inherited opacity', { skip: browserTestSkip() }, () => {
   let browser
   let tab
   before(async () => {
-    browser = await loadPuppeteer().launch({ executablePath: browserPath, headless: 'new' })
+    browser = await loadPuppeteer().launch({ executablePath: BROWSER, headless: 'new' })
     tab = await browser.newPage()
     await tab.setViewport({ width: 400, height: 700 })
   })

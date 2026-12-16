@@ -40,6 +40,18 @@ export function loadPuppeteer() {
   return require('puppeteer-core')
 }
 
+/** Why the tests that open a browser cannot run here, or false when they can: they need BROWSER and puppeteer-core. */
+export function browserTestSkip() {
+  if (!existsSync(BROWSER)) return `no browser at ${BROWSER}`
+  try {
+    loadPuppeteer()
+    return false
+  } catch (e) {
+    if (e?.code !== 'MODULE_NOT_FOUND') throw e
+    return `puppeteer-core is not installed in ${PUPPETEER_DIR}`
+  }
+}
+
 /** A list file under CHECKS_DIR: one entry per line, `#` comments and blank lines dropped. Missing file: []. */
 export function readList(name) {
   const p = join(CHECKS_DIR, name)

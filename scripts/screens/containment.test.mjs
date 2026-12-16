@@ -7,10 +7,10 @@
  * SCREENS_PUPPETEER_DIR, as every screen script does; the size parser
  * tests need neither.
  */
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { BROWSER, loadPuppeteer } from './paths.mjs'
+import { BROWSER, browserTestSkip, loadPuppeteer } from './paths.mjs'
 import { SIZE_SETS, parseSize, resolveSizes, sizeTag } from './browser.mjs'
 import { CONTAINMENT_FAIL, CONTAINMENT_REPORT, CONTAINMENT_TRUNCATED, containment, containmentExpression } from './containment.mjs'
 
@@ -58,14 +58,11 @@ const CSS = `
 const page = (body) => `<!doctype html><html><head><style>${CSS}</style></head><body><main>${body}</main></body></html>`
 const kinds = (v) => v.map((x) => x.kind).sort()
 
-const browserPath = BROWSER
-const haveBrowser = existsSync(browserPath)
-
-describe('containment in a page', { skip: haveBrowser ? false : `no browser at ${browserPath}` }, () => {
+describe('containment in a page', { skip: browserTestSkip() }, () => {
   let browser
   let tab
   before(async () => {
-    browser = await loadPuppeteer().launch({ executablePath: browserPath, headless: 'new' })
+    browser = await loadPuppeteer().launch({ executablePath: BROWSER, headless: 'new' })
     tab = await browser.newPage()
     await tab.setViewport({ width: 400, height: 700 })
   })
