@@ -4,6 +4,20 @@ main:has(> .mx) { display: flex; flex-direction: column; scrollbar-gutter: auto;
 main:has(> .mx) > .page-head { display: none; }
 main:has(> .mx) > [data-notice-holder] { height: auto !important; z-index: 1; }
 main:has(> .mx) > [data-notice-holder] > div { position: relative; width: 100%; }
+/* At a desk the notice floats over the map's lower right corner, clear of its
+   controls and credit, so a notice that arrives after the page has drawn
+   never pushes the page down. */
+@media (min-width: 861px) {
+  main:has(> .mx) { position: relative; }
+  main:has(> .mx) > [data-notice-holder] {
+    position: absolute !important;
+    inset: auto 16px 44px auto !important;
+    width: min(420px, 40%) !important;
+    height: auto !important;
+    margin: 0 !important;
+    z-index: 30;
+  }
+}
 
 .mx {
   position: relative;
