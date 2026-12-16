@@ -1,7 +1,5 @@
-// A New York clock, four hours behind UTC on the test date.
-// Set before anything formats a date; the forks pool gives this file its own
-// process, so no other file is affected.
-process.env.TZ = 'America/New_York'
+// vitest.config.ts gives every test a New York clock, four hours behind UTC on
+// the test date.
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen, within } from '@testing-library/react'

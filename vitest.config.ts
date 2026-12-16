@@ -3,6 +3,10 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { ISOLATED_TEST_FILES } from './vitest.isolated.ts'
 
+// Every test runs on a New York clock, whatever the computer's own time zone.
+// Set here, before the workers start: a test file that sets it for itself is too late.
+process.env.TZ = 'America/New_York'
+
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   test: {

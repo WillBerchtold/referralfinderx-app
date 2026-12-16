@@ -1,5 +1,3 @@
-process.env.TZ = 'America/New_York'
-
 import { describe, expect, it } from 'vitest'
 import { serverDate, serverMs } from './serverTime'
 import { historyDate, historyTimestamp, logStamp, whenText } from './history'
