@@ -369,7 +369,7 @@ main:has(> .mx) > [data-notice-holder] {
 .mx.dark .pin.tag { box-shadow: 0 0 0 1px var(--edge), 0 4px 11px rgb(0 0 0 / .4); }
 .mx .pin.tag .letter { width: 28px; min-width: 28px; height: 28px; padding: 0; font-size: 13px; color: var(--on); background: var(--pin); }
 .mx .pin.tag.stack .letter { width: auto; padding: 0 7px; gap: 3px; display: inline-flex; align-items: center; border-radius: 14px; }
-.mx .pin.tag em { font-style: normal; padding: 4px 10px 0 0; }
+.mx .pin.tag em { font-style: normal; padding-right: 10px; }
 .mx .pin.tag:after { content: ""; position: absolute; inset: -3px; }
 .mx .pin.tag:is(:hover, .hot, .sel, :focus-visible) { z-index: 6; color: var(--on); background: var(--pin); box-shadow: 0 0 0 2px var(--paper), 0 6px 18px rgb(0 0 0 / .28); }
 .mx .pin.tag:is(:hover, .hot, .sel, :focus-visible) .letter { color: var(--pin); background: var(--on); }
@@ -670,7 +670,7 @@ main:has(> .mx) > [data-notice-holder] {
 .mx.full .row .name { justify-content: space-between; }
 .mx.full .row .name b { font-size: var(--fs-16); font-weight: 650; letter-spacing: -.015em; }
 .mx.full .row .addr { display: block; font-size: var(--fs-13); }
-.mx.full .row .line { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; }
+.mx.full .row .line { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; }
 .mx.full .row .line .status { margin: 0; flex: 1 0 auto; }
 .mx.full .row .line .status { flex: 1 1 auto; white-space: nowrap; }
 .mx.full .row .line .fax { margin-left: auto; }
