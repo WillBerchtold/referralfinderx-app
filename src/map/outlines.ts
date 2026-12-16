@@ -52,6 +52,10 @@ export interface OutlineFeatures {
   features: { type: 'Feature'; properties: { id: string }; geometry: { type: 'MultiPolygon'; coordinates: Ring[][] } }[]
 }
 
+/** The id of the shape that covers the world outside the borders: the map dims it (style.ts). */
+export const OUTSIDE = 'outside'
+const WORLD: Ring = [[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]]
+
 export const NO_OUTLINES: OutlineFeatures = { type: 'FeatureCollection', features: [] }
 
 /** The outlines to draw for these ids, and the box that frames them all (null when none is known). */
@@ -66,5 +70,15 @@ export function outlinesFor(file: OutlineFile | null, ids: readonly string[]): {
     w = Math.min(w, outline.bbox[0]); s = Math.min(s, outline.bbox[1])
     e = Math.max(e, outline.bbox[2]); n = Math.max(n, outline.bbox[3])
   }
-  return { features: { type: 'FeatureCollection', features }, bounds: features.length ? [[w, s], [e, n]] : null }
+  if (!features.length) return { features: NO_OUTLINES, bounds: null }
+  // Everything outside the borders, as the world with a hole for each part.
+  // A part inside another drawn border (a town within its county) is no hole
+  // of its own: holes may not overlap.
+  const parts = features.flatMap(f => f.geometry.coordinates.map(polygon => polygon[0]))
+  const box = (ring: Ring) => ring.reduce(([a, b, c, d], [x, y]) => [Math.min(a, x), Math.min(b, y), Math.max(c, x), Math.max(d, y)], [Infinity, Infinity, -Infinity, -Infinity])
+  const boxes = parts.map(box)
+  const within = (a: number[], b: number[]) => b[0] <= a[0] && b[1] <= a[1] && b[2] >= a[2] && b[3] >= a[3]
+  const holes = parts.filter((_, i) => !boxes.some((o, j) => j !== i && within(boxes[i], o) && (j < i || !within(o, boxes[i]))))
+  features.push({ type: 'Feature', properties: { id: OUTSIDE }, geometry: { type: 'MultiPolygon', coordinates: [[WORLD, ...holes]] } })
+  return { features: { type: 'FeatureCollection', features }, bounds: [[w, s], [e, n]] }
 }

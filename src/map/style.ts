@@ -1,5 +1,5 @@
 import type { ExpressionSpecification, FilterSpecification, LayerSpecification, LineLayerSpecification, StyleSpecification, SymbolLayerSpecification } from 'maplibre-gl'
-import { OUTLINE_SOURCE } from './outlines'
+import { OUTLINE_SOURCE, OUTSIDE } from './outlines'
 import type { ThemeKey } from '../lib/themes'
 
 export const MAP_FONT_STACKS = ['Familjen Grotesk Regular', 'Familjen Grotesk Medium'] as const
@@ -63,11 +63,16 @@ export function buildMapStyle(theme: ThemeKey, opts: MapStyleOptions): StyleSpec
   line('walk', 'roads', kind('path'), 15, ink('#cac3b4', '#516074'), at(15, 1, 18, 2), { 'line-dasharray': [2, 2] })
   const service: ExpressionSpecification = ['==', get('kind_detail'), 'service']
   const edge = ink('#d5d4d0', '#132031'), local = ink('#fff', '#36465c')
+  // At night the freeway is a muted, slightly warm slate, lighter than every street.
+  const freeway = ink('#ffdf99', '#8c8a8e'), freewayEdge = ink('#dfbf86', '#262c38')
+  const link: ExpressionSpecification = ['==', get('is_link'), true]
   const roadTypes: [string, FilterSpecification, number, string, string, number[]][] = [
     ['drive', ['all', kind('minor_road'), service], 15, local, edge, [0, 0, 0, 0, 0, 2, 6, 12]],
     ['grid', ['all', kind('minor_road'), ['!', service]], 11, local, edge, [0, 0, .4, 1.1, 1.95, 4, 10, 21]],
     ['avenue', kind('major_road'), 8, ink('#fffefa', '#566882'), ink('#d1ccc2', '#121c2c'), [.4, 1.1, 2, 3.5, 5, 8, 16, 33]],
-    ['express', kind('highway'), 5, ink('#ffdf99', '#ac8d73'), ink('#dfbf86', '#5c5056'), [1, 2.1, 2.9, 3.7, 5, 7, 15, 32]]
+    // Ramps narrower than the freeway they leave, so interchanges read as lines, not blobs.
+    ['ramp', ['all', kind('highway'), link], 10, freeway, freewayEdge, [0, .6, 1, 1.4, 1.9, 2.5, 6, 13]],
+    ['express', ['all', kind('highway'), ['!', link]], 5, freeway, freewayEdge, [1, 2.1, 2.9, 3.7, 5, 7, 15, 32]]
   ]
   // Paint all casings before the corresponding fills, from paths up to motorways.
   const roadZooms = [7, 10, 11, 12, 13, 14, 16, 18]
@@ -95,14 +100,18 @@ export function buildMapStyle(theme: ThemeKey, opts: MapStyleOptions): StyleSpec
       },
     })
   }
-  // The searched town's or county's border, under every label.
+  // The searched town's or county's border, under every label: what lies
+  // outside it is dimmed, and the line has a thin casing in the map's color.
   const border = ink('#1f6b4b', '#86d1a8')
+  const outside: FilterSpecification = ['==', get('id'), OUTSIDE]
+  const inside: FilterSpecification = ['!=', get('id'), OUTSIDE]
   layers.push(
-    { id: 'outline-fill', type: 'fill', source: OUTLINE_SOURCE, paint: { 'fill-color': border, 'fill-opacity': theme === 'dark' ? .07 : .05 } },
-    { id: 'outline-halo', type: 'line', source: OUTLINE_SOURCE, layout: { 'line-join': 'round' },
-      paint: { 'line-color': ink('#ffffff', '#0e1828'), 'line-width': at(8, 4, 14, 6), 'line-opacity': .7 } },
-    { id: 'outline', type: 'line', source: OUTLINE_SOURCE, layout: { 'line-join': 'round' },
-      paint: { 'line-color': border, 'line-width': at(8, 1.6, 14, 2.4) } },
+    { id: 'outline-dim', type: 'fill', source: OUTLINE_SOURCE, filter: outside,
+      paint: { 'fill-color': ink('#faf9f5', '#000000'), 'fill-opacity': theme === 'dark' ? .4 : .55 } },
+    { id: 'outline-halo', type: 'line', source: OUTLINE_SOURCE, filter: inside, layout: { 'line-join': 'round' },
+      paint: { 'line-color': land, 'line-width': 4, 'line-opacity': .9 } },
+    { id: 'outline', type: 'line', source: OUTLINE_SOURCE, filter: inside, layout: { 'line-join': 'round' },
+      paint: { 'line-color': border, 'line-width': 1.5 } },
   )
   text('address', 'buildings', kind('address'), 17.5, 11, ink('#73716a', '#acbaca'))
   text('street', 'roads', kind('minor_road'), 14.25, at(14, 10, 16, 13, 19, 16), label, { 'symbol-placement': 'line', 'symbol-spacing': 285 })
@@ -110,10 +119,11 @@ export function buildMapStyle(theme: ThemeKey, opts: MapStyleOptions): StyleSpec
   text('campus', 'pois', kind('college', 'university', 'hospital'), 13.2, at(13, 12, 16, 14), ink('#816462', '#edbda8'))
   text('green-label', 'pois', kind('park', 'cemetery', 'zoo'), 13.6, 12, ink('#397651', '#84cca4'), {}, 24, ink('#e1f2dc', '#15372e'))
   text('inlet', 'water', geom('Point'), 10, 13, ink('#1c5876', '#6099be'), { 'text-letter-spacing': .08 }, 24, sea)
-  text('hood', 'places', kind('neighbourhood', 'macrohood'), 11.8, at(12, 11, 15, 14), ink('#706f71', '#9faec6'),
-    { 'text-letter-spacing': .14, 'text-transform': 'uppercase', 'text-max-width': 12, 'text-padding': 20 }, 16)
+  text('hood', 'places', kind('neighbourhood', 'macrohood'), 11.8, at(12, 10, 15, 13), ink('#8a8986', '#8796ad'),
+    { 'text-letter-spacing': .12, 'text-transform': 'uppercase', 'text-max-width': 12, 'text-padding': 20 }, 16)
+  // Place names sit under the markers, quieter than the offices' names.
   text('town', 'places', ['all', kind('locality'), ['<=', get('min_zoom'), 10]], 7,
-    at(8, 11, 11, 15, 13, 18), label, { 'text-padding': 18, 'symbol-sort-key': get('sort_key') }, 14.5)
+    at(8, 11, 11, 14, 13, 16), ink('rgba(67,77,93,.78)', 'rgba(212,223,239,.78)'), { 'text-padding': 18, 'symbol-sort-key': get('sort_key') }, 14.5)
   text('interstate', 'roads', ['all', kind('highway'), ['==', get('network'), 'US:I']], 8, 10.5, '#fff',
     {
       'symbol-placement': 'line', 'text-rotation-alignment': 'viewport', 'symbol-spacing': 410,

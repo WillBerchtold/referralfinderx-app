@@ -42,8 +42,26 @@ describe('buildMapStyle', () => {
     expect(sources[OUTLINE_SOURCE]).toEqual({ type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
     const ids = layers.map(l => l.id)
     const firstLabel = layers.findIndex(l => l.type === 'symbol')
-    for (const id of ['outline-fill', 'outline-halo', 'outline']) expect(ids.indexOf(id)).toBeGreaterThan(ids.indexOf('grid'))
+    for (const id of ['outline-dim', 'outline-halo', 'outline']) expect(ids.indexOf(id)).toBeGreaterThan(ids.indexOf('grid'))
     expect(ids.indexOf('outline')).toBeLessThan(firstLabel)
+  })
+
+  it('dims what lies outside the border and leaves the inside unpainted, in both themes', () => {
+    for (const theme of ['light', 'dark'] as const) {
+      const layers = buildMapStyle(theme, OPTS).layers.filter(l => 'source' in l && l.source === OUTLINE_SOURCE)
+      expect(layers.map(l => [l.id, l.type])).toEqual([['outline-dim', 'fill'], ['outline-halo', 'line'], ['outline', 'line']])
+      expect(layers[0]).toMatchObject({ filter: ['==', ['get', 'id'], 'outside'] })
+      for (const line of layers.slice(1)) expect(line).toMatchObject({ filter: ['!=', ['get', 'id'], 'outside'] })
+      expect(layers[2]).toMatchObject({ paint: { 'line-width': 1.5 } })
+    }
+  })
+
+  it('draws ramps narrower than the freeways they leave', () => {
+    const layers = buildMapStyle('dark', OPTS).layers
+    const width = (id: string) => (layers.find(l => l.id === id) as { paint: { 'line-width': unknown[] } }).paint['line-width']
+    const at14 = (stops: unknown[]) => stops[stops.indexOf(14) + 1] as number
+    expect(at14(width('ramp'))).toBeLessThan(at14(width('express')) / 2)
+    expect(layers.find(l => l.id === 'ramp')).toMatchObject({ filter: ['all', ['in', ['get', 'kind'], ['literal', ['highway']]], ['==', ['get', 'is_link'], true]] })
   })
 
   it('keeps an invisible land layer, which tells the map where the file has streets', () => {

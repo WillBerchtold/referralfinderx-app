@@ -22,11 +22,11 @@ describe('useOutline', () => {
     const { map, setData } = fakeMap()
     const { result, rerender } = renderHook(({ v }) => useOutline(map, ['town:5507953000'], v), { initialProps: { v: 0 } })
     await waitFor(() => expect(result.current).toEqual([[-88.07, 42.92], [-87.86, 43.19]]))
-    expect(setData.mock.lastCall![0].features.map((f: { properties: { id: string } }) => f.properties.id)).toEqual(['town:5507953000'])
+    expect(setData.mock.lastCall![0].features.map((f: { properties: { id: string } }) => f.properties.id)).toEqual(['town:5507953000', 'outside'])
     const calls = setData.mock.calls.length
     rerender({ v: 1 })
     expect(setData.mock.calls.length).toBe(calls + 1)
-    expect(setData.mock.lastCall![0].features).toHaveLength(1)
+    expect(setData.mock.lastCall![0].features).toHaveLength(2)
   })
 
   it('clears the border when the search no longer has a town', async () => {
