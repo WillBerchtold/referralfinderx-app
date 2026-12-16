@@ -50,8 +50,13 @@ describe('the invented sample directory', () => {
       expect(name).not.toMatch(DENIED_STREET_WORDS)
       expect(name).not.toMatch(SAINT_FIRST)
     }
-    const full = places.map((p) => `${p.street}, ${p.zip}`)
+    // One building is shared on purpose, by three Milwaukee offices, so the
+    // map's shared-building marker has something to show.
+    const shared = new Set(['milwaukee-18', 'milwaukee-25', 'milwaukee-40'])
+    const full = places.filter((p) => !shared.has(p.ref) || p.ref === 'milwaukee-40').map((p) => `${p.street}, ${p.zip}`)
     expect(new Set(full).size).toBe(full.length)
+    const building = places.filter((p) => shared.has(p.ref)).map((p) => `${p.street}, ${p.zip}, ${p.lat}, ${p.lon}`)
+    expect(new Set(building).size).toBe(1)
   })
 
   it('has 40 offices in each of 12 cities in 12 states', () => {

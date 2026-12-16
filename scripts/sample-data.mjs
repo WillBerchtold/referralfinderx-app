@@ -16,7 +16,8 @@
  *   Sample street names and positions derived from U.S. Census Bureau
  *   TIGER/Line Shapefiles 2026 (public domain). The house numbers are invented
  *   and outside every TIGER address range for their street, so no sample
- *   address is a real one. Each point sits on its own street, inside its town.
+ *   address is a real one. Each point sits on its own street, inside its town,
+ *   except one Milwaukee building that three offices share on purpose.
  * - Phone and fax numbers sit only in the range reserved for fiction
  *   (area code + 555-0100 to 555-0199).
  * - NPIs start with 9. A real NPI starts with 1 or 2, so none of these can
