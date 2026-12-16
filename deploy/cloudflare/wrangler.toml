@@ -1,0 +1,31 @@
+# The public demo on Cloudflare: one Worker serves the built site
+# (dist-demo/, from `npm run build:demo`) and the map file from one storage
+# bucket, both on the same address. See README.md here. Replace every
+# REPLACE_ value; no account detail belongs in this file.
+name = "REPLACE_WORKER_NAME"
+main = "worker.mjs"
+compatibility_date = "2026-12-01"
+# account_id is read from the CLOUDFLARE_ACCOUNT_ID environment variable.
+
+[assets]
+directory = "../../dist-demo"
+binding = "ASSETS"
+# Any address that is not a file opens the app, which reads the address itself.
+not_found_handling = "single-page-application"
+# Every request passes through the Worker, so the headers below always apply.
+run_worker_first = true
+
+[[r2_buckets]]
+binding = "MAP"
+bucket_name = "REPLACE_BUCKET_NAME"
+
+[vars]
+# The one object in the bucket the site gives out, at /map/us.pmtiles.
+MAP_KEY = "REPLACE_MAP_OBJECT_KEY"
+# "1": no page is listed by search engines (the private preview). "0" for the public launch.
+NOINDEX = "1"
+
+[[rules]]
+type = "Text"
+globs = ["**/_headers"]
+fallthrough = true

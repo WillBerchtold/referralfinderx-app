@@ -23,8 +23,7 @@
     "preview": "vite preview",
     "test:ui": "node scripts/ui-check.mjs",
     "test": "vitest run",
-    "test:worker": "node --test deploy/cloudflare/*.test.mjs",
-    "test:scripts": "node --test scripts/*.node-test.mjs scripts/screens/*.test.mjs",
+    "test:scripts": "node --test scripts/*.node-test.mjs scripts/screens/*.test.mjs deploy/cloudflare/*.test.mjs",
     "validate:bundle": "node scripts/validate-bundle.mjs",
     "headers": "node scripts/security-headers.mjs dist"
   },
