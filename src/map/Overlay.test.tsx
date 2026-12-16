@@ -17,7 +17,11 @@ function fakeMap() {
   const holder = document.createElement('div')
   holder.append(container)
   document.body.append(holder)
+  let moving = false
   const map = {
+    /** Tests: fire one of the map's events, as maplibre would. */
+    fire: (type: string) => { moving = type === 'movestart' ? true : type === 'moveend' ? false : moving; for (const fn of handlers.get(type) ?? []) fn() },
+    isMoving: () => moving,
     getContainer: () => container,
     getZoom: () => 14,
     getCenter: () => ({ lat: 0, lng: 0 }),
@@ -57,6 +61,24 @@ vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
 afterEach(() => { cleanup(); document.body.innerHTML = '' })
 
 describe('Overlay', () => {
+  it('ignores a pin sliding under a still mouse while the map moves; a real point still counts', () => {
+    const map = fakeMap()
+    const onHover = vi.fn()
+    render(<Overlay map={map} scene={scene({ onHover })} fitKey="one" />)
+    const pin = document.querySelector<HTMLElement>('.pin:not([aria-expanded])')!
+    act(() => { map.fire('movestart') })
+    fireEvent.mouseEnter(pin)
+    fireEvent.mouseMove(pin, { movementX: 0, movementY: 0 })
+    expect(onHover).not.toHaveBeenCalledWith(expect.any(Number))
+    // The mouse moves while the map is still moving: still ignored.
+    fireEvent.mouseMove(pin, { movementX: 3, movementY: 1 })
+    expect(onHover).not.toHaveBeenCalledWith(expect.any(Number))
+    // The map stops; the mouse itself moves onto the pin.
+    act(() => { map.fire('moveend') })
+    fireEvent.mouseMove(pin, { movementX: 2, movementY: 0 })
+    expect(onHover).toHaveBeenLastCalledWith(Number(pin.dataset.pin))
+  })
+
   it('returns focus to a shared building\'s marker when Escape closes its list', () => {
     const map = fakeMap()
     render(<Overlay map={map} scene={scene()} fitKey="one" />)

@@ -125,6 +125,22 @@ export default function Overlay({ map, scene, fitKey, styleVersion = 0 }: { map:
     return () => document.removeEventListener('pointerdown', close)
   }, [menu, controls])
 
+  // Pins slide under a still mouse while the map zooms or pans: that is not
+  // pointing at them. Hover is ignored from the moment the map moves until the
+  // mouse itself moves again with the map at rest.
+  const still = useRef(false)
+  useEffect(() => {
+    const stop = () => { still.current = true }
+    function moved(e: MouseEvent) {
+      if (still.current && (e.movementX || e.movementY) && !map.isMoving?.()) still.current = false
+    }
+    map.on('movestart', stop)
+    // In the capture phase: the pin's own handler then sees the mouse has moved.
+    document.addEventListener('mousemove', moved, true)
+    return () => { map.off('movestart', stop); document.removeEventListener('mousemove', moved, true) }
+  }, [map])
+  const point = (key: number) => { if (!still.current && scene.hot !== key) onHover(key) }
+
   // Reserve the searched locality alongside the other projected labels.
   // Suppress only the tile label that has a visible replacement.
   useEffect(() => {
@@ -338,7 +354,7 @@ export default function Overlay({ map, scene, fitKey, styleVersion = 0 }: { map:
           <button tabIndex={-1} title={title} aria-label={label} data-pin={m.key} aria-expanded={m.rows.length > 1 && m.kind !== 'count' ? listed === m : undefined}
             className={['pin', tag ? 'tag' : m.kind, stacked && 'stack', m.active && 'sel', m.hot && 'hot'].filter(Boolean).join(' ')}
             style={{ ...position(tag ?? at), ...(tag ? {} : { width: m.size, height: m.size }), zIndex: markers.length - i + (tag ? markers.length : 0) + (m.active || m.hot ? 2 * markers.length : 0) }}
-            onMouseEnter={() => m.kind !== 'count' && onHover(m.key)} onMouseLeave={() => onHover(null)}
+            onMouseEnter={() => m.kind !== 'count' && point(m.key)} onMouseMove={() => m.kind !== 'count' && point(m.key)} onMouseLeave={() => onHover(null)}
             onClick={e => {
               if (m.kind === 'count') zoomBy(2, at.x, at.y)
               else if (m.rows.length > 1) setStack(listed === m ? null : m.key)
