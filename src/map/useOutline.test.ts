@@ -29,6 +29,17 @@ describe('useOutline', () => {
     expect(setData.mock.lastCall![0].features).toHaveLength(2)
   })
 
+  it('leaves out a border too small to see at the zoom step, with its dim', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(file))))
+    const { map, setData } = fakeMap()
+    // About 0.27 degrees across: 24 px at zoom 5.6. Country-wide at 4 it is a speck; at 6 it is drawn.
+    const { result, rerender } = renderHook(({ step }) => useOutline(map, ['town:5507953000'], 0, step), { initialProps: { step: 4 } })
+    await waitFor(() => expect(result.current).not.toBeNull())
+    expect(setData.mock.lastCall![0].features).toEqual([])
+    rerender({ step: 6 })
+    expect(setData.mock.lastCall![0].features).toHaveLength(2)
+  })
+
   it('clears the border when the search no longer has a town', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(file))))
     const { map, setData } = fakeMap()

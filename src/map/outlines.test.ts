@@ -38,11 +38,29 @@ describe('outlines', () => {
   })
 
   it('fetches the file once, from this site, and reads a missing file as none', async () => {
+    const fetcher = vi.fn(async () => new Response(JSON.stringify(file)))
+    expect(await loadOutlines(fetcher as never)).not.toBeNull()
+    expect(await loadOutlines(fetcher as never)).not.toBeNull()
+    expect(fetcher).toHaveBeenCalledOnce()
+    expect(fetcher).toHaveBeenCalledWith('/map/outlines.json', { credentials: 'omit' })
+  })
+
+  it('dims a hole inside the town like the land outside it', () => {
+    const outer: [number, number][] = [[0, 0], [4, 0], [4, 4], [0, 4], [0, 0]]
+    const hole: [number, number][] = [[1, 1], [2, 1], [2, 2], [1, 2], [1, 1]]
+    const holed: OutlineFile = { counties: {}, places: {}, towns: { '0100100000': { name: 'Holed', bbox: [0, 0, 4, 4], shape: [[outer, hole]] } } }
+    const [, dim] = outlinesFor(holed, ['town:0100100000']).features.features
+    expect(dim.properties.id).toBe(OUTSIDE)
+    expect(dim.geometry.coordinates).toHaveLength(2)
+    expect(dim.geometry.coordinates[0][1]).toEqual(outer)
+    expect(dim.geometry.coordinates[1]).toEqual([hole])
+  })
+
+  it('reads a missing file as none, and tries again the next time', async () => {
     const fetcher = vi.fn(async () => new Response('not found', { status: 404 }))
     expect(await loadOutlines(fetcher as never)).toBeNull()
     expect(await loadOutlines(fetcher as never)).toBeNull()
-    expect(fetcher).toHaveBeenCalledOnce()
-    expect(fetcher).toHaveBeenCalledWith('/map/outlines.json', { credentials: 'omit' })
+    expect(fetcher).toHaveBeenCalledTimes(2)
   })
 
   it('reads a file of another shape as none', async () => {
