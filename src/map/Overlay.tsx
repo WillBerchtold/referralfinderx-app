@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
 import type { FilterSpecification, Map as MapLibreMap } from 'maplibre-gl'
 import { type Candidate, type Position, building } from './directory'
-import { CITY_FONT, DENSE, NAME_FONT, clear, layout, linesOver, zoomStep, type Box, type XY } from './placement'
+import { CITY_FONT, DENSE, NAME_FONT, clear, layout, linesOver, zoomStep, namePlace, type Box, type Label, type XY } from './placement'
 import { Icon } from './Icon'
 import { frame, stillCamera, type ViewBounds } from './view'
 import { useOutline } from './useOutline'
@@ -167,11 +167,12 @@ export default function Overlay({ map, scene, fitKey, styleVersion = 0 }: { map:
   const displayed = town && clear({ ...town, width: cityBox.width, height: cityBox.height }, width, height, obstacles) ? named.name : undefined
   // Neighborhood and town names give way to the markers, the office names and
   // the searched town's own name: a basemap name over any of them is hidden.
+  const nameAt = (label: Label, at: XY) => namePlace(label, at, width)
   const drawn: Box[] = []
   for (const m of markers) {
     const at = project(m.point)
     drawn.push({ ...at, width: m.size + 6, height: m.size + 6 })
-    if (m.label) drawn.push({ x: at.x + m.label.dx, y: at.y + m.label.dy, width: m.label.width, height: m.label.height })
+    if (m.label) drawn.push({ ...nameAt(m.label, at), width: m.label.width, height: m.label.height })
   }
   if (displayed && town) drawn.push({ ...town, width: cityBox.width, height: cityBox.height })
   // The selected office's miles, on the line to it, where they cover no marker or name.
@@ -311,7 +312,7 @@ export default function Overlay({ map, scene, fitKey, styleVersion = 0 }: { map:
         const label = m.kind === 'count' ? m.rows.length + ' offices here. Zoom in' : m.rows.length > 1
           ? m.rows.length + ' offices at ' + (building(first) || 'one point') + ': ' + title
           : (first.letter ? first.letter + ', ' : '') + office.provider_name + (Number.isFinite(distance) ? ', ' + distance.toFixed(1) + ' miles' : '')
-        const name = m.label && { x: at.x + m.label.dx, y: at.y + m.label.dy }
+        const name = m.label && nameAt(m.label, at)
         const shown = name && m.label && listed !== m && (m.label.plate || clear({ ...name, width: m.label.width, height: m.label.height }, width, height, obstacles))
         return <Fragment key={m.key}>
           <button tabIndex={-1} title={title} aria-label={label} data-pin={m.key} aria-expanded={m.rows.length > 1 && m.kind !== 'count' ? listed === m : undefined}

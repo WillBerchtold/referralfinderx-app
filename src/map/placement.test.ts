@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BADGE, DENSE, SAME_POINT, STREET_ZOOM, layout, worldOf, wrap, zoomStep } from './placement'
+import { BADGE, DENSE, SAME_POINT, STREET_ZOOM, layout, namePlace, worldOf, wrap, zoomStep } from './placement'
 import { candidates, letterAt, type Candidate } from './directory'
 
 const measure = (text: string) => text.length * 7
@@ -131,5 +131,12 @@ describe('layout', () => {
     const long = wrap('Larkhollow Gastroenterology Associates', measure)
     expect(long.lines.join(' ')).toBe('Larkhollow Gastroenterology Associates')
     expect(long.lines).toHaveLength(2)
+  })
+
+  it('turns an open office\'s plate inside the map at its edge', () => {
+    const label = { dx: 100, dy: 0, lines: ['A long office name'], width: 170, height: 24, plate: true }
+    expect(namePlace(label, { x: 300, y: 50 }, 800)).toEqual({ x: 400, y: 50 })
+    expect(namePlace(label, { x: 700, y: 50 }, 800)).toEqual({ x: 600, y: 50 })
+    expect(namePlace({ ...label, plate: false }, { x: 700, y: 50 }, 800)).toEqual({ x: 800, y: 50 })
   })
 })

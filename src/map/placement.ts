@@ -231,8 +231,9 @@ export function layout({ rows, zoom, selected, hot, names, dense, origin, city, 
     const name = row ? row.office.provider_name : m.rows.length + ' offices at ' + building(m.rows[0])
     const { lines, width: w } = wrap(name, measure)
     const width = w + (plate ? 16 : 4), height = lines.length * LINE + (plate ? 8 : 2)
-    const p = at(m.point), r = m.size / 2 + 4
-    for (const [dx, dy] of [[r + width / 2, 0], [-r - width / 2, 0], [0, -r - height / 2], [0, r + height / 2]]) {
+    // A shared building's count rides on its badge's upper right: clear it.
+    const p = at(m.point), r = m.size / 2 + 4, pip = m.rows.length > 1 ? 6 : 0
+    for (const [dx, dy] of [[r + pip + width / 2, 0], [-r - width / 2, 0], [0, -r - height / 2], [0, r + height / 2]]) {
       const box = { x: p.x + dx, y: p.y + dy, width, height }
       if (!plate && taken.some(t => hits(t, box))) continue
       taken.push(box)
@@ -242,6 +243,13 @@ export function layout({ rows, zoom, selected, hot, names, dense, origin, city, 
     }
   }
   return { markers, city: cityBox }
+}
+
+/** Where a name goes in the map's pixels; a plate beside the map's edge turns to its marker's other side. */
+export function namePlace(label: Label, at: XY, width: number): XY {
+  const x = at.x + label.dx, half = label.width / 2
+  const off = label.plate && label.dy === 0 && (x + half > width - 8 || x - half < 8)
+  return { x: off ? at.x - label.dx : x, y: at.y + label.dy }
 }
 
 /** Whether a box in the map's pixels is wholly inside the map and clear of every obstacle. */
