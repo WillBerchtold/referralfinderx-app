@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec'
 import { BASEMAP_SOURCE, MAP_FONT_STACKS, buildMapStyle, pmtilesUrl } from './style'
+import { OUTLINE_SOURCE } from './outlines'
 
 /**
  * The style builder's seams: a valid MapLibre style for each theme, the
@@ -35,4 +36,19 @@ describe('buildMapStyle', () => {
     expect(layers.find(l => l.id === 'footprint')).toMatchObject({ minzoom: 15 })
     expect(layers.some(l => l.type === 'circle')).toBe(false)
   })
+
+  it('draws a searched place\'s border under every label, from an empty source the overlay fills', () => {
+    const { layers, sources } = buildMapStyle('light', OPTS)
+    expect(sources[OUTLINE_SOURCE]).toEqual({ type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
+    const ids = layers.map(l => l.id)
+    const firstLabel = layers.findIndex(l => l.type === 'symbol')
+    for (const id of ['outline-fill', 'outline-halo', 'outline']) expect(ids.indexOf(id)).toBeGreaterThan(ids.indexOf('grid'))
+    expect(ids.indexOf('outline')).toBeLessThan(firstLabel)
+  })
+
+  it('keeps an invisible land layer, which tells the map where the file has streets', () => {
+    const land = buildMapStyle('light', OPTS).layers.find(l => l.id === 'cover')
+    expect(land).toMatchObject({ type: 'fill', 'source-layer': 'earth', paint: { 'fill-opacity': 0 } })
+  })
 })
+

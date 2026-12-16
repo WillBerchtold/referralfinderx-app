@@ -19,12 +19,17 @@ export function boundsOf(points: readonly OfficePoint[]): ViewBounds | null {
   return [[w, s], [e, n]]
 }
 
-/** Fit visible offices, leaving an empty search at the last camera position. */
-export function frame(map: MapLibreMap, scene: Pick<Scene, 'origin' | 'rows' | 'selected' | 'suites' | 'street'>, all = false) {
+/**
+ * Fit visible offices, leaving an empty search at the last camera position.
+ * With a town or county border drawn (`outline`), the whole border is framed
+ * with them, unless a card has the map on one office.
+ */
+export function frame(map: MapLibreMap, scene: Pick<Scene, 'origin' | 'rows' | 'selected' | 'suites' | 'street'>, all = false, outline: ViewBounds | null = null) {
   const selected = !all && (scene.selected?.point ?? scene.suites?.[0]?.point)
   const points = selected ? [selected] : scene.rows.flatMap(r => r.point ? [r.point] : [])
   const street = selected && (scene.street || scene.suites)
   if (scene.origin && !street && points.length) points.push({ ...scene.origin, id: -1 })
+  if (outline && !selected) points.push({ id: -2, lon: outline[0][0], lat: outline[0][1] }, { id: -3, lon: outline[1][0], lat: outline[1][1] })
   const bounds = boundsOf(points)
   if (!bounds) return
   const { clientWidth: width, clientHeight: height } = map.getContainer()

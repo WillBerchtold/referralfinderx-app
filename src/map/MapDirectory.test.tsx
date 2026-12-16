@@ -264,6 +264,18 @@ it('fits actual results and keeps the last camera for an empty answer even with 
   expect(fitBounds).toHaveBeenCalledOnce()
 })
 
+it('frames a searched town\'s whole border with the offices, but not while a card is open', () => {
+  const { rows } = candidates(list, points, center, new Map())
+  const fitBounds = vi.fn()
+  const map = { getContainer: () => ({ clientHeight: 500, clientWidth: 750 }), fitBounds } as unknown as Parameters<typeof frame>[0]
+  const border: [[number, number], [number, number]] = [[-89.5, 42.1], [-86.5, 44.2]]
+  frame(map, { rows, street: false, origin: null }, false, border)
+  const [[w, s], [e, n]] = fitBounds.mock.lastCall![0] as typeof border
+  expect([w <= -89.5, s <= 42.1, e >= -86.5, n >= 44.2]).toEqual([true, true, true, true])
+  frame(map, { rows, street: false, origin: null, selected: rows[0] }, false, border)
+  expect((fitBounds.mock.lastCall![0] as typeof border)[1][1]).toBeLessThan(44.2)
+})
+
 it('uses complete names even at phone width and drops the tag when it cannot fit', () => {
   const { rows } = candidates(list, points, center, new Map())
   const row = rows[0]

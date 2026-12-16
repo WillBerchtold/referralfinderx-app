@@ -1,0 +1,54 @@
+# The sample's towns and counties, for scripts/map/outlines.mjs --only.
+county:04019
+county:06067
+county:08031
+county:27053
+county:31055
+county:35001
+county:37183
+county:39049
+county:41031
+county:41039
+county:41047
+county:41051
+county:48453
+county:51760
+county:55055
+county:55059
+county:55079
+county:55101
+county:55117
+county:55133
+town:0401977000 Tucson
+town:0606764000 Sacramento
+town:0803120000 Denver
+town:2705343000 Minneapolis
+town:3105537000 Omaha
+town:3500102000 Albuquerque
+town:3718355000 Raleigh
+town:3904918000 Columbus
+town:4100509175 Lake Oswego
+town:4103102690 Madras
+town:4103907000 Eugene
+town:4104708490 Jefferson
+town:4105159000 Portland
+town:4845305000 Austin
+town:5176067000 Richmond
+town:5505509280 Jefferson
+town:5505573760 Fort Atkinson
+town:5505948340 Paddock Lake
+town:5505959000 Somers
+town:5505967460 Salem Lakes
+town:5505977000 Twin Lakes
+town:5507953000 Milwaukee
+town:5510118640 Wind Point
+town:5510122240 Union Grove
+town:5510174300 Caledonia
+town:5511739220 Elkhart Lake
+town:5511745460 Cedar Grove
+town:5511749960 Sheboygan
+town:5513319180 New Berlin
+town:5513322960 Menomonee Falls
+town:5513354640 Brookfield
+town:5513359000 Waukesha
+town:5513380780 Oconomowoc

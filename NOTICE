@@ -28,6 +28,10 @@ also hold a landcover layer, which this app's map style does not draw. The
 tiles are cut with Protomaps tools (go-pmtiles, BSD-3-Clause), which are not
 part of this repository either.
 
+Town and county outlines (public/map/outlines.json): U.S. Census Bureau,
+2025 cartographic boundary files (1:500,000), simplified by
+scripts/map/outlines.mjs. Works of the U.S. Government, in the public domain.
+
 MapLibre GL JS (maplibre-gl), BSD-3-Clause, Copyright (c) 2023, MapLibre
 contributors. PMTiles (pmtiles), BSD-3-Clause, Copyright (c) Brandon Liu.
 Their full license texts are in THIRD-PARTY-NOTICES.txt (below); pmtiles and

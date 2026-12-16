@@ -4,9 +4,12 @@ import { type Candidate, type Position, building } from './directory'
 import { place, type Box, type XY } from './placement'
 import { Icon } from './Icon'
 import { frame, type ViewBounds } from './view'
+import { useOutline } from './useOutline'
 
 export interface Scene {
   town: string
+  /** The towns and counties the search is filtered by: their borders are drawn and framed (outlines.ts). */
+  outlines?: readonly string[]
   pending: boolean
   rows: Candidate[]
   selected?: Candidate
@@ -45,7 +48,7 @@ function coordinate(map: MapLibreMap, x: number, y: number) {
   return { lat, lon: lng }
 }
 
-export default function Overlay({ map, scene, fitKey }: { map: MapLibreMap; scene: Scene; fitKey: string }) {
+export default function Overlay({ map, scene, fitKey, styleVersion = 0 }: { map: MapLibreMap; scene: Scene; fitKey: string; styleVersion?: number }) {
   const [menu, setMenu] = useState<'layers' | 'origin' | null>(null)
   const [city, setCity] = useState<Position & { name: string }>()
   const [names, setNames] = useState(true)
@@ -64,12 +67,17 @@ export default function Overlay({ map, scene, fitKey }: { map: MapLibreMap; scen
   const centerX = width / 2
   const zoom = map.getZoom()
 
+  // The searched towns' and counties' borders, framed with the offices.
+  const outline = useOutline(map, scene.outlines ?? [], styleVersion)
+  const outlineBounds = useRef<ViewBounds | null>(null)
+  outlineBounds.current = outline
+
   useLayoutEffect(() => { latest.current = scene })
   useLayoutEffect(() => {
     map.on('move', refresh)
     const resize = new ResizeObserver(() => {
       map.resize()
-      if (!latest.current.pending) frame(map, latest.current)
+      if (!latest.current.pending) frame(map, latest.current, false, outlineBounds.current)
       refresh()
     })
     resize.observe(container)
@@ -80,12 +88,12 @@ export default function Overlay({ map, scene, fitKey }: { map: MapLibreMap; scen
     map.resize()
     if (openId !== undefined) {
       prior.current ??= { center: map.getCenter().toArray(), zoom: map.getZoom() }
-      frame(map, latest.current)
+      frame(map, latest.current, false, outlineBounds.current)
     } else if (prior.current) {
       if (latest.current.rows.length) map.jumpTo(prior.current)
       prior.current = null
-    } else frame(map, latest.current)
-  }, [map, fitKey, openId, scene.street, showingSuites])
+    } else frame(map, latest.current, false, outlineBounds.current)
+  }, [map, fitKey, openId, scene.street, showingSuites, outline])
 
   useEffect(() => {
     if (!menu) return
@@ -175,7 +183,7 @@ export default function Overlay({ map, scene, fitKey }: { map: MapLibreMap; scen
           <button className="icon" aria-label="Zoom in" onClick={() => zoomBy(1)}><Icon name="plus" /></button>
           <button className="icon mx-minus" aria-label="Zoom out" onClick={() => zoomBy(-1)}><Icon name="minus" /></button>
         </div>
-        <button className="float icon" aria-label="Fit results" disabled={!rows.some(row => row.point)} onClick={() => frame(map, scene, true)}><Icon name="fit" /></button>
+        <button className="float icon" aria-label="Fit results" disabled={!rows.some(row => row.point)} onClick={() => frame(map, scene, true, outlineBounds.current)}><Icon name="fit" /></button>
       </div>
       {menu && <div className={'mx-menu float ' + menu}>
         {menu === 'layers' ? <>

@@ -47,6 +47,9 @@ export default function MapPanel(props: MapPanelProps) {
   const latest = useRef(props)
   useLayoutEffect(() => { latest.current = props })
   const shownTheme = useRef(theme)
+  // Counts theme changes, once the new style has drawn: the overlay puts back
+  // what it adds to the style (the searched place's border).
+  const [styleVersion, setStyleVersion] = useState(0)
   const fitted = useRef('')
 
   useEffect(() => {
@@ -128,6 +131,7 @@ export default function MapPanel(props: MapPanelProps) {
     if (!map || shownTheme.current === theme) return
     shownTheme.current = theme
     map.setStyle(style(theme, tilesUrl))
+    map.once('idle', () => setStyleVersion(v => v + 1))
   }, [map, theme, tilesUrl])
 
   useEffect(() => {
@@ -138,7 +142,7 @@ export default function MapPanel(props: MapPanelProps) {
   }, [points, fitKey, map, scene])
 
   return <>
-    {map && scene && <Overlay map={map} scene={scene} fitKey={fitKey} />}
+    {map && scene && <Overlay map={map} scene={scene} fitKey={fitKey} styleVersion={styleVersion} />}
     <div ref={holder} className="mapx-canvas" data-map-canvas />
   </>
 }

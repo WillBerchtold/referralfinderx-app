@@ -65,6 +65,7 @@ import { recordNoteLines, referralOf, specialistNoteLookup, SpecialistNotesConte
 import HowDoI from '../components/HowDoI'
 import { useMapHash } from '../map/hashState'
 import { mapAllowed, mapDrawable } from '../map/access'
+import { outlineIds } from '../map/outlines'
 import { pinsFilters, useMapPins } from '../map/useMapPins'
 
 /* The map page and its stylesheet load only for an organization with the map
@@ -1806,6 +1807,7 @@ export default function Search() {
       total={serverTotal}
       chips={foldChips.filter(c => c.key !== 'taking')}
       town={locations.length === 1 && locations[0].startsWith('town:') ? placeName(locations[0]) : ''}
+      outlines={outlineIds(locations)}
       session={JSON.stringify(session)}
       intakeToggle={intakeToggle}
       summary={faxSay}

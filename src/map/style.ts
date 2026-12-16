@@ -1,4 +1,5 @@
 import type { ExpressionSpecification, FilterSpecification, LayerSpecification, LineLayerSpecification, StyleSpecification, SymbolLayerSpecification } from 'maplibre-gl'
+import { OUTLINE_SOURCE } from './outlines'
 import type { ThemeKey } from '../lib/themes'
 
 export const MAP_FONT_STACKS = ['Familjen Grotesk Regular', 'Familjen Grotesk Medium'] as const
@@ -94,6 +95,15 @@ export function buildMapStyle(theme: ThemeKey, opts: MapStyleOptions): StyleSpec
       },
     })
   }
+  // The searched town's or county's border, under every label.
+  const border = ink('#1f6b4b', '#86d1a8')
+  layers.push(
+    { id: 'outline-fill', type: 'fill', source: OUTLINE_SOURCE, paint: { 'fill-color': border, 'fill-opacity': theme === 'dark' ? .07 : .05 } },
+    { id: 'outline-halo', type: 'line', source: OUTLINE_SOURCE, layout: { 'line-join': 'round' },
+      paint: { 'line-color': ink('#ffffff', '#0e1828'), 'line-width': at(8, 4, 14, 6), 'line-opacity': .7 } },
+    { id: 'outline', type: 'line', source: OUTLINE_SOURCE, layout: { 'line-join': 'round' },
+      paint: { 'line-color': border, 'line-width': at(8, 1.6, 14, 2.4) } },
+  )
   text('address', 'buildings', kind('address'), 17.5, 11, ink('#73716a', '#acbaca'))
   text('street', 'roads', kind('minor_road'), 14.25, at(14, 10, 16, 13, 19, 16), label, { 'symbol-placement': 'line', 'symbol-spacing': 285 })
   text('avenues', 'roads', kind('major_road'), 12.45, at(12, 10, 14, 12, 17, 15), label, { 'symbol-placement': 'line', 'symbol-spacing': 395 })
@@ -114,7 +124,10 @@ export function buildMapStyle(theme: ThemeKey, opts: MapStyleOptions): StyleSpec
     version: 8,
     name: `Office atlas (${theme})`,
     glyphs: `${opts.glyphsBase}/{fontstack}/{range}.pbf`,
-    sources: { [BASEMAP_SOURCE]: { type: 'vector', url: pmtilesUrl(opts.tilesUrl, new URL(opts.glyphsBase).origin) } },
+    sources: {
+      [BASEMAP_SOURCE]: { type: 'vector', url: pmtilesUrl(opts.tilesUrl, new URL(opts.glyphsBase).origin) },
+      [OUTLINE_SOURCE]: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+    },
     layers,
   }
 }

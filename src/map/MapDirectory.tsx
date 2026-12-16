@@ -35,6 +35,8 @@ interface Props {
   chips: FoldChip[]
   drop?: DropFilter
   town: string
+  /** The towns and counties the search is filtered by, whose borders the map draws. */
+  outlines?: readonly string[]
   session: string
   active: boolean
   pending: boolean
@@ -252,7 +254,7 @@ export default function MapDirectory(props: Props) {
     setRadius(radius === value ? null : value)
   }
   const scene: Scene = {
-    rows, selected, town, pending: !ready, suites: chosen.length > 1 ? chosen : undefined, street: zoomed, origin: preview ?? origin,
+    rows, selected, town, outlines: props.outlines, pending: !ready, suites: chosen.length > 1 ? chosen : undefined, street: zoomed, origin: preview ?? origin,
     from, radius, hot, custom: !!custom, note, capped,
     onArea: box => { props.onBrowse(); setArea(box); if (open) setSelection([]) },
     onRadius: changeRadius,

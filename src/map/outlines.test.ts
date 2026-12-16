@@ -1,0 +1,41 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { loadOutlines, outlineIds, outlinesFor, resetOutlinesForTests, type OutlineFile } from './outlines'
+
+const square = (w: number, s: number, e: number, n: number) => [[[[w, s], [e, s], [e, n], [w, n], [w, s]]]] as [number, number][][][]
+const file: OutlineFile = {
+  counties: { 55079: { name: 'Milwaukee County', bbox: [-88.07, 42.84, -87.82, 43.19], shape: square(-88.07, 42.84, -87.82, 43.19) } },
+  towns: { 5507953000: { name: 'Milwaukee city', bbox: [-88.07, 42.92, -87.86, 43.19], shape: square(-88.07, 42.92, -87.86, 43.19) } },
+  places: { '0820000': { name: 'Denver city', bbox: [-105.1, 39.61, -104.6, 39.91], shape: square(-105.1, 39.61, -104.6, 39.91) } },
+}
+
+afterEach(() => resetOutlinesForTests())
+
+describe('outlines', () => {
+  it('keeps only the towns and counties of a search', () => {
+    expect(outlineIds(['town:5507953000', 'place:4103907000:whiteaker', 'county:55079', 'area:2'])).toEqual(['town:5507953000', 'county:55079'])
+  })
+
+  it('finds a town by its full id, then by its place code, and a county by its code', () => {
+    const { features, bounds } = outlinesFor(file, ['town:5507953000', 'town:0803120000', 'county:55079'])
+    expect(features.features.map(f => f.properties.id)).toEqual(['town:5507953000', 'town:0803120000', 'county:55079'])
+    expect(bounds).toEqual([[-105.1, 39.61], [-87.82, 43.19]])
+  })
+
+  it('draws nothing and frames nothing for a place the file does not have', () => {
+    expect(outlinesFor(file, ['town:4103102690'])).toEqual({ features: { type: 'FeatureCollection', features: [] }, bounds: null })
+    expect(outlinesFor(null, ['town:5507953000']).bounds).toBeNull()
+  })
+
+  it('fetches the file once, from this site, and reads a missing file as none', async () => {
+    const fetcher = vi.fn(async () => new Response('not found', { status: 404 }))
+    expect(await loadOutlines(fetcher as never)).toBeNull()
+    expect(await loadOutlines(fetcher as never)).toBeNull()
+    expect(fetcher).toHaveBeenCalledOnce()
+    expect(fetcher).toHaveBeenCalledWith('/map/outlines.json', { credentials: 'omit' })
+  })
+
+  it('reads a file of another shape as none', async () => {
+    const fetcher = vi.fn(async () => new Response(JSON.stringify({ hello: 1 })))
+    expect(await loadOutlines(fetcher as never)).toBeNull()
+  })
+})
