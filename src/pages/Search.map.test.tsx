@@ -344,24 +344,27 @@ describe('the pins answer the same query as the list', () => {
   })
 })
 
-describe('coordinates still supply distance when the map cannot be drawn', () => {
-  it('with no tile address: the line where the map would be, and distances in the list', async () => {
+describe('where no map can be drawn, the ordinary directory opens', () => {
+  it('with no tile address: the directory, with no map page, no map button and no map request', async () => {
     vi.stubEnv('VITE_MAP_TILES_URL', '')
     renderSearch()
     await waitFor(() => expect(countLine()).toMatch(/\d/))
-    expect(await screen.findByText('The map isn’t available right now.')).toBeInTheDocument()
-    await waitFor(() => expect(document.querySelector('.dist')).toHaveTextContent(/mi/))
-    expect(api.listOfficePoints).toHaveBeenCalledOnce()
+    expect(document.querySelector('[data-map-stage]')).toBeNull()
+    expect(screen.queryByText('The map isn’t available right now.')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Show map' })).toBeNull()
+    expect(api.listOfficePoints).not.toHaveBeenCalled()
+    expect(panel.imported).toBe(0)
     expect(engine.loads).toBe(0)
   })
 
-  it('without WebGL: the line where the map would be, and distances in the list', async () => {
+  it('without WebGL: the directory, with no map page, no map button and no map request', async () => {
     gl.ok = false
     renderSearch()
     await waitFor(() => expect(countLine()).toMatch(/\d/))
-    expect(await screen.findByText('This browser can’t draw the map.')).toBeInTheDocument()
-    await waitFor(() => expect(document.querySelector('.dist')).toHaveTextContent(/mi/))
-    expect(api.listOfficePoints).toHaveBeenCalledOnce()
+    expect(document.querySelector('[data-map-stage]')).toBeNull()
+    expect(screen.queryByText('This browser can’t draw the map.')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Show map' })).toBeNull()
+    expect(api.listOfficePoints).not.toHaveBeenCalled()
     expect(engine.loads).toBe(0)
   })
 })

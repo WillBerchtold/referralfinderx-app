@@ -64,7 +64,7 @@ import { faxWords } from './search/faxWords'
 import { recordNoteLines, referralOf, specialistNoteLookup, SpecialistNotesContext, type SpecialistNoteLookup } from './search/specialistReferred'
 import HowDoI from '../components/HowDoI'
 import { useMapHash } from '../map/hashState'
-import { mapAllowed } from '../map/access'
+import { mapAllowed, mapDrawable } from '../map/access'
 import { pinsFilters, useMapPins } from '../map/useMapPins'
 
 /* The map page and its stylesheet load only for an organization with the map
@@ -393,7 +393,11 @@ export default function Search() {
   // so Back returns to the other one and a reload keeps it (map/hashState.ts).
   const [mapHash, setMapHash] = useMapHash()
   const directory = mapHash.list
-  const mapOn = mapAllowed(profile) && !directory
+  // The map page only where a map can be drawn: the organization has it, a
+  // basemap file is set and the browser has WebGL. Otherwise the ordinary
+  // directory opens, never a page built around a missing map.
+  const mapReady = mapAllowed(profile) && mapDrawable()
+  const mapOn = mapReady && !directory
   const [browseAll, setBrowseAll] = useState(false)
   const [specialties, setSpecialties] = useState<ValueCount[]>([])
   const [insurancePlans, setInsurancePlans] = useState<InsurancePlan[]>([])
@@ -1832,7 +1836,7 @@ export default function Search() {
        or office link, and every such link stays a real, focusable <a>. */
     <div className="page" onClickCapture={onDirectoryLinkCapture}>
       <DirectorySummary say={faxSay} />
-      {mapAllowed(profile) && <Button onClick={() => switchTo(false)}>Show map</Button>}
+      {mapReady && <Button onClick={() => switchTo(false)}>Show map</Button>}
       {toolsInHead && createPortal(searchTools, headSlot)}
       {/* The finder: the intake form -- the name box as its
           first cell, then Specialty, Tags, Insurance, Town or county and
