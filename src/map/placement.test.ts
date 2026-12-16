@@ -149,12 +149,15 @@ describe('layout', () => {
   })
 
   it('names the town on a tag over a region, and the office once it is open', () => {
-    const rows = crowd(3, 2)
+    const rows = crowd(3, 2).map((r, i) => ({ ...r, office: { ...r.office, location: ['Elm, WI', 'Oak, WI', 'Ash, WI'][i] } }))
     const far = layout({ rows, zoom: 7, names: true, dense: false, measure })
     expect(far.markers.some(m => m.label)).toBe(true)
     expect(far.markers.filter(m => m.label).every(m => m.label!.text === m.rows[0].office.location.replace(/,\s*[A-Z]{2}$/, ''))).toBe(true)
     const open = layout({ rows, zoom: 7, names: true, dense: false, measure, selected: rows[0].office.id }).markers.find(m => m.key === rows[0].office.id)!
     expect(open.label!.text.startsWith(shortName(rows[0].office.provider_name))).toBe(true)
+    // All in one town: the tags name the offices.
+    const one = layout({ rows: crowd(3, 2), zoom: 7, names: true, dense: false, measure }).markers.filter(m => m.label)
+    expect(one.every(m => m.label!.text === shortName(m.rows[0].office.provider_name))).toBe(true)
   })
 
   it('shortens a name to what tells offices apart, never inside a word', () => {

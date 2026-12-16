@@ -140,6 +140,8 @@ const hits = (a: Box, b: Box) => Math.abs(a.x - b.x) * 2 < a.width + b.width && 
 export function layout({ rows, zoom, selected, hot, names, dense, origin, city, measure }: LayoutInput): Layout {
   const step = zoomStep(zoom)
   const at = (p: Position) => worldOf(p, step)
+  // Town names on tags only where the offices span more than one town.
+  const region = step < REGION_ZOOM && new Set(rows.map(r => r.office.location)).size > 1
   const rank = (row: Candidate) => row.office.id === selected ? 0 : row.office.id === hot ? 1 : 2
 
   // Offices at one point.
@@ -248,7 +250,7 @@ export function layout({ rows, zoom, selected, hot, names, dense, origin, city, 
     const stack = m.rows.length > 1
     const row = m.rows.find(r => r.office.id === (m.active ? selected : hot)) ?? m.rows[0]
     // Zoomed out to a region, a tag names the office's town; nearer, or open, the office.
-    const text = stack ? building(m.rows[0]) : step < REGION_ZOOM && !m.active ? row.office.location.replace(/,\s*[A-Z]{2}$/, '') : shortName(row.office.provider_name) +
+    const text = stack ? building(m.rows[0]) : region && !m.active ? row.office.location.replace(/,\s*[A-Z]{2}$/, '') : shortName(row.office.provider_name) +
       (m.active && Number.isFinite(row.distance) ? ' · ' + row.distance.toFixed(1) + ' mi' : '')
     const width = Math.ceil(measure(text, NAME_FONT)) + TAG_EXTRA + (stack ? STACK_EXTRA : 0), height = TAG_HEIGHT
     const p = at(m.point), up = height / 2 + 17
