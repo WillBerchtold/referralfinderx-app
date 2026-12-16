@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
-import { appName, appOrigin, manifestName, contactEmail, engineHiddenWords, authEmailDomain, htmlCommentStrip, thirdPartyNotices } from './vite.plugins.ts'
+import { appName, appOrigin, manifestName, contactEmail, engineHiddenWords, authEmailDomain, htmlCommentStrip, thirdPartyNotices, sampleMap } from './vite.plugins.ts'
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -14,8 +14,10 @@ export default defineConfig({
   // htmlCommentStrip: index.html's maintainer comments are not served (ZAP
   // 10027).
   // thirdPartyNotices: writes THIRD-PARTY-NOTICES.txt for the bundled npm
-  // packages. All eight in vite.plugins.ts.
-  plugins: [react(), tailwindcss(), appOrigin(), appName(), manifestName(), contactEmail(), engineHiddenWords(), authEmailDomain(), htmlCommentStrip(), thirdPartyNotices()],
+  // packages.
+  // sampleMap: sample mode's basemap, served from sample-map/ by the
+  // development server only. All nine in vite.plugins.ts.
+  plugins: [react(), tailwindcss(), appOrigin(), appName(), manifestName(), contactEmail(), engineHiddenWords(), authEmailDomain(), htmlCommentStrip(), thirdPartyNotices(), sampleMap()],
   /**
    * The map's worker (src/map/engine.ts, `?worker&url`) is built as an ES
    * module, the form maplibre-gl 6 starts it in

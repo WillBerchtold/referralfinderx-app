@@ -49,6 +49,13 @@ describe('checkMapChunks', () => {
     expect(r.failures.join('\n')).toContain(pkg)
   })
 
+  it('fails when the build holds a basemap file anywhere', () => {
+    const root = dist({ lazy: { 'maplibre-CCC.js': `const a="${MAP_MARKERS['maplibre-gl']}"`, 'pmtiles-DDD.js': `throw Error("${MAP_MARKERS.pmtiles}")` } })
+    mkdirSync(join(root, 'sample-map'))
+    writeFileSync(join(root, 'sample-map', 'milwaukee.pmtiles'), 'PMTiles')
+    expect(checkMapChunks(root).failures).toEqual([expect.stringContaining('sample-map/milwaukee.pmtiles')])
+  })
+
   it('fails when maplibre is in a chunk the entry imports statically (preloaded before first paint)', () => {
     const r = checkMapChunks(dist({ shared: `var z="${MAP_MARKERS['maplibre-gl']}"` }))
     expect(r.failures.join('\n')).toContain('maplibre-gl')

@@ -19,7 +19,7 @@ npm ci
 npm run sample
 ```
 
-Then open <http://localhost:5173/ui-shell>. This is sample mode: the real screens running on built-in, invented data, with no server and no sign-in behind them. Nothing you do there leaves your browser.
+Then open <http://localhost:5173/ui-shell>: the office search on a map of Milwaukee. This is sample mode: the real screens running on built-in, invented data, with no server and no sign-in behind them. Nothing you do there leaves your browser.
 
 Sample mode exists only in the development server. A production build leaves it out.
 
@@ -29,9 +29,18 @@ Sample mode exists only in the development server. A production build leaves it 
 
 *The offices, letters, phone numbers and addresses on the map are invented. The streets, places and other labels under them are the real OpenStreetMap basemap.*
 
-For an organization with the map turned on, the search page becomes a map page: the search, filters and lettered results in a rail beside a full map, a starting point with mile rings that work as filters, and an office card. On a phone the map sits above the results. Distances are straight-line miles. "Back to directory" (the list button beside the theme switch) returns to the ordinary search page.
+For an organization with the map turned on, the search page becomes a map page: the search, filters and results beside a full map, a starting point with mile rings that work as filters, and an office card. On a phone the map sits above the results. Distances are straight-line miles. "Back to directory" returns to the ordinary search page. Without a map file, or in a browser that cannot draw one, the ordinary search page opens.
 
-`npm run map:sample -- --into-repo` cuts the sample basemap into `public/map/` (it is not in the repository; about 400 MB for every sample town); `npm run sample` then shows it. A smaller cut, `npm run map:sample -- --into-repo --only columbus,milwaukee-southeast-wisconsin` (about 70 MB), covers only Columbus, Ohio, and Milwaukee and Waukesha, Wisconsin. A cut file holds only the areas it was cut for: outside them the map is blank close in and patchy zoomed out, and the pins draw on plain ground with the credit still shown. The screenshots here are inside a cut area. Add `?map=0` to a sample page to see the organization without the map.
+Sample mode opens on the map of Milwaukee, Wisconsin. Its streets come from `sample-map/milwaukee.pmtiles` (15 MB): OpenStreetMap data under the Open Database License, kept in its own folder apart from the code, with its own `LICENSE` and `NOTICE`. The development server serves it; a production build does not contain it. The file has the whole country zoomed out and street detail around Milwaukee; in the other sample towns the pins draw on plain ground and the map says how to add the rest.
+
+To see streets around every sample town, cut the full sample map from a current OpenStreetMap build. It needs `curl` and the [`pmtiles`](https://github.com/protomaps/go-pmtiles) command, and downloads about 410 MB (`--small` stops one zoom level earlier, about 165 MB; `--only columbus,milwaukee-southeast-wisconsin` cuts just those two areas, about 105 MB):
+
+```sh
+npm run map:sample -- --into-repo
+VITE_MAP_TILES_URL=/map/sample.pmtiles npm run sample
+```
+
+Add `?map=0` to a sample page to see the organization without the map.
 
 The setting is `VITE_MAP_TILES_URL`; see [docs/hosting.md](docs/hosting.md#the-map) for turning the map on, hosting the file and its license.
 

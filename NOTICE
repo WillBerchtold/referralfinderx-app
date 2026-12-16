@@ -17,8 +17,10 @@ public/fonts/LICENSE-familjen-grotesk.txt.
 The map
 
 Map data © OpenStreetMap contributors, available under the Open Database
-License (ODbL) 1.0, openstreetmap.org/copyright. Basemap tiles are not part
-of this repository and are not licensed under Apache-2.0. The Protomaps
+License (ODbL) 1.0, openstreetmap.org/copyright. The one basemap file in
+this repository, the sample map in sample-map/, is not licensed under
+Apache-2.0: it carries its own LICENSE and NOTICE in that folder. Other
+basemap files are not part of this repository. The Protomaps
 basemap builds the sample script cuts from describe themselves, in the tile
 file's own metadata, as "derived from OpenStreetMap and Natural Earth";
 Natural Earth data is in the public domain (naturalearthdata.com). Those builds

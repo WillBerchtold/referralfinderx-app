@@ -1,5 +1,5 @@
 /** Small build plugins for vite.config.ts. */
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { createReadStream, existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Plugin } from 'vite'
 import { DEFAULT_APP_NAME, resolveAppName } from './src/lib/appNameRule.ts'
@@ -288,6 +288,73 @@ export function thirdPartyNotices(): Plugin {
       }
       const unique = [...new Map(packages.map((p) => [`${p.name}@${p.version}`, p])).values()]
       this.emitFile({ type: 'asset', fileName: NOTICES_FILE, source: buildNotices(unique) })
+    },
+  }
+}
+
+/** The folder of the sample basemap (OpenStreetMap data under the ODbL, apart from the code), and the path the development server serves it at. */
+export const SAMPLE_MAP_DIR = 'sample-map'
+export const SAMPLE_MAP_PATH = '/sample-map/'
+
+/**
+ * The byte range a `Range` header asks of a file `size` bytes long, or null
+ * for the whole file. Only the single-range form the map reader sends
+ * (`bytes=a-b`, `bytes=a-`, `bytes=-n`); `'unsatisfiable'` when it falls
+ * outside the file.
+ */
+export function byteRange(header: string | undefined, size: number): { start: number; end: number } | 'unsatisfiable' | null {
+  const m = /^bytes=(\d*)-(\d*)$/.exec(header?.trim() ?? '')
+  if (!m || (m[1] === '' && m[2] === '')) return null
+  let start: number, end: number
+  if (m[1] === '') {
+    start = Math.max(0, size - Number(m[2]))
+    end = size - 1
+  } else {
+    start = Number(m[1])
+    end = m[2] === '' ? size - 1 : Math.min(Number(m[2]), size - 1)
+  }
+  return start > end || start >= size ? 'unsatisfiable' : { start, end }
+}
+
+/**
+ * Sample mode's basemap: the development server serves the files in
+ * `sample-map/` at `/sample-map/`, with byte ranges, so `npm run sample` draws
+ * a map with no extra step and no request beyond this computer. The folder is
+ * not under `public/`, so a production build never contains it.
+ */
+export function sampleMap(): Plugin {
+  let dir = ''
+  return {
+    name: 'rfx-sample-map',
+    apply: (_config, env) => env.command === 'serve' && env.mode === 'sample',
+    configResolved(config) {
+      dir = join(config.root, SAMPLE_MAP_DIR)
+    },
+    configureServer(server) {
+      server.middlewares.use(SAMPLE_MAP_PATH, (req, res, next) => {
+        const name = decodeURIComponent((req.url ?? '').split('?')[0].replace(/^\//, ''))
+        if (!/^[a-z0-9-]+\.pmtiles$/.test(name)) return next()
+        const file = join(dir, name)
+        if (!existsSync(file)) return next()
+        const size = statSync(file).size
+        const range = byteRange(req.headers.range, size)
+        res.setHeader('Accept-Ranges', 'bytes')
+        res.setHeader('Content-Type', 'application/octet-stream')
+        res.setHeader('Cache-Control', 'no-cache')
+        if (range === 'unsatisfiable') {
+          res.statusCode = 416
+          res.setHeader('Content-Range', `bytes */${size}`)
+          return res.end()
+        }
+        const { start, end } = range ?? { start: 0, end: size - 1 }
+        if (range) {
+          res.statusCode = 206
+          res.setHeader('Content-Range', `bytes ${start}-${end}/${size}`)
+        }
+        res.setHeader('Content-Length', String(end - start + 1))
+        if (req.method === 'HEAD') return res.end()
+        createReadStream(file, { start, end }).pipe(res)
+      })
     },
   }
 }

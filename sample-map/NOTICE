@@ -1,0 +1,23 @@
+Sample map: milwaukee.pmtiles
+
+Map data (c) OpenStreetMap contributors, available under the Open Database
+License (ODbL) 1.0. See LICENSE in this folder and
+https://www.openstreetmap.org/copyright.
+
+This file is a derived database of OpenStreetMap, cut from the Protomaps
+daily build of 16 December 2026 (https://build.protomaps.com/20261216.pmtiles)
+by scripts/map/sample-tiles.sh with the tiers in scripts/map/sample-city.json:
+the lower 48 states to zoom 5, the upper Midwest to zoom 8, southeastern
+Wisconsin to zoom 11, the Milwaukee area to zoom 13 and the city of Milwaukee
+to zoom 14.
+
+Size: 14648809 bytes
+SHA-256: 433244f3c0d3296f211cb6f81aafaf128cb948ad2ca1fef71f38726193b6d1f7
+
+This folder is data, not code. It is not licensed under the Apache License 2.0
+that covers the rest of this repository. Anyone who shows a map drawn from it
+must show the credit "(c) OpenStreetMap contributors" with the map; the app
+does so wherever it draws the map.
+
+The development server serves this folder in sample mode only (npm run
+sample). A production build does not contain it.

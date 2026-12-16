@@ -9,13 +9,16 @@
  * also fails when no built chunk holds a package at all, since then the markers have moved and the check
  * would pass while seeing nothing.
  *
+ * It also fails when the build holds a basemap file (`.pmtiles`): the sample map is served by the development
+ * server only, and a team hosts its own file apart from the app.
+ *
  * Prints the main chunk's size and each map chunk's size.
  *
  *   node scripts/check-map-chunk.mjs          check dist/
  *   node scripts/check-map-chunk.mjs <dir>    check another built folder
  */
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
-import { dirname, join, posix } from 'node:path'
+import { dirname, join, posix, relative } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 export const MAP_MARKERS = {
@@ -50,6 +53,16 @@ function jsFiles(root) {
   const dir = join(root, 'assets')
   if (!existsSync(dir)) return []
   return readdirSync(dir).filter((f) => /\.m?js$/.test(f)).map((f) => `assets/${f}`)
+}
+
+/** Every .pmtiles file anywhere under `root`, as paths relative to it. */
+function tileFiles(root, dir = root) {
+  if (!existsSync(dir)) return []
+  return readdirSync(dir, { withFileTypes: true }).flatMap((d) => {
+    const path = join(dir, d.name)
+    if (d.isDirectory()) return tileFiles(root, path)
+    return d.name.endsWith('.pmtiles') ? [relative(root, path).split('\\').join('/')] : []
+  })
 }
 
 export function checkMapChunks(root) {
@@ -92,6 +105,8 @@ export function checkMapChunks(root) {
     }
   }
   if (workers.length && bundle.length !== 1) failures.push(`expected one maplibre worker bundle, found ${bundle.length}`)
+  // The sample map (OpenStreetMap data, ODbL) is for the development server only: no basemap file ships.
+  for (const file of tileFiles(root)) failures.push(`the build holds a basemap file, ${file}; tile files are hosted on their own, never built in`)
   return { failures, main: entry ? { file: entry, size: size(entry) } : null, firstPaint: chunks, map,
     workers: workers.map(({ file, size: bytes }) => ({ file, size: bytes, role: bytes >= 1024 ? 'worker bundle' : 'its address module' })) }
 }

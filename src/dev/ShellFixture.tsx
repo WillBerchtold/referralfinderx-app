@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { MemoryRouter, Route, Routes, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
+import { initialRoute } from './sampleOpening'
 import { AuthContext, type AuthState } from '../auth/authContext'
 import { api, directoryApiLoaders } from '../lib/api'
 import { supabase } from '../lib/supabase'
@@ -306,10 +307,6 @@ function ThemeSwitcher({ role, onRole }: { role: Role; onRole: (role: Role) => v
  * page under test had to be clicked through again. Defaults to `/`, which is
  * what ShellFixture.test.tsx renders.
  */
-function initialRoute(): string {
-  const hash = window.location.hash.slice(1)
-  return hash.startsWith('/') ? hash : '/'
-}
 
 /**
  * Keeps the address bar's fragment on the fixture's current route, so a click
