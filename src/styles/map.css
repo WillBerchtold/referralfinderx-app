@@ -369,7 +369,7 @@ main:has(> .mx) > [data-notice-holder] {
 .mx.dark .pin.tag { box-shadow: 0 0 0 1px var(--edge), 0 4px 11px rgb(0 0 0 / .4); }
 .mx .pin.tag .letter { width: 28px; min-width: 28px; height: 28px; padding: 0; font-size: 13px; color: var(--on); background: var(--pin); }
 .mx .pin.tag.stack .letter { width: auto; padding: 0 7px; gap: 3px; display: inline-flex; align-items: center; border-radius: 14px; }
-.mx .pin.tag em { font-style: normal; padding: 2px 10px 0 0; }
+.mx .pin.tag em { font-style: normal; padding: 4px 10px 0 0; }
 .mx .pin.tag:after { content: ""; position: absolute; inset: -3px; }
 .mx .pin.tag:is(:hover, .hot, .sel, :focus-visible) { z-index: 6; color: var(--on); background: var(--pin); box-shadow: 0 0 0 2px var(--paper), 0 6px 18px rgb(0 0 0 / .28); }
 .mx .pin.tag:is(:hover, .hot, .sel, :focus-visible) .letter { color: var(--pin); background: var(--on); }
@@ -696,6 +696,14 @@ main:has(> .mx) > [data-notice-holder] {
 .mx.full .mx-scope button:hover:not([aria-pressed=true]) { color: var(--ink); background: var(--faint); }
 .mx.full .mapx-outside { left: calc((100% + var(--rail) + var(--gap)) / 2); bottom: 86px; }
 .mx.full .mx-card .nav { min-height: 51px; padding: 0 17px; }
+/* The full page's starting point, rings and line in the accent (the approved design). */
+.mx.full .home { width: 20px; height: 20px; border: 3px solid var(--paper); background: var(--pin); box-shadow: 0 0 0 8px color-mix(in srgb, var(--pin) 22%, transparent), 0 1px 4px rgb(0 0 0 / .4); }
+.mx.full .mx-rings .guide { stroke: var(--pin); stroke-opacity: .6; stroke-width: 1.4; stroke-dasharray: 5 5; }
+.mx.full .mx-rings .picked { stroke: var(--pin); stroke-width: 2.2; fill: color-mix(in srgb, var(--pin) 8%, transparent); }
+.mx.full .mx-rings .reach { stroke: var(--pin); stroke-width: 1.8; }
+.mx.full .mile { padding: 4px 7px; border-radius: 7px; color: var(--pin); background: var(--paper); border: 1px solid color-mix(in srgb, var(--pin) 28%, transparent); }
+.mx.full .mile:hover, .mx.full .mile[aria-pressed=true] { color: var(--on); background: var(--pin); }
+.mx.full span.reach { border-radius: 7px; background: var(--paper); padding: 3px 7px; }
 @media (min-width: 1650px) {
   .mx.full .row { padding: 17px 23px; }
   .mx.full .mx-head { padding: 23px; }
@@ -736,4 +744,7 @@ main:has(> .mx) > [data-notice-holder] {
   .mx.full .mx-filter-panel { top: 120px; }
   .mx.full .mx-about { right: -6px; width: min(300px, calc(100vw - 28px)); }
   .mx.full.detailOpen .mx-scope, .mx.full.detailOpen .mx-from { display: none; }
+  .mx.full.detailOpen .mapx-stage:not([data-unavailable]) .mx-search { display: block; }
+  .mx.full.detailOpen .mapx-stage:not([data-unavailable]) .mx-chips { display: flex; }
+  .mx.full.detailOpen .mapx-stage:not([data-unavailable]) .mx-head { justify-content: initial; }
 }

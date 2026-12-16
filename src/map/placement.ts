@@ -91,6 +91,8 @@ interface LayoutInput {
 
 export const NAME_FONT = '600 13px "Familjen Grotesk", sans-serif'
 /** A tag's height, and its width beyond the words: the letter's disc and the padding. */
+/** Below this zoom a tag names the office's town (a region's view), from it on the office. */
+export const REGION_ZOOM = 10.5
 export const TAG_HEIGHT = 34
 export const TAG_EXTRA = 28 + 3 + 7 + 10
 /** A shared building's tag carries a building and a count in place of a letter. */
@@ -245,7 +247,8 @@ export function layout({ rows, zoom, selected, hot, names, dense, origin, city, 
     if (!plate && !names) continue
     const stack = m.rows.length > 1
     const row = m.rows.find(r => r.office.id === (m.active ? selected : hot)) ?? m.rows[0]
-    const text = stack ? building(m.rows[0]) : shortName(row.office.provider_name) +
+    // Zoomed out to a region, a tag names the office's town; nearer, the office.
+    const text = stack ? building(m.rows[0]) : step < REGION_ZOOM ? row.office.location.replace(/,\s*[A-Z]{2}$/, '') : shortName(row.office.provider_name) +
       (m.active && Number.isFinite(row.distance) ? ' · ' + row.distance.toFixed(1) + ' mi' : '')
     const width = Math.ceil(measure(text, NAME_FONT)) + TAG_EXTRA + (stack ? STACK_EXTRA : 0), height = TAG_HEIGHT
     const p = at(m.point), up = height / 2 + 17
