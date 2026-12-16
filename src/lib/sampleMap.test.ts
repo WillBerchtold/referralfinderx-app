@@ -32,7 +32,10 @@ describe('the sample map', () => {
   it('ships in its own folder with its license and notice, outside public/ so no build holds it', () => {
     const dir = resolve(root, SAMPLE_MAP_DIR)
     expect(existsSync(resolve(dir, 'milwaukee.pmtiles'))).toBe(true)
-    expect(readFileSync(resolve(dir, 'LICENSE'), 'utf8')).toMatch(/Open Database License\s+\(ODbL\) 1\.0/)
+    const license = readFileSync(resolve(dir, 'LICENSE'), 'utf8')
+    expect(license).toMatch(/Open Database License \(ODbL\)\s+1\.0/)
+    expect(license).toContain('### Preamble')
+    expect(license.length).toBeGreaterThan(25000)
     expect(readFileSync(resolve(dir, 'NOTICE'), 'utf8')).toMatch(/\(c\) OpenStreetMap contributors/)
     expect(existsSync(resolve(root, 'public', SAMPLE_MAP_DIR))).toBe(false)
   })
