@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { MemoryRouter, Route, Routes, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
-import { initialRoute } from './sampleOpening'
+import { BrowserRouter, Link, MemoryRouter, Navigate, Route, Routes, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
+import { SAMPLE_OPENING, initialRoute } from './sampleOpening'
+import { SOURCE_URL } from '../map/MapDirectory'
 import { AuthContext, type AuthState } from '../auth/authContext'
 import { api, directoryApiLoaders } from '../lib/api'
 import { supabase } from '../lib/supabase'
@@ -565,6 +566,65 @@ export default function ShellFixture() {
         {notice === 'release' && (
           <ReleaseNotice enabled own="/assets/index-fixture.js" fetchImpl={newerPage} reload={noReload} reloaded />
         )}
+      </NotificationsProvider>
+    </AuthContext.Provider>
+  )
+}
+
+/** The map page's opening: an address with no search opens on the sample town. */
+function DemoOpening() {
+  const { search, hash } = useLocation()
+  return search || hash ? <Search full /> : <Navigate to={SAMPLE_OPENING} replace />
+}
+
+/** Over every page of the full app: the data is invented, the code is public, the map is one step back. */
+function DemoLine() {
+  return (
+    <p data-demo-line className="fixed bottom-3 left-1/2 z-[70] -translate-x-1/2 m-0 rounded-full border px-3 py-1.5
+      bg-[var(--ds-color-surface)] border-[var(--ds-color-line)] text-[length:var(--fs-12)] text-[var(--muted)] shadow-sm whitespace-nowrap">
+      Sample data: every office is invented ·{' '}
+      <a className="underline text-[var(--ink)]" href={SOURCE_URL} target="_blank" rel="noopener noreferrer">Code on GitHub</a> ·{' '}
+      <Link className="underline text-[var(--ink)]" to="/">Back to the map</Link>
+    </p>
+  )
+}
+
+/**
+ * The public demo (`npm run build:demo`): the sample app at real addresses.
+ * `/` is the map page alone, filling the window; every other page opens in
+ * the app's own frame, as a signed-in Master sees it. Nothing leaves the
+ * browser: the sample answers every read and keeps every change in this tab.
+ * No fixture controls.
+ */
+export function DemoApp() {
+  installFixtureApi()
+  setFixtureTicketRole(fixtureProfile.role)
+  const teams = setFixtureTeamRole(fixtureProfile.role)
+  const profile = shellProfile({ ...fixtureProfile, teams })
+  return (
+    <AuthContext.Provider value={{ ...fixtureAuthState, profile }}>
+      <NotificationsProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route path="/" element={<DemoOpening />} />
+            <Route element={<><AppShell /><DemoLine /></>}>
+              <Route path="/requests" element={<ReviewQueue />} />
+              <Route path="/history" element={<DirectoryHistory />} />
+              <Route path="/settings" element={<Settings />} />
+              <Route path="/docs" element={<Docs />} />
+              <Route path="/docs/:id" element={<DocsReader />} />
+              <Route path="/offices/:id" element={<OfficeDetail />} />
+              <Route path="/tickets" element={<TicketsPage />} />
+              <Route path="/tickets/:id" element={<TicketsPage />} />
+              <Route path="/directory/:kind/:id" element={<DirectoryRecordPage loaders={directoryApiLoaders} />} />
+              <Route path="/catalog" element={<CatalogAdmin />} />
+              <Route path="/master" element={<MasterSettings />} />
+              <Route path="/master-dashboard" element={<MasterDashboard />} />
+              <Route path="*" element={<NotFound />} />
+            </Route>
+          </Routes>
+        </BrowserRouter>
+        <UiPrefsMirror />
       </NotificationsProvider>
     </AuthContext.Provider>
   )

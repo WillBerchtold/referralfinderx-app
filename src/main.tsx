@@ -16,11 +16,19 @@ import './index.css'
 import App from './App.tsx'
 import { installHomeScreen } from './lib/homeScreen'
 import { applyRobotsMeta } from './lib/robotsMeta'
+import { STORAGE_KEY } from './lib/settingsStorage'
 
 // The clinic app's manifest.
 installHomeScreen(window.location.pathname)
-// Only the sign-in page at /sign-in may show in search results.
-applyRobotsMeta(window.location.pathname)
+// Only the sign-in page at /sign-in may show in search results. The public
+// demo leaves it to its host's setting (deploy/cloudflare).
+if (import.meta.env.MODE !== 'demo') applyRobotsMeta(window.location.pathname)
+// A first visit to the public demo follows the device's light or dark.
+if (import.meta.env.MODE === 'demo') {
+  try {
+    if (!localStorage.getItem(STORAGE_KEY)) localStorage.setItem(STORAGE_KEY, JSON.stringify({ appearance: 'system' }))
+  } catch { /* storage off: the app's own default */ }
+}
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

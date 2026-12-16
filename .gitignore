@@ -30,3 +30,4 @@ dist-ssr
 # Map tiles cut by scripts/map/sample-tiles.sh (OpenStreetMap data, ODbL; not part of this repository)
 public/map/*.pmtiles
 public/map/*.pmtiles.txt
+dist-demo
