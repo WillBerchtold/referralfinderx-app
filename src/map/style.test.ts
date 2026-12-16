@@ -68,5 +68,12 @@ describe('buildMapStyle', () => {
     const land = buildMapStyle('light', OPTS).layers.find(l => l.id === 'cover')
     expect(land).toMatchObject({ type: 'fill', 'source-layer': 'earth', paint: { 'fill-opacity': 0 } })
   })
-})
 
+  it('ends with an invisible layer of room for the offices, placed first, so the base map\'s names give way to them', () => {
+    const style = buildMapStyle('light', { tilesUrl: '/t.pmtiles', glyphsBase: 'https://example.test/map/glyphs' })
+    const room = style.layers.at(-1)!
+    expect(room).toMatchObject({ id: 'room', type: 'symbol', source: 'room', paint: { 'icon-opacity': 0 } })
+    expect((room as { layout: Record<string, unknown> }).layout['icon-allow-overlap']).toBe(true)
+    expect(style.sources.room).toEqual({ type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
+  })
+})

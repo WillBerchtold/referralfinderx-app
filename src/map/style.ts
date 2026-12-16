@@ -1,5 +1,6 @@
 import type { ExpressionSpecification, FilterSpecification, LayerSpecification, LineLayerSpecification, StyleSpecification, SymbolLayerSpecification } from 'maplibre-gl'
 import { OUTLINE_SOURCE, OUTSIDE } from './outlines'
+import { ROOM_LAYER, ROOM_SOURCE } from './room'
 import type { ThemeKey } from '../lib/themes'
 
 export const MAP_FONT_STACKS = ['Familjen Grotesk Regular', 'Familjen Grotesk Medium'] as const
@@ -129,6 +130,10 @@ export function buildMapStyle(theme: ThemeKey, opts: MapStyleOptions): StyleSpec
       'symbol-placement': 'line', 'text-rotation-alignment': 'viewport', 'symbol-spacing': 410,
       'text-padding': 14
     }, 16, '#42618d')
+  // On top, so placed first: the base map's names give way to the offices' (room.ts).
+  layers.push({ id: ROOM_LAYER, type: 'symbol', source: ROOM_SOURCE, layout: {
+    'icon-image': get('box'), 'icon-offset': get('offset') as unknown as [number, number], 'icon-allow-overlap': true, 'icon-padding': 2,
+  }, paint: { 'icon-opacity': 0 } })
 
   return {
     version: 8,
@@ -138,6 +143,7 @@ export function buildMapStyle(theme: ThemeKey, opts: MapStyleOptions): StyleSpec
       [BASEMAP_SOURCE]: { type: 'vector', url: pmtilesUrl(opts.tilesUrl, new URL(opts.glyphsBase).origin) },
       // Not simplified: a hole simplified away leaves a sliver across the dimmed world.
       [OUTLINE_SOURCE]: { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, tolerance: 0 },
+      [ROOM_SOURCE]: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
     },
     layers,
   }
