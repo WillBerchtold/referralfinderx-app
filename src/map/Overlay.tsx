@@ -70,7 +70,7 @@ export default function Overlay({ map, scene, fitKey, styleVersion = 0 }: { map:
   // The searched towns' and counties' borders, framed with the offices.
   const outline = useOutline(map, scene.outlines ?? [], styleVersion)
   const outlineBounds = useRef<ViewBounds | null>(null)
-  outlineBounds.current = outline
+  useLayoutEffect(() => { outlineBounds.current = outline })
 
   useLayoutEffect(() => { latest.current = scene })
   useLayoutEffect(() => {
@@ -235,7 +235,7 @@ export default function Overlay({ map, scene, fitKey, styleVersion = 0 }: { map:
         const label = p.stack ? p.rows.length + ' suites at ' + building(p.rows[0]) + ', ' + title : p.cluster ? p.rows.length + ' offices, ' + title :
           letter + ', ' + office.provider_name + (Number.isFinite(distance) ? ', ' + distance.toFixed(1) + ' miles' : '')
         return <button key={office.id} title={title} aria-label={label} data-pin={office.id}
-          className={['pin', p.active && 'sel', p.cluster && 'count', p.stack && 'stack', hot && 'hot'].filter(Boolean).join(' ')}
+          className={['pin', p.active && 'sel', p.cluster && 'count', p.stack && 'stack', p.bare && 'bare', hot && 'hot'].filter(Boolean).join(' ')}
           style={position({ x: p.u, y: p.v })}
           onMouseEnter={() => onHover(office.id)} onMouseLeave={() => onHover(null)}
           onFocus={() => onHover(office.id)} onBlur={() => onHover(null)}
@@ -243,7 +243,7 @@ export default function Overlay({ map, scene, fitKey, styleVersion = 0 }: { map:
             if (p.cluster && zoom < 17.9) zoomBy(zoom < 11 ? 3 : 1.8, p.x, p.y)
             else onOpen(p.active ? [p.rows[0]] : p.rows, e.currentTarget)
           }}>
-          <span className="letter">{p.stack && <Icon name="group" size={15} />}{p.cluster ? p.rows.length + ' offices' : p.stack ? p.rows.length : letter}</span>
+          {!p.bare && <span className="letter">{p.stack && <Icon name="group" size={15} />}{p.cluster ? p.rows.length + ' offices' : p.stack ? p.rows.length : letter}</span>}
           {p.tag && <em>{p.tag}</em>}
         </button>
       })}

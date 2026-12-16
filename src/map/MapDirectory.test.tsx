@@ -264,7 +264,7 @@ it('fits actual results and keeps the last camera for an empty answer even with 
   expect(fitBounds).toHaveBeenCalledOnce()
 })
 
-it('frames a searched town\'s whole border with the offices, but not while a card is open', () => {
+it('frames a searched town\'s whole border with the offices, but not while a card is open or on a phone-sized map', () => {
   const { rows } = candidates(list, points, center, new Map())
   const fitBounds = vi.fn()
   const map = { getContainer: () => ({ clientHeight: 500, clientWidth: 750 }), fitBounds } as unknown as Parameters<typeof frame>[0]
@@ -273,6 +273,9 @@ it('frames a searched town\'s whole border with the offices, but not while a car
   const [[w, s], [e, n]] = fitBounds.mock.lastCall![0] as typeof border
   expect([w <= -89.5, s <= 42.1, e >= -86.5, n >= 44.2]).toEqual([true, true, true, true])
   frame(map, { rows, street: false, origin: null, selected: rows[0] }, false, border)
+  expect((fitBounds.mock.lastCall![0] as typeof border)[1][1]).toBeLessThan(44.2)
+  const phone = { getContainer: () => ({ clientHeight: 260, clientWidth: 375 }), fitBounds } as unknown as Parameters<typeof frame>[0]
+  frame(phone, { rows, street: false, origin: null }, false, border)
   expect((fitBounds.mock.lastCall![0] as typeof border)[1][1]).toBeLessThan(44.2)
 })
 
