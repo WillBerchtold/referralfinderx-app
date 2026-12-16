@@ -40,3 +40,8 @@ export const CAPPED_RINGS = 'Distance rings work once a filter brings every matc
  *  town filter, no point the person set), and when that middle means little. */
 export const MIDDLE_NOTE = 'Distances are from the middle of these results. Choose a town, or drag the point, to measure from there.'
 export const WIDE_NOTE = 'These offices are spread over a wide area, so distances from the middle mean little. Choose a town to see what is near it.'
+
+/** On the map, when the basemap file has nothing to draw where it is looking
+ *  (a file cut for one area). In sample mode it says how to add the rest. */
+export const MAP_OUTSIDE = 'The map has no streets for this area yet.'
+export const MAP_OUTSIDE_SAMPLE = 'The sample map has streets for the Milwaukee area only. For every sample town, cut the full map: see “Map” in the README.'

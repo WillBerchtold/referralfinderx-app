@@ -7,6 +7,7 @@ import { loadMapEngine } from './engine'
 import { BASEMAP_SOURCE, buildMapStyle } from './style'
 import { RETRY_AFTER_MS, createTileHealth, isTileEvent, tileOf } from './tileHealth'
 import Overlay, { type Scene } from './Overlay'
+import { viewCovered } from './cover'
 
 export type MapFailure = 'engine' | 'error'
 
@@ -17,6 +18,8 @@ export interface MapPanelProps {
   tilesUrl: string
   onFail: (cause: MapFailure) => void
   onDrawn?: (count: number) => void
+  /** Whether the basemap file has anything to draw in view, after each move (cover.ts). */
+  onCover?: (covered: boolean) => void
   scene?: Scene
 }
 
@@ -112,7 +115,9 @@ export default function MapPanel(props: MapPanelProps) {
       })
       instance.on('webglcontextlost', () => fail('engine'))
       instance.on('idle', () => {
-        if (!disposed) latest.current.onDrawn?.(latest.current.points.length)
+        if (disposed || !instance) return
+        latest.current.onCover?.(viewCovered(instance))
+        latest.current.onDrawn?.(latest.current.points.length)
       })
       setMap(instance)
     }).catch(() => fail('engine'))

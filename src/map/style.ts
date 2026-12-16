@@ -42,6 +42,9 @@ export function buildMapStyle(theme: ThemeKey, opts: MapStyleOptions): StyleSpec
       layout: { 'line-cap': 'round', 'line-join': 'round' }
     })
   }
+  // Land, never painted (the paper is the land): the map asks it whether the
+  // file has anything to draw in view (cover.ts).
+  fill('cover', 'earth', geom('Polygon'), 0, land, 0)
   fill('woods', 'landuse', kind('forest', 'nature_reserve', 'wood', 'national_park', 'protected_area'), 5, ink('#bedfc2', '#25453e'), at(8, .22, 11, .45, 13, .86))
   fill('lawn', 'landuse', kind('cemetery', 'grass', 'golf_course', 'recreation_ground', 'meadow', 'pitch'), 10, ink('#cbe5c7', '#26463e'))
   fill('commons', 'landuse', kind('park', 'playground', 'garden', 'zoo', 'dog_park'), 8, park)

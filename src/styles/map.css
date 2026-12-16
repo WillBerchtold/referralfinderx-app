@@ -75,6 +75,24 @@ main:has(> .mx) > [data-notice-holder] > div { position: relative; width: 100%; 
 }
 .mx .mapx-credit { z-index: 4; bottom: 0; right: 0; }
 .mx .mapx-credit a { color: inherit; }
+.mx .mapx-outside {
+  position: absolute;
+  z-index: 3;
+  bottom: 34px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(420px, calc(100% - 2 * var(--inset)));
+  margin: 0;
+  padding: 10px 14px;
+  font-size: var(--fs-13);
+  line-height: 1.4;
+  text-align: center;
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  border-radius: var(--ds-radius-s);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.12);
+}
 .mx .mapx-unplaced { bottom: 30px; left: var(--inset); max-width: 76%; border-radius: var(--ds-radius-s); z-index: 3; }
 .mx .mx-scale {
   bottom: 4px;
