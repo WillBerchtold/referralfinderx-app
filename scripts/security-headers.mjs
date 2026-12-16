@@ -15,6 +15,7 @@
  *   VITE_TURNSTILE_SITE_KEY when set, the Turnstile captcha's script and frame are allowed
  *   VITE_MAP_TILES_URL      the map's tile file; a full URL adds its origin to connect-src
  *   CSP_CONNECT_EXTRA       optional extra origins for connect-src, space-separated
+ *   CSP_SELF_ONLY           "1" leaves the API and sign-in hosts out (the public demo calls neither)
  *
  * Every host is pinned exactly; a wildcard is refused. The inline boot script
  * in index.html is allowed by its sha256 hash, never by 'unsafe-inline'.
@@ -90,7 +91,9 @@ export function hostsFrom(env) {
   if (tiles instanceof Error) throw tiles
   // The sign-in service's live updates use a web socket on the same host.
   const socket = auth.replace(/^http/, 'ws')
-  const connect = [...new Set(["'self'", api, auth, socket, ...(tiles ? [tiles] : []), ...extra])]
+  // The public demo calls no API and no sign-in service: its own address only.
+  const services = env.CSP_SELF_ONLY === '1' ? [] : [api, auth, socket]
+  const connect = [...new Set(["'self'", ...services, ...(tiles ? [tiles] : []), ...extra])]
   return { connect, captcha: Boolean(env.VITE_TURNSTILE_SITE_KEY) }
 }
 

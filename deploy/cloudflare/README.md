@@ -44,4 +44,4 @@ hashed files under `/assets/` are cached for good.
 
 ## Tests
 
-`npm run test:scripts` runs `handler.test.mjs` with the other script tests.
+`npm run test:scripts` runs `handler.node-test.mjs` with the other script tests.

@@ -17,6 +17,7 @@ const directive = (csp, name) => csp.split('; ').find((d) => d.startsWith(`${nam
 describe('hosts', () => {
   it('defaults to local services when nothing is set', () => {
     assert.deepEqual(hostsFrom({}).connect, ["'self'", 'http://localhost:8000', 'http://localhost:54321', 'ws://localhost:54321'])
+    assert.deepEqual(hostsFrom({ CSP_SELF_ONLY: '1', VITE_MAP_TILES_URL: '/map/us.pmtiles' }).connect, ["'self'"])
   })
 
   it('reads the API and sign-in hosts from the build variables, as origins', () => {

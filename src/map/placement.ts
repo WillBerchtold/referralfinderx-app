@@ -247,8 +247,8 @@ export function layout({ rows, zoom, selected, hot, names, dense, origin, city, 
     if (!plate && !names) continue
     const stack = m.rows.length > 1
     const row = m.rows.find(r => r.office.id === (m.active ? selected : hot)) ?? m.rows[0]
-    // Zoomed out to a region, a tag names the office's town; nearer, the office.
-    const text = stack ? building(m.rows[0]) : step < REGION_ZOOM ? row.office.location.replace(/,\s*[A-Z]{2}$/, '') : shortName(row.office.provider_name) +
+    // Zoomed out to a region, a tag names the office's town; nearer, or open, the office.
+    const text = stack ? building(m.rows[0]) : step < REGION_ZOOM && !m.active ? row.office.location.replace(/,\s*[A-Z]{2}$/, '') : shortName(row.office.provider_name) +
       (m.active && Number.isFinite(row.distance) ? ' · ' + row.distance.toFixed(1) + ' mi' : '')
     const width = Math.ceil(measure(text, NAME_FONT)) + TAG_EXTRA + (stack ? STACK_EXTRA : 0), height = TAG_HEIGHT
     const p = at(m.point), up = height / 2 + 17
