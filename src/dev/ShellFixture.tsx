@@ -572,10 +572,17 @@ export default function ShellFixture() {
   )
 }
 
-/** The map page's opening: an address with no search opens on the sample town. */
-function DemoOpening() {
+/**
+ * The map page's opening: arriving with no search opens on the sample town.
+ * Only on arrival: a search cleared here stays cleared, with the map where it
+ * was and the cursor still in the box.
+ */
+export function DemoOpening() {
   const { search, hash } = useLocation()
-  if (!search && !hash) return <Navigate to={SAMPLE_OPENING} replace />
+  const empty = !search && !hash
+  const [arriving, setArriving] = useState(true)
+  if (arriving && !empty) setArriving(false)
+  if (arriving && empty) return <Navigate to={SAMPLE_OPENING} replace />
   // Without WebGL the plain directory opens instead of the map; it says the same.
   return <><Search full />{!mapDrawable() && <DemoLine here />}</>
 }

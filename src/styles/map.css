@@ -359,7 +359,6 @@ main:has(> .mx) > [data-notice-holder] {
   height: 34px;
   padding: 3px;
   border-radius: 17px;
-  place-items: initial;
   font: 600 13px/1 var(--ds-font-ui);
   letter-spacing: -.01em;
   color: var(--ink);
