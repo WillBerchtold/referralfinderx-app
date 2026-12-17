@@ -4,8 +4,9 @@ import { api, ApiError } from '../../lib/api'
 import type { ListImportState, ListLoadBody, ListLoadName, ListLoadResult, StandardPlan } from '../../lib/types'
 import { SpreadsheetError, readWorkbook, type Workbook } from '../../lib/spreadsheet'
 import {
-  FIELD_LABEL, FIELD_ORDER, FORMAT_LABEL, MANY, MAX_BODY_BYTES, STATE_NAMES, buildList, findHeader, jsonBytes, leftOutCsv,
-  looksLikePatientInformation, readColumns, tagWords, rowWords, sampleCsv, type Column, type Field, type Note,
+  FIELD_LABEL, FIELD_ORDER, FORMAT_LABEL, MANY, MAX_BODY_BYTES, STATE_NAMES, allSheets, buildList, findHeader, insurerWords,
+  jsonBytes, leftOutCsv, looksLikePatientInformation, planHeading, readColumns, tagWords, rowWords, sampleCsv, type Column, type Evidence,
+  type Field, type Note,
 } from '../../lib/listColumns'
 import Button from '../../ui/Button'
 import Alert from '../../ui/Alert'
@@ -25,6 +26,7 @@ const CARD =
 
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`
 const words = (s: string) => (s.toLowerCase().match(/[a-z0-9]+/g) ?? []).join(' ')
+const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
 function download(name: string, text: string) {
   const url = URL.createObjectURL(new Blob([text], { type: 'text/csv' }))
@@ -70,14 +72,13 @@ function sampleWords(samples: string[]): string {
  * shared one offered (applied only if accepted), and the rest kept as typed, the clinic's own. One answer covers every
  * row with that value; the defaults are already chosen, so a person can load without touching any of it.
  */
-function Tidied({ names, formats, answers, askLines, lineChoice, lineRefs, busy, onAnswer, onAnswers, onLines, onLineRefs }: {
+function Tidied({ names, formats, answers, askLines, lineChoice, lineRefs, onAnswer, onAnswers, onLines, onLineRefs }: {
   names: ListLoadName[]
   formats: ReturnType<typeof buildList>['formats']
-  answers: Record<string, Answer>
+  answers: ReadonlyMap<string, Answer>
   askLines: string[]
-  lineChoice: Record<string, Line[]>
-  lineRefs: Record<string, string[]>
-  busy: boolean
+  lineChoice: ReadonlyMap<string, Line[]>
+  lineRefs: ReadonlyMap<string, string[]>
   onAnswer: (n: ListLoadName, value: string) => void
   onAnswers: (picked: ListLoadName[]) => void
   onLines: (name: string, lines: Line[]) => void
@@ -88,11 +89,11 @@ function Tidied({ names, formats, answers, askLines, lineChoice, lineRefs, busy,
   const changed = names.filter((n) => n.outcome !== 'own' && !n.ask_lines && !(n.outcome === 'standard' && n.standard === n.typed))
   const insurerLines = names.filter((n) => n.ask_lines)
   // An insurance column split into lines is said by its line question, not again as kept.
-  const own = names.filter((n) => n.outcome === 'own' && !(n.kind === 'insurance' && (lineChoice[n.typed] ?? []).length))
+  const own = names.filter((n) => n.outcome === 'own' && !(n.kind === 'insurance' && (lineChoice.get(n.typed) ?? []).length))
   const formatRows = Object.entries(formats) as [keyof typeof FORMAT_LABEL, { count: number; from: string; to: string }][]
   // Values with one suggestion each; one control accepts them all when there are enough to save clicks.
   const singles = changed.filter((n) => n.outcome === 'suggest' && n.suggestions.length === 1)
-  const open = singles.filter((n) => answers[n.ref]?.choice !== n.suggestions[0].value)
+  const open = singles.filter((n) => answers.get(n.ref)?.choice !== n.suggestions[0].value)
   if (!changed.length && !own.length && !formatRows.length && !askLines.length && !insurerLines.length) return null
   const row = 'grid min-w-0 grid-cols-[minmax(0,1fr)] items-center gap-x-4 gap-y-1.5 px-2.5 py-2.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,16rem)]'
   return (
@@ -101,14 +102,14 @@ function Tidied({ names, formats, answers, askLines, lineChoice, lineRefs, busy,
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <p className="byline">One answer covers every row with that value. Nothing here needs an answer to load.</p>
         {singles.length >= MIN_USE_ALL && (
-          <Button variant="ghost" size="sm" disabled={busy || !open.length} onClick={() => onAnswers(open)}>
+          <Button variant="ghost" size="sm" disabled={!open.length} onClick={() => onAnswers(open)}>
             {open.length ? `Use all ${open.length} suggestions` : 'All suggestions used'}
           </Button>
         )}
       </div>
       <ul className="divide-y divide-[var(--ds-color-line)] rounded-[var(--ds-radius-m)] border border-[var(--ds-color-line-2)]">
         {changed.map((n) => {
-          const value = answers[n.ref]?.choice ?? ''
+          const value = answers.get(n.ref)?.choice ?? ''
           const where = n.kind === 'town' ? `, ${n.state}` : ''
           return (
             <li key={n.ref} className={row}>
@@ -116,19 +117,19 @@ function Tidied({ names, formats, answers, askLines, lineChoice, lineRefs, busy,
                 <p className="text-[var(--ink)]">
                   <span className="byline mr-1.5">{KIND_LABEL[n.kind]}</span>
                   {n.outcome === 'standard'
-                    ? <>{`${n.typed}${where}`} <span aria-hidden="true">→</span><span className="sr-only">becomes</span> <b>{n.standard}</b></>
+                    ? <>{`${n.typed}${where}`} <span aria-hidden="true">→</span><span className="sr-only">becomes</span> <b>{n.standard}</b>{n.subspecialty && <>{', '}<b>{n.subspecialty}</b></>}</>
                     : <>{`${n.typed}${where}`}</>}
                 </p>
-                <p className="byline">{`${plural(n.offices, 'office', 'offices')}${n.outcome === 'suggest' ? (n.kind === 'town' ? ' · more than one town has this name, or it is close to one' : n.kind === 'insurance' ? ' · close to a line on the insurance list' : ' · close to a standard name') : ''}`}</p>
+                <p className="byline">{`${n.read_as && n.read_as !== n.typed ? `Read as “${n.read_as}” · ` : ''}${n.subspecialty ? `${n.subspecialty} is kept as the subspecialty · ` : ''}${plural(n.offices, 'office', 'offices')}${n.outcome === 'suggest' ? (n.kind === 'town' ? ' · more than one town has this name, or it is close to one' : n.kind === 'insurance' ? ' · close to a line on the insurance list' : n.suggestions.length > 1 ? ' · fits more than one standard name' : ' · close to a standard name') : ''}`}</p>
               </div>
               {n.outcome === 'standard' && (n.kind === 'town' || n.kind === 'insurance') && (
-                <Select aria-label={`${n.typed}${where}: use`} value={value} disabled={busy} onChange={(e) => onAnswer(n, e.target.value)}>
+                <Select aria-label={`${n.typed}${where}: use`} value={value} onChange={(e) => onAnswer(n, e.target.value)}>
                   <option value="">{`Use “${n.standard}”`}</option>
                   <option value={KEEP}>{`Keep “${n.typed}”`}</option>
                 </Select>
               )}
               {n.outcome === 'suggest' && (
-                <Select aria-label={`${n.typed}${where}: use`} value={value === KEEP ? '' : value} disabled={busy} onChange={(e) => onAnswer(n, e.target.value)}>
+                <Select aria-label={`${n.typed}${where}: use`} value={value === KEEP ? '' : value} onChange={(e) => onAnswer(n, e.target.value)}>
                   <option value="">{`Keep “${n.typed}” as written`}</option>
                   {n.suggestions.map((o) => <option key={o.value} value={o.value}>{`Use ${o.label}`}</option>)}
                 </Select>
@@ -148,12 +149,12 @@ function Tidied({ names, formats, answers, askLines, lineChoice, lineRefs, busy,
           </li>
         ))}
         {insurerLines.map((n) => {
-          const chosen = lineRefs[n.typed] ?? []
+          const chosen = lineRefs.get(n.typed) ?? []
           const toggle = (ref: string, on: boolean) => onLineRefs(n.typed, on ? [...chosen, ref] : chosen.filter((r) => r !== ref))
           const local = n.suggestions.filter((o) => o.in_state !== false)
           const other = n.suggestions.filter((o) => o.in_state === false)
           const boxes = (list: typeof n.suggestions) => list.map((o) => (
-            <Checkbox key={o.value} label={o.label} checked={chosen.includes(o.value)} disabled={busy}
+            <Checkbox key={o.value} label={o.label} checked={chosen.includes(o.value)}
               onChange={(e) => toggle(o.value, e.target.checked)} />
           ))
           return (
@@ -161,7 +162,7 @@ function Tidied({ names, formats, answers, askLines, lineChoice, lineRefs, busy,
               <p className="text-[var(--ink)]"><span className="byline mr-1.5">Insurance</span>{`Which lines does “${n.typed}” cover?`}</p>
               <div className="flex min-w-0 flex-wrap gap-x-4 gap-y-2" role="group" aria-label={`Lines ${n.typed} covers`}>
                 {boxes(local)}
-                <Checkbox label="Not sure" checked={chosen.length === 0} disabled={busy || chosen.length === 0}
+                <Checkbox label="Not sure" checked={chosen.length === 0} disabled={chosen.length === 0}
                   onChange={() => onLineRefs(n.typed, [])} />
               </div>
               {other.length > 0 && (
@@ -179,17 +180,17 @@ function Tidied({ names, formats, answers, askLines, lineChoice, lineRefs, busy,
           )
         })}
         {askLines.map((name) => {
-          const chosen = lineChoice[name] ?? []
+          const chosen = lineChoice.get(name) ?? []
           const toggle = (line: Line, on: boolean) => onLines(name, on ? [...chosen, line] : chosen.filter((l) => l !== line))
           return (
             <li key={`lines-${name}`} className="grid min-w-0 gap-2 px-2.5 py-2.5">
               <p className="text-[var(--ink)]"><span className="byline mr-1.5">Insurance</span>{`Which lines does “${name}” cover?`}</p>
               <div className="flex flex-wrap gap-x-4 gap-y-2" role="group" aria-label={`Lines ${name} covers`}>
                 {LINES.map((l) => (
-                  <Checkbox key={l.value} label={l.label} checked={chosen.includes(l.value)} disabled={busy}
+                  <Checkbox key={l.value} label={l.label} checked={chosen.includes(l.value)}
                     onChange={(e) => toggle(l.value, e.target.checked)} />
                 ))}
-                <Checkbox label="Not sure" checked={chosen.length === 0} disabled={busy || chosen.length === 0}
+                <Checkbox label="Not sure" checked={chosen.length === 0} disabled={chosen.length === 0}
                   onChange={() => onLines(name, [])} />
               </div>
               <p className="byline">{chosen.length ? `Each becomes a plan of its own: ${chosen.map((c) => `${name} ${LINES.find((l) => l.value === c)?.label}`).join(', ')}.` : `Kept as one plan, “${name}”.`}</p>
@@ -208,12 +209,12 @@ function Tidied({ names, formats, answers, askLines, lineChoice, lineRefs, busy,
 
 /** Rows by their number in the file, each with its reason in full: a reason is what a person acts on, so it wraps
  *  rather than being cut (ListRows' lines are cut to one). The same hairline-divided rows. */
-function RowNotes({ label, notes }: { label: string; notes: Note[] }) {
+function RowNotes({ label, notes, rowLabel = (n) => `row ${n}` }: { label: string; notes: Note[]; rowLabel?: (row: number) => string }) {
   return (
     <ul aria-label={label} className="divide-y divide-[var(--ds-color-line)]">
       {notes.map((n) => (
         <li key={`${n.row}:${n.reason}`} className="px-2.5 py-2.5">
-          <p className="text-[length:var(--fs-15)] font-semibold text-[var(--ds-color-ink)]">{`Row ${n.row}`}</p>
+          <p className="text-[length:var(--fs-15)] font-semibold text-[var(--ds-color-ink)]">{upper(rowLabel(n.row))}</p>
           <p className="byline">{n.reason}</p>
         </li>
       ))}
@@ -235,11 +236,12 @@ export default function SpreadsheetTab() {
   const [stateChoice, setStateChoice] = useState('')
   // The person's answers in the review: per typed value ("keep", or an accepted suggestion), and per insurance
   // column headed by an insurer alone, the lines it covers ([]: not sure).
-  const [answers, setAnswers] = useState<Record<string, Answer>>({})
-  const [lineChoice, setLineChoice] = useState<Record<string, Line[]>>({})
+  // Maps, never plain objects: a value or heading such as "__proto__" or "constructor" is only a key.
+  const [answers, setAnswers] = useState<ReadonlyMap<string, Answer>>(new Map())
+  const [lineChoice, setLineChoice] = useState<ReadonlyMap<string, Line[]>>(new Map())
   // Per insurance column headed by an insurer the insurance list knows alone ("Aetna"): the lines it covers.
-  const [lineRefs, setLineRefs] = useState<Record<string, string[]>>({})
-  const [knownTags, setKnownTags] = useState<ReadonlySet<string>>(new Set())
+  const [lineRefs, setLineRefs] = useState<ReadonlyMap<string, string[]>>(new Map())
+  const [evidence, setEvidence] = useState<Evidence>({})
   const [showColumns, setShowColumns] = useState(false)
   const [startOffices, setStartOffices] = useState(0)
   const [reading, setReading] = useState(false)
@@ -255,10 +257,9 @@ export default function SpreadsheetTab() {
     api.listImportState()
       .then((got) => {
         setInfo(got)
-        // A clinic whose towns are all in one state: that state is the likely answer for a sheet with none.
-        if (got.states.length === 1) setStateChoice((s) => s || got.states[0])
-        // The standard tags, so a Y/N column headed by one ("Sleep Study") is read as that tag, not as a plan.
-        setKnownTags(tagWords(got.tags ?? []))
+        // The standard tags and the insurers the list knows: a Y/N column headed by a tag ("Sleep Study") is that
+        // tag, and a column whose cells are mostly insurers is a list of plans, whatever it is called.
+        setEvidence({ tags: tagWords(got.tags ?? []), insurers: insurerWords(got.insurers ?? []) })
       })
       .catch((e) => setInfoError(e instanceof Error ? e.message : 'Could not load. Try again.'))
     api.listInsurancePlans().then((p) => setPlans(p as StandardPlan[])).catch(() => setPlans([]))
@@ -272,19 +273,26 @@ export default function SpreadsheetTab() {
     opened.current = true
   }, [step])
 
-  const rows = useMemo(() => book?.sheets[sheetAt]?.rows ?? [], [book, sheetAt])
+  const sheet = book?.sheets[sheetAt]
+  const rows = useMemo(() => sheet?.rows ?? [], [sheet])
+  /** A row by its number in the file: "row 12", or for sheets read together, "row 12 of Cardiology". */
+  const rowLabel = (n: number) => {
+    const o = sheet?.origin?.[n - 1]
+    return o ? `row ${o.row} of ${o.sheet}` : `row ${n}`
+  }
 
   const openSheet = (wb: Workbook, at: number, header?: number) => {
     const r = wb.sheets[at].rows
     const h = header ?? findHeader(r)
-    const cols = readColumns(r, h, knownTags)
+    const cols = readColumns(r, h, evidence)
     setSheetAt(at)
     setHeaderRow(h)
     setColumns(cols)
-    setPlanChoice(Object.fromEntries(cols.filter((c) => c.field === 'insurer').map((c) => [c.index, planFor(c.header.replace(/^insurer\s*:\s*/i, ''), plans)])))
-    setAnswers({})
-    setLineChoice({})
-    setLineRefs({})
+    setPlanChoice(Object.fromEntries(cols.filter((c) => c.field === 'insurer').map((c) => [c.index, planFor(planHeading(c.header.replace(/^insurer\s*:\s*/i, '')), plans)])))
+    setAnswers(new Map())
+    setLineChoice(new Map())
+    setLineRefs(new Map())
+    setStateChoice('')
     setShowColumns(false)
   }
 
@@ -295,7 +303,10 @@ export default function SpreadsheetTab() {
     setFileError('')
     setReading(true)
     try {
-      const wb = await readWorkbook(new Uint8Array(await file.arrayBuffer()), file.name)
+      const read = await readWorkbook(new Uint8Array(await file.arrayBuffer()), file.name)
+      // Sheets that are one kind of list (one per specialty, per region) are offered read together, first.
+      const together = allSheets(read.sheets)
+      const wb = together ? { ...read, sheets: [together, ...read.sheets] } : read
       setBook(wb)
       setFileName(file.name)
       openSheet(wb, 0)
@@ -315,12 +326,20 @@ export default function SpreadsheetTab() {
     () => columns.map((c) => (c.field === 'insurer' && planChoice[c.index] === 'skip' ? { ...c, field: 'skip' as Field } : c)),
     [columns, planChoice],
   )
-  const built = useMemo(() => (book ? buildList(rows, headerRow, effective) : null), [book, rows, headerRow, effective])
+  const built = useMemo(() => (book ? buildList(rows, headerRow, effective, sheet?.rowNumbers) : null),
+    [book, rows, headerRow, effective, sheet])
   const twice = FIELD_ORDER.filter((f) => !MANY.has(f) && columns.filter((c) => c.field === f).length > 1)
   const insurerCols = effective.filter((c) => c.field === 'insurer')
-  const chosenPlans = insurerCols.map((c) => planChoice[c.index]).filter(Boolean)
-  const planTwice = chosenPlans.some((p, i) => chosenPlans.indexOf(p) !== i)
-  const needsState = !!built && !built.hasState && !stateChoice
+  // Columns matched to one of the clinic's plans: two matched to the same plan answer it together.
+  const samePlan = [...new Set(insurerCols.map((c) => planChoice[c.index]).filter((p) => p && p !== 'skip'))]
+    .map((p) => ({ plan: plans.find((x) => `plan:${x.id}` === p)?.name ?? '', columns: insurerCols.filter((c) => planChoice[c.index] === p).map((c) => c.header) }))
+    .filter((x) => x.columns.length > 1)
+  const together = [...(built?.combined ?? []), ...samePlan]
+  // The state for rows that give none: the person's choice, else the state most rows give, else the clinic's own.
+  const stateFor = stateChoice || built?.commonState || (info?.states.length === 1 ? info.states[0] : '')
+  const noState = built?.noState.length ?? 0
+  // Columns with something in them that are not loaded (a notes column, a column left out).
+  const notLoaded = columns.filter((c) => (c.locked || c.field === 'skip') && c.samples.length > 0).map((c) => c.header)
   // Every column read as a field (or a notes column, never loaded): the step is a quick confirmation.
   const quick = !showColumns && columns.length > 0 && columns.every((c) => c.locked || c.field !== 'skip')
     && FIELD_ORDER.every((f) => MANY.has(f) || columns.filter((c) => c.field === f).length <= 1)
@@ -329,23 +348,29 @@ export default function SpreadsheetTab() {
   // Y and N columns come first in what is sent, in order; then the names a list column holds.
   // A heading the review read as a line of the insurance list, or as an insurer whose lines it asks, is not asked here.
   const readAsList = new Set((preview?.names ?? []).filter((n) => n.kind === 'insurance' && n.outcome !== 'own').map((n) => words(n.typed)))
-  const askLines = insurerNames.filter((n, i) => !LINE_WORDS.test(n) && !(insurerCols[i] && planChoice[insurerCols[i].index]) && !readAsList.has(words(n)))
+  /** The Y/N column a plan sent comes from (by its plain heading), if any. */
+  const columnOf = (name: string) => insurerCols.find((c) => words(planHeading(c.header)) === words(name))
+  const askLines = insurerNames.filter((n) => {
+    const col = columnOf(n)
+    return !LINE_WORDS.test(n) && !(col && planChoice[col.index]) && !readAsList.has(words(n))
+  })
 
-  const body = (given: Record<string, Answer> = answers, givenLines: Record<string, Line[]> = lineChoice,
-    givenRefs: Record<string, string[]> = lineRefs): ListLoadBody | null => {
+  const body = (given: ReadonlyMap<string, Answer> = answers, givenLines: ReadonlyMap<string, Line[]> = lineChoice,
+    givenRefs: ReadonlyMap<string, string[]> = lineRefs, givenState: string = stateFor): ListLoadBody | null => {
     if (!built) return null
     return {
       columns: built.columns,
       rows: built.rows,
-      state: built.hasState ? stateChoice || undefined : stateChoice,
-      plans: insurerNames.map((name, i) => {
-        const col = insurerCols[i]
+      state: noState > 0 && givenState ? givenState : undefined,
+      plans: insurerNames.map((name) => {
+        const col = columnOf(name)
         const [kind, id] = ((col && planChoice[col.index]) ?? '').split(/:(.*)/)
         if (kind === 'plan') return { column: name, plan_id: Number(id) }
-        if (givenRefs[name]?.length) return { column: name, ref_ids: givenRefs[name] }
-        return { column: name, lines: givenLines[name] ?? [] }
+        const refs = givenRefs.get(name)
+        if (refs?.length) return { column: name, ref_ids: refs }
+        return { column: name, lines: givenLines.get(name) ?? [] }
       }),
-      answers: Object.entries(given).map(([ref, a]) => ({ kind: a.kind, typed: a.typed, ref, choice: a.choice })),
+      answers: [...given].map(([ref, a]) => ({ kind: a.kind, typed: a.typed, ref, choice: a.choice })),
     }
   }
   const sent = body()
@@ -353,7 +378,10 @@ export default function SpreadsheetTab() {
 
   const fileRow = (row: number) => built?.fileRows[row - 1] ?? row
   /** A server sentence that names another sent row ("Same office as row 2") names it by its row in the file. */
-  const inFile = (reason: string) => reason.replace(/\b(row|Row) (\d+)\b/g, (_m, w: string, n: string) => `${w} ${fileRow(Number(n))}`)
+  const inFile = (reason: string) => reason.replace(/\b(row|Row) (\d+)\b/g, (_m, w: string, n: string) => {
+    const said = rowLabel(fileRow(Number(n)))
+    return w === 'Row' ? upper(said) : said
+  })
   /** A refusal the server names by its row in what was sent, said by its row in the file. */
   const refusal = (e: unknown) => {
     if (!(e instanceof Error)) return 'Something went wrong. Try again.'
@@ -378,22 +406,29 @@ export default function SpreadsheetTab() {
     }
   }
 
-  /** An answer in the review: one decision for every row with that value; the counts are read again. */
-  const answer = async (nextAnswers: Record<string, Answer>, nextLines: Record<string, Line[]> = lineChoice,
-    nextRefs: Record<string, string[]> = lineRefs) => {
+  /** An answer in the review: one decision for every row with that value. It shows at once and every control stays
+   *  usable; the counts are read again, and only the newest reading is shown (an older one that arrives late is
+   *  dropped). */
+  const asked = useRef(0)
+  const [counting, setCounting] = useState(false)
+  const answer = async (nextAnswers: ReadonlyMap<string, Answer>, nextLines: ReadonlyMap<string, Line[]> = lineChoice,
+    nextRefs: ReadonlyMap<string, string[]> = lineRefs, nextState: string = stateFor) => {
     setAnswers(nextAnswers)
     setLineChoice(nextLines)
     setLineRefs(nextRefs)
-    const b = body(nextAnswers, nextLines, nextRefs)
+    setStateChoice(nextState)
+    const b = body(nextAnswers, nextLines, nextRefs, nextState)
     if (!b) return
-    setBusy(true)
+    const mine = ++asked.current
+    setCounting(true)
     setError('')
     try {
-      setPreview(await api.previewList(b))
+      const got = await api.previewList(b)
+      if (mine === asked.current) setPreview(got)
     } catch (e) {
-      setError(refusal(e))
+      if (mine === asked.current) setError(refusal(e))
     } finally {
-      setBusy(false)
+      if (mine === asked.current) setCounting(false)
     }
   }
 
@@ -435,8 +470,12 @@ export default function SpreadsheetTab() {
     setError('')
   }
 
-  const saveLeftOut = (r: ListLoadResult | null) =>
-    download(`${fileName.replace(/\.[^.]*$/, '') || 'spreadsheet'} - rows to fix.csv`, leftOutCsv(rows, effective, leftOut(r)))
+  /** The rows left out, to fix and load again; rows already in the directory are in it too, marked as such. */
+  const saveLeftOut = (r: ListLoadResult | null) => {
+    const already = (r?.already ?? []).map((a) => ({ row: fileRow(a.row), reason: inFile(a.reason ?? '') }))
+    download(`${fileName.replace(/\.[^.]*$/, '') || 'spreadsheet'} - rows to fix.csv`,
+      leftOutCsv(rows, effective, [...leftOut(r), ...already], sheet?.rowNumbers, (n) => upper(rowLabel(n))))
+  }
 
   if (infoError) return <Alert intent="negative" title="This page did not load">{infoError}</Alert>
   if (!info) return <Skeleton rows={3} />
@@ -511,7 +550,7 @@ export default function SpreadsheetTab() {
                 {(f) => (
                   <Select {...f} value={String(headerRow)} onChange={(e) => openSheet(book, sheetAt, Number(e.target.value))}>
                     {rows.slice(0, 20).map((r, i) => (
-                      <option key={i} value={String(i)}>{`Row ${i + 1}${r.some((c) => c.trim()) ? `: ${r.filter((c) => c.trim()).slice(0, 2).join(', ').slice(0, 40)}` : ''}`}</option>
+                      <option key={i} value={String(i)}>{`Row ${sheet?.rowNumbers?.[i] ?? i + 1}${r.some((c) => c.trim()) ? `: ${r.filter((c) => c.trim()).slice(0, 2).join(', ').slice(0, 40)}` : ''}`}</option>
                     ))}
                   </Select>
                 )}
@@ -546,7 +585,7 @@ export default function SpreadsheetTab() {
                         const field = e.target.value as Field
                         setColumns((all) => all.map((x) => (x.index === c.index ? { ...x, field } : x)))
                         if (field === 'insurer' && !planChoice[c.index]) {
-                          setPlanChoice((p) => ({ ...p, [c.index]: planFor(c.header, plans) }))
+                          setPlanChoice((p) => ({ ...p, [c.index]: planFor(planHeading(c.header), plans) }))
                         }
                       }}
                     >
@@ -559,7 +598,7 @@ export default function SpreadsheetTab() {
                         onChange={(e) => setPlanChoice((p) => ({ ...p, [c.index]: e.target.value }))}
                       >
                         {/* The default: the clinic's own plan by this heading, added if it is not there yet. */}
-                        {!plans.some((p) => words(p.name) === words(c.header)) && <option value="">{`Your plan “${c.header}”`}</option>}
+                        {!plans.some((p) => words(p.name) === words(planHeading(c.header))) && <option value="">{`Your plan “${planHeading(c.header)}”`}</option>}
                         {plans.length > 0 && (
                           <optgroup label="Your plans">
                             {plans.map((p) => <option key={p.id} value={`plan:${p.id}`}>{p.name}</option>)}
@@ -573,25 +612,14 @@ export default function SpreadsheetTab() {
               ))}
             </div>}
 
-            {!built.hasState && (
-              <FormField label="State for these offices" hint="Your spreadsheet has no state column. Rows written as “Town, ST” keep their own state.">
-                {(f) => (
-                  <Select {...f} value={stateChoice} onChange={(e) => setStateChoice(e.target.value)} invalid={!stateChoice}>
-                    <option value="">Choose a state</option>
-                    {Object.entries(STATE_NAMES).map(([code, name]) => <option key={code} value={code}>{name}</option>)}
-                  </Select>
-                )}
-              </FormField>
-            )}
-
             {twice.length > 0 && (
               <Alert intent="caution" title="Two columns fill one field">
                 {`${twice.map((f) => FIELD_LABEL[f]).join(', ')}: set one of them to Do not load.`}
               </Alert>
             )}
-            {planTwice && (
-              <Alert intent="caution" title="Two insurance columns answer one plan">
-                Match each column to its own plan, or leave one out.
+            {together.length > 0 && (
+              <Alert intent="info" title={together.length === 1 ? 'Two columns answer one plan' : 'Columns that answer one plan'}>
+                {`${together.map((t) => `${t.columns.join(' and ')} both answer ${t.plan}`).join('. ')}. Each is loaded as one plan: where the columns agree on a row, that answer is kept; where they differ, the row’s answer is left unknown.`}
               </Alert>
             )}
             {built.patientRows.length > 0 && (
@@ -618,7 +646,7 @@ export default function SpreadsheetTab() {
                 icon="check"
                 loading={busy}
                 busyLabel="Checking"
-                disabled={!!built.problem || twice.length > 0 || planTwice || needsState
+                disabled={!!built.problem || twice.length > 0
                   || built.patientRows.length > 0 || built.patientColumns.length > 0 || tooBig}
                 onClick={() => void review()}
               >
@@ -634,7 +662,22 @@ export default function SpreadsheetTab() {
       {step === 'review' && preview && built && (
         <Panel title={<span ref={heading} tabIndex={-1} className="!outline-none">Review, then load</span>} meta={fileName} icon="check-circle">
           <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 text-[length:var(--fs-15)] text-[var(--ink)]">
-            <ul className="grid gap-1">
+            {noState > 0 && (
+              <FormField
+                label={`${plural(noState, 'row has', 'rows have')} no state`}
+                hint={stateFor ? `Most of your rows are in ${STATE_NAMES[stateFor] ?? stateFor}. Rows that give a state keep it.` : 'Rows that give a state keep it.'}
+              >
+                {(f) => (
+                  <Select {...f} value={stateFor} invalid={!stateFor} onChange={(e) => void answer(answers, lineChoice, lineRefs, e.target.value)}>
+                    {!stateFor && <option value="">Choose a state</option>}
+                    {Object.entries(STATE_NAMES).map(([code, name]) => (
+                      <option key={code} value={code}>{`Use ${name} for ${plural(noState, 'row', 'rows')} with no state`}</option>
+                    ))}
+                  </Select>
+                )}
+              </FormField>
+            )}
+            <ul className="grid gap-1" aria-busy={counting}>
               <li><b>{plural(preview.to_add, 'office', 'offices')}</b> will be added to your directory.</li>
               {leftOut(preview).length > 0 && (
                 <li><b>{plural(leftOut(preview).length, 'row needs', 'rows need')}</b> a look and will be left out.</li>
@@ -649,6 +692,18 @@ export default function SpreadsheetTab() {
               {startOffices > 0 && preview.already_there - repeats(preview) > 0 && (
                 <li className="text-[var(--muted)]">{`${plural(preview.already_there - repeats(preview), 'row is', 'rows are')} already in your directory and will be skipped.`}</li>
               )}
+              {(preview.combined ?? []).map((c) => (
+                <li key={`combined-${c.plan}`} className="text-[var(--muted)]">
+                  {`${c.columns.join(' and ')} are loaded as one plan, ${c.plan}${(preview.disagree ?? []).some((d) => d.plan === c.plan)
+                    ? `; they differ on ${rowWords((preview.disagree ?? []).filter((d) => d.plan === c.plan).map((d) => fileRow(d.row)))}, left unknown there` : ''}.`}
+                </li>
+              ))}
+              {(preview.unread ?? []).map((u) => (
+                <li key={`unread-${u.kind}`} className="text-[var(--muted)]">
+                  {`${plural(u.count, `more ${KIND_LABEL[u.kind].toLowerCase()} value is`, `more ${KIND_LABEL[u.kind].toLowerCase()} values are`)} kept as written: only the first ${'400'} different values are read one by one.`}
+                </li>
+              ))}
+              {notLoaded.length > 0 && <li className="text-[var(--muted)]">{`Not loaded: ${notLoaded.join(', ')}.`}</li>}
             </ul>
             <Tidied
               names={preview.names}
@@ -657,50 +712,50 @@ export default function SpreadsheetTab() {
               askLines={askLines}
               lineChoice={lineChoice}
               lineRefs={lineRefs}
-              busy={busy}
               onAnswer={(n, value) => {
-                const next = { ...answers }
-                if (value === '') delete next[n.ref]
-                else next[n.ref] = { kind: n.kind, typed: n.typed, choice: value }
+                const next = new Map(answers)
+                if (value === '') next.delete(n.ref)
+                else next.set(n.ref, { kind: n.kind, typed: n.typed, choice: value })
                 void answer(next)
               }}
-              onAnswers={(picked) => void answer({
-                ...answers,
-                ...Object.fromEntries(picked.map((n) => [n.ref, { kind: n.kind, typed: n.typed, choice: n.suggestions[0].value }])),
-              })}
-              onLines={(name, chosen) => void answer(answers, { ...lineChoice, [name]: chosen })}
-              onLineRefs={(name, chosen) => void answer(answers, lineChoice, { ...lineRefs, [name]: chosen })}
+              onAnswers={(picked) => {
+                const next = new Map(answers)
+                for (const n of picked) next.set(n.ref, { kind: n.kind, typed: n.typed, choice: n.suggestions[0].value })
+                void answer(next)
+              }}
+              onLines={(name, chosen) => void answer(answers, new Map(lineChoice).set(name, chosen))}
+              onLineRefs={(name, chosen) => void answer(answers, lineChoice, new Map(lineRefs).set(name, chosen))}
             />
             {leftOut(preview).length > 0 && (
               <section aria-label="Rows that need a look" className="min-w-0">
                 <h3 className="label mb-1">Need a look</h3>
-                <RowNotes label="Rows that need a look" notes={leftOut(preview)} />
+                <RowNotes label="Rows that need a look" notes={leftOut(preview)} rowLabel={rowLabel} />
               </section>
             )}
             {notes(preview).length > 0 && (
               <section aria-label="Added with a change" className="min-w-0">
                 <h3 className="label mb-1">Added, with a note</h3>
-                <RowNotes label="Added with a note" notes={notes(preview)} />
+                <RowNotes label="Added with a note" notes={notes(preview)} rowLabel={rowLabel} />
               </section>
             )}
             {preview.already.length > 0 && (
               <details className="min-w-0">
                 <summary className="cursor-pointer font-semibold">{`Not added again (${preview.already.length.toLocaleString('en-US')})`}</summary>
                 <ListRows ariaLabel="Not added again" rows={preview.already} keyOf={(r) => r.row}
-                  primary={(r) => r.name ?? ''} secondary={(r) => `Row ${fileRow(r.row)}. ${inFile(r.reason ?? '')}`} />
+                  primary={(r) => r.name ?? ''} secondary={(r) => `${upper(rowLabel(fileRow(r.row)))}. ${inFile(r.reason ?? '')}`} />
               </details>
             )}
             {preview.adding.length > 0 && (
               <details className="min-w-0">
                 <summary className="cursor-pointer font-semibold">{`To be added (${preview.adding.length.toLocaleString('en-US')})`}</summary>
                 <ListRows ariaLabel="To be added" rows={preview.adding.slice(0, 500)} keyOf={(r) => r.row}
-                  primary={(r) => r.name ?? ''} secondary={(r) => `${r.town ? `${r.town}, ` : ''}${r.state} · Row ${fileRow(r.row)}`} />
+                  primary={(r) => r.name ?? ''} secondary={(r) => `${r.town ? `${r.town}, ` : ''}${r.state} · ${upper(rowLabel(fileRow(r.row)))}`} />
                 {preview.adding.length > 500 && <p className="byline mt-1">{`And ${(preview.adding.length - 500).toLocaleString('en-US')} more.`}</p>}
               </details>
             )}
             {error && <Alert intent="negative" title="Not loaded">{error}</Alert>}
             <div className="flex flex-wrap items-center gap-2">
-              <Button variant="primary" icon="check" loading={busy} busyLabel="Loading" disabled={preview.to_add === 0} onClick={() => void load()}>
+              <Button variant="primary" icon="check" loading={busy} busyLabel="Loading" disabled={preview.to_add === 0 || counting} onClick={() => void load()}>
                 {preview.to_add === 0 ? 'Nothing to add' : `Load ${plural(preview.to_add, 'office', 'offices')}`}
               </Button>
               <Button variant="secondary" onClick={() => setStep('columns')}>Back to the columns</Button>

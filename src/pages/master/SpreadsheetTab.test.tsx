@@ -146,14 +146,34 @@ describe('Load a spreadsheet', () => {
     expect(h.previewList).not.toHaveBeenCalled()
   })
 
-  it('asks for the state once when the spreadsheet has none, picking the clinic’s only state', async () => {
-    await chooseFile(`Name,Town\nExample Clinic,Providence\n`, 'offices.csv')
-    const state = await screen.findByRole('combobox', { name: 'State for these offices' })
-    await waitFor(() => expect(shown(state)).toBe('Rhode Island'))
-    pick(state, 'Massachusetts')
-    fireEvent.click(screen.getByRole('button', { name: 'Review' }))
+  it('asks for the state once, at the top of the review, with the likely state already chosen', async () => {
+    await chooseFile(`Name,Town\nExample Clinic,Providence\nBay Example Eye,Warwick\n`, 'offices.csv')
+    fireEvent.click(await screen.findByRole('button', { name: 'Review' }))
     await waitFor(() => expect(h.previewList).toHaveBeenCalled())
-    expect(h.previewList.mock.calls[0][0].state).toBe('MA')
+    // The clinic's only state is the likely one, sent without a question first.
+    expect(h.previewList.mock.calls[0][0].state).toBe('RI')
+    const state = await screen.findByRole('combobox', { name: '2 rows have no state' })
+    expect(shown(state)).toBe('Use Rhode Island for 2 rows with no state')
+    pick(state, 'Use Massachusetts for 2 rows with no state')
+    await waitFor(() => expect(h.previewList).toHaveBeenCalledTimes(2))
+    expect(h.previewList.mock.calls[1][0].state).toBe('MA')
+  })
+
+  it('the likely state is the one most rows give', async () => {
+    await chooseFile(`Name,Location\nA Example,"Tampa, FL"\nB Example,"Miami, FL"\nC Example,"Valdosta, GA"\nD Example,Ocala\n`, 'offices.csv')
+    fireEvent.click(await screen.findByRole('button', { name: 'Review' }))
+    await waitFor(() => expect(h.previewList).toHaveBeenCalled())
+    expect(h.previewList.mock.calls[0][0].state).toBe('FL')
+    expect(shown(await screen.findByRole('combobox', { name: '1 row has no state' }))).toBe('Use Florida for 1 row with no state')
+  })
+
+  it('a file whose every row gives its state sends no state and asks nothing', async () => {
+    await chooseFile(`Name,Town,State\nExample Clinic,Providence,RI\n`, 'offices.csv')
+    fireEvent.click(await screen.findByRole('button', { name: 'Review' }))
+    await waitFor(() => expect(h.previewList).toHaveBeenCalled())
+    expect(h.previewList.mock.calls[0][0].state).toBeUndefined()
+    await screen.findByText('Review, then load')
+    expect(screen.queryByText(/no state/)).not.toBeInTheDocument()
   })
 
   it('matches an insurance column to the clinic plan of that name, and a column can be left out', async () => {
@@ -262,6 +282,73 @@ describe('Load a spreadsheet', () => {
     pick(within(tidied).getByRole('combobox', { name: 'St Louis, MO: use' }), 'Keep “St Louis”')
     await waitFor(() => expect(h.previewList).toHaveBeenCalledTimes(3))
     expect(h.previewList.mock.calls[2][0].answers).toContainEqual({ kind: 'town', typed: 'St Louis', ref: 't1', choice: 'keep' })
+  })
+
+  it('a value or heading named __proto__ or constructor is only a value: answered and sent like any other', async () => {
+    h.previewList.mockResolvedValue(result({
+      look: [], already: [], names: [
+        { kind: 'specialty', typed: '__proto__', state: '', offices: 1, outcome: 'suggest', standard: null, chosen: null,
+          ref: '__proto__', suggestions: [{ value: 'Cardiology', label: 'Cardiology' }] },
+        { kind: 'insurance', typed: 'constructor', state: 'RI', offices: 1, outcome: 'own', standard: null, chosen: null,
+          ref: 'constructor', suggestions: [] },
+      ],
+    }))
+    await chooseFile(`Name,Town,State,Specialty,constructor,__proto__\nHarbor Example,Warwick,RI,__proto__,Y,N\n`, 'offices.csv')
+    fireEvent.click(await screen.findByRole('button', { name: 'Review' }))
+    const tidied = await screen.findByRole('region', { name: 'How your values were read' })
+    // Asked its lines like any plan heading, with nothing chosen: never a function's "length".
+    expect(within(tidied).getByText('Which lines does “constructor” cover?')).toBeInTheDocument()
+    expect(within(tidied).getByText('Kept as one plan, “constructor”.')).toBeInTheDocument()
+    pick(within(tidied).getByRole('combobox', { name: '__proto__: use' }), 'Use Cardiology')
+    await waitFor(() => expect(h.previewList).toHaveBeenCalledTimes(2))
+    expect(h.previewList.mock.calls[1][0].answers).toEqual([{ kind: 'specialty', typed: '__proto__', ref: '__proto__', choice: 'Cardiology' }])
+    expect(h.previewList.mock.calls[1][0].plans).toEqual([{ column: 'constructor', lines: [] }, { column: '__proto__', lines: [] }])
+  })
+
+  it('an answer shows at once, every control stays usable, and only the newest count is shown', async () => {
+    const names = [
+      { kind: 'town' as const, typed: 'Hamilton', state: 'NJ', offices: 1, outcome: 'suggest' as const, standard: null, chosen: null, ref: 't2',
+        suggestions: [{ value: '3400129100', label: 'Hamilton (Mercer County)' }, { value: '3400129130', label: 'Hamilton (Atlantic County)' }] },
+      { kind: 'specialty' as const, typed: 'Cardio', state: '', offices: 1, outcome: 'suggest' as const, standard: null, chosen: null, ref: 's1',
+        suggestions: [{ value: 'Cardiology', label: 'Cardiology' }] },
+    ]
+    h.previewList.mockResolvedValueOnce(result({ look: [], already: [], names, to_add: 1 }))
+    await chooseFile(`Name,Town,State,Specialty\nHarbor Example,Hamilton,NJ,Cardio\n`, 'offices.csv')
+    fireEvent.click(await screen.findByRole('button', { name: 'Review' }))
+    const tidied = await screen.findByRole('region', { name: 'How your values were read' })
+    // The first answer's count is slow; the second answer is made before it arrives.
+    let slow: (r: ListLoadResult) => void = () => undefined
+    h.previewList.mockImplementationOnce(() => new Promise<ListLoadResult>((done) => { slow = done }))
+    h.previewList.mockResolvedValueOnce(result({ look: [], already: [], names, to_add: 7 }))
+    const town = within(tidied).getByRole('combobox', { name: 'Hamilton, NJ: use' })
+    pick(town, 'Use Hamilton (Mercer County)')
+    expect(shown(town)).toBe('Use Hamilton (Mercer County)')
+    const specialty = within(tidied).getByRole('combobox', { name: 'Cardio: use' })
+    expect(specialty).not.toBeDisabled()
+    pick(specialty, 'Use Cardiology')
+    await waitFor(() => expect(h.previewList).toHaveBeenCalledTimes(3))
+    expect(h.previewList.mock.calls[2][0].answers).toHaveLength(2)
+    await screen.findByText('7 offices')
+    // The older count arrives late and is dropped.
+    await act(async () => { slow(result({ look: [], already: [], names, to_add: 3 })) })
+    expect(screen.getByText('7 offices')).toBeInTheDocument()
+    expect(screen.queryByText('3 offices')).not.toBeInTheDocument()
+  })
+
+  it('says which columns with data are not loaded, and which columns answer one plan', async () => {
+    h.previewList.mockResolvedValue(result({ look: [], already: [],
+      combined: [{ plan: 'Medicaid', columns: ['Takes Medicaid?', 'Ins. Accepted'] }], disagree: [{ row: 2, plan: 'Medicaid' }] }))
+    await chooseFile(
+      `Name,Town,State,Takes Medicaid?,Ins. Accepted,Wait time,Comments\nA Example,Tampa,FL,Y,Medicaid,2 weeks,call first\nB Example,Miami,FL,N,Medicaid,,\n`,
+      'offices.csv')
+    const note = await screen.findByText(/both answer Medicaid/)
+    expect(note.textContent).toContain('Takes Medicaid? and Ins. Accepted both answer Medicaid.')
+    // Not a reason to stop: Review is open.
+    const review = screen.getByRole('button', { name: 'Review' })
+    expect(review).not.toBeDisabled()
+    fireEvent.click(review)
+    expect(await screen.findByText('Not loaded: Wait time, Comments.')).toBeInTheDocument()
+    expect(screen.getByText(/Takes Medicaid\? and Ins\. Accepted are loaded as one plan, Medicaid; they differ on row 3, left unknown there\./)).toBeInTheDocument()
   })
 
   it('three or more values with one suggestion each get one control that accepts them all', async () => {

@@ -1606,6 +1606,8 @@ export interface ListImportState {
   states: string[]
   /** The standard tag names, so a yes/no column headed by one is read as that tag. Absent from an older API. */
   tags?: string[]
+  /** The insurer names the insurance list knows, so a column of them is read as a list of plans. */
+  insurers?: string[]
 }
 
 /** What is sent to preview or load a spreadsheet: only the chosen columns, under the list's own names. */
@@ -1642,6 +1644,10 @@ export interface ListLoadName {
   ref: string
   /** An insurance heading naming a known insurer alone ("Aetna"): the review asks which of its lines it covers. */
   ask_lines?: boolean
+  /** A specialty written as one of its parts ("Peds dentist"): the part, kept as a subspecialty. */
+  subspecialty?: string | null
+  /** A heading read by its plain words ("Takes Medicaid?" as "Medicaid"). */
+  read_as?: string | null
 }
 
 export interface ListLoadRow {
@@ -1678,4 +1684,11 @@ export interface ListLoadResult {
   new_plans: string[]
   /** Rows (in what was sent) added with no town. */
   no_town: number[]
+  /** Rows (in what was sent) given the state chosen for rows without one. Absent from an older API. */
+  state_chosen?: number[]
+  /** Distinct values past the review's cap, kept as typed without being read one by one. */
+  unread?: { kind: ListLoadName['kind']; count: number }[]
+  /** Insurance columns that answer one plan, and the rows where they disagree (left unknown). */
+  combined?: { plan: string; columns: string[] }[]
+  disagree?: { row: number; plan: string }[]
 }
