@@ -26,12 +26,12 @@ const CRUMB_LINK =
 
 /**
  * Mounts directly under `OfficeDetailPanel`'s header, when the office has a
- * group: where the office sits (group, practice, place), the people
+ * group or people listed at it: where the office sits (group, practice, place), the people
  * listed there and what is offered there. Takes `GET /directory/offices/{id}`
  * data as a prop rather than fetching it, so this file has no dependency on
  * `lib/api.ts`.
  *
- * An unlinked office, or a refused call, renders nothing -- the record then
+ * An unlinked office with no people, or a refused call, renders nothing -- the record then
  * looks exactly as it does without it.
  *
  * Memoized: the office record re-renders for every read that lands after it
@@ -50,7 +50,7 @@ export default memo(function OfficeDirectorySection({ data, loading = false, cla
     )
   }
 
-  if (!data || (!data.group && !data.practice && !data.place)) return null
+  if (!data || (!data.group && !data.practice && !data.place && data.people_count === 0)) return null
 
   // Group > practice > place. A practice has no record of its own (the
   // routes are group, place and person), so its name prints plain while the

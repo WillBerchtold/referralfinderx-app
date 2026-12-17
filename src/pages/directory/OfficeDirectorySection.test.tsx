@@ -35,11 +35,17 @@ const withRouter = async (ui: React.ReactElement) => {
 }
 
 describe('OfficeDirectorySection', () => {
-  it('renders nothing for an unlinked office', async () => {
+  it('renders nothing for an unlinked office with no people', async () => {
     const { container } = await withRouter(
-      <OfficeDirectorySection data={{ ...data, group: null, practice: null, place: null }} />,
+      <OfficeDirectorySection data={{ ...data, group: null, practice: null, place: null, people: [], people_count: 0 }} />,
     )
     expect(container.firstChild).toBeNull()
+  })
+
+  it('lists the people of an unlinked office (a clinic’s own office with its doctors), with no Part of line', async () => {
+    await withRouter(<OfficeDirectorySection data={{ ...data, group: null, practice: null, place: null }} />)
+    expect(screen.queryByRole('navigation', { name: 'Part of' })).toBeNull()
+    expect(screen.getByRole('list', { name: 'People at this office' }).textContent).toContain('George T. Charnwell')
   })
 
   it('renders nothing while the call was refused (no data)', async () => {

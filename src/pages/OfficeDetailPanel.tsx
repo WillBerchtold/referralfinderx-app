@@ -1289,10 +1289,11 @@ const OfficeDetailBody = memo(function OfficeDetailBody({
       .catch(() => { if (!cancelled) whenDrawn(() => setDirectory(null)) })
     return () => { cancelled = true }
   }, [officeId, whenDrawn])
-  // Only when the office has a group. An office with no group is
-  // the unlinked clinic row, and its record stays exactly as it was.
+  // When the office has a group, or people listed at it (a clinic's own
+  // office with its doctors, as a spreadsheet load adds them). An office
+  // with neither stays exactly as it was.
   const directoryShown =
-    directory !== null && directory.office_id === officeId && directory.group !== null
+    directory !== null && directory.office_id === officeId && (directory.group !== null || directory.people_count > 0)
       ? directory
       : null
 

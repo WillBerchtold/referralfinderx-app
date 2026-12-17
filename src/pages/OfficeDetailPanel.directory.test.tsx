@@ -112,6 +112,14 @@ describe('OfficeDetailPanel: the office directory section (one mount)', () => {
     expect(screen.queryByRole('heading', { name: /^People\b/ })).toBeNull()
   })
 
+  it('lists the doctors of an office with no group, as a spreadsheet load adds them', async () => {
+    getDirectoryOffice.mockResolvedValue({ ...unlinked, people_count: 1,
+      people: [{ id: 3, display: 'Rita Ames, MD', credentials: 'MD', specialty: 'Cardiology', carries_match: false }] })
+    renderPanel()
+    expect(await screen.findByRole('heading', { name: /^People\b/ })).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'People at this office' }).textContent).toContain('Rita Ames')
+  })
+
   it('renders nothing on a refused call, and the record still loads', async () => {
     getDirectoryOffice.mockRejectedValue(new Error('refused'))
     renderPanel()
