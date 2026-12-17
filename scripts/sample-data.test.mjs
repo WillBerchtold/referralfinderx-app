@@ -1,9 +1,16 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { OFFICES_PER_TOWN, OUT, TOWNS, generate, readPlaces, render } from './sample-data.mjs'
+import {
+  MORE_OUT, MORE_TOWNS, MORE_TOWNS_OUT, OFFICES_PER_MORE_TOWN, OFFICES_PER_TOWN, OUT, TOWNS, boroughOf, files, generate,
+  generateMore, moreKey, readPlaces, render,
+} from './sample-data.mjs'
 
 const committed = readFileSync(OUT, 'utf8')
-const data = JSON.parse(committed)
+const first = JSON.parse(committed)
+const more = JSON.parse(readFileSync(MORE_OUT, 'utf8'))
+const moreTowns = JSON.parse(readFileSync(MORE_TOWNS_OUT, 'utf8'))
+/** Every office, both parts: the checks below hold for all 52 cities. */
+const data = { ...first, offices: [...first.offices, ...more.offices] }
 const PHONE = /^\((\d{3})\) 555-01\d\d$/
 const places = readPlaces()
 
@@ -16,24 +23,53 @@ describe('the invented sample directory', () => {
   it('regenerates byte for byte from its seed', () => {
     expect(render(generate())).toBe(committed)
     expect(render(generate())).toBe(render(generate()))
+    for (const [path, text] of files()) expect(text, path).toBe(readFileSync(path, 'utf8'))
+    expect(moreTowns.towns).toEqual(MORE_TOWNS)
+  })
+
+  it('draws each later city from its own generator, so one city never moves another', () => {
+    const all = generateMore()
+    // Dropping the last city changes nothing before it.
+    const k = MORE_TOWNS.length - 1
+    const last = moreKey(MORE_TOWNS[k])
+    const saved = MORE_TOWNS.splice(k, 1)
+    try {
+      const fewer = generateMore()
+      expect(fewer.offices.offices).toEqual(all.offices.offices.filter((o) => !o.ref.startsWith(last + '-')))
+    } finally {
+      MORE_TOWNS.push(...saved)
+    }
   })
 
   it('gives every office, generated and hand-written, a street and a point from the places file', () => {
-    // 480 generated offices plus the 48 hand-written ones (ids 1-36 and 812-823).
-    expect(places).toHaveLength(528)
-    expect(new Set(places.map((p) => p.ref)).size).toBe(528)
+    // 480 generated offices plus the 48 hand-written ones (ids 1-36 and 812-823), then 1,200 in the later cities.
+    expect(places).toHaveLength(528 + 1200)
+    expect(new Set(places.map((p) => p.ref)).size).toBe(1728)
     const storyIds = [...Array.from({ length: 36 }, (_, i) => i + 1), ...Array.from({ length: 12 }, (_, i) => 812 + i)]
     expect(places.filter((p) => p.ref.startsWith('story-')).map((p) => Number(p.ref.slice(6)))).toEqual(storyIds)
-    for (const p of places) {
+    // The first 528 rows come first and the later cities' after them, city by city.
+    expect(places.slice(528).map((p) => p.ref)).toEqual(more.offices.map((o) => o.ref))
+    for (const [i, p] of places.entries()) {
       expect(p.street).toMatch(/^\d+ \S/)
       expect(p.zip).toMatch(/^\d{5}$/)
-      // Inside the lower 48 states, to six decimals at most (about 0.1 m).
-      expect(p.lat).toBeGreaterThan(24)
-      expect(p.lat).toBeLessThan(50)
-      expect(p.lon).toBeGreaterThan(-125)
-      expect(p.lon).toBeLessThan(-66)
       expect(String(p.lat)).toMatch(/^-?\d+\.\d{1,6}$/)
       expect(String(p.lon)).toMatch(/^-?\d+\.\d{1,6}$/)
+      if (i < 528) {
+        // Inside the lower 48 states, to six decimals at most (about 0.1 m).
+        expect(p.lat).toBeGreaterThan(24)
+        expect(p.lat).toBeLessThan(50)
+        expect(p.lon).toBeGreaterThan(-125)
+        expect(p.lon).toBeLessThan(-66)
+      }
+    }
+    // Each later city's pins sit within 40 km of its own Census place's point (Anchorage's lies in the
+    // mountains east of the city, 30 km from most pins), so none strays to another city.
+    const centers = JSON.parse(readFileSync(new URL('../src/dev/sampleData/town-centers.json', import.meta.url), 'utf8')).towns
+    const km = (a, b) => Math.hypot((a.lat - b.lat) * 111, (a.lon - b.lon) * 111 * Math.cos((a.lat * Math.PI) / 180))
+    for (const o of more.offices) {
+      const c = centers[`${o.town}, ${o.state}`]
+      expect(c, o.ref).toBeDefined()
+      expect(km(o, c), o.ref).toBeLessThan(40)
     }
     const byRef = new Map(places.map((p) => [p.ref, p]))
     for (const o of data.offices) {
@@ -59,20 +95,38 @@ describe('the invented sample directory', () => {
     expect(new Set(building).size).toBe(1)
   })
 
-  it('has 40 offices in each of 12 cities in 12 states', () => {
+  it('has 40 offices in each of 12 cities, then 30 in each of 40 more: every state, DC and Puerto Rico', () => {
     expect(TOWNS).toHaveLength(12)
-    expect(new Set(TOWNS.map((t) => t.state)).size).toBe(12)
+    expect(MORE_TOWNS).toHaveLength(40)
+    const states = [...TOWNS, ...MORE_TOWNS].map((t) => t.state)
+    expect(new Set(states).size).toBe(52)
     for (const t of TOWNS) {
       expect(data.offices.filter((o) => o.town === t.town && o.state === t.state)).toHaveLength(OFFICES_PER_TOWN)
     }
+    for (const t of MORE_TOWNS) {
+      const own = more.offices.filter((o) => o.town === t.town && o.state === t.state)
+      expect(own).toHaveLength(OFFICES_PER_MORE_TOWN)
+      // Refs name the state, so Portland, OR and Portland, ME never share one.
+      own.forEach((o, i) => expect(o.ref).toBe(`${moreKey(t)}-${String(i + 1).padStart(2, '0')}`))
+      expect(t.geoid.slice(0, 5)).toBe(t.county_fips)
+    }
+    expect(new Set(data.offices.map((o) => o.ref)).size).toBe(data.offices.length)
+    // New York's offices: Manhattan, then Brooklyn, each in its own county.
+    const ny = more.offices.filter((o) => o.town === 'New York')
+    expect(ny.map((o) => o.county)).toEqual([...Array(15).fill('New York County'), ...Array(15).fill('Kings County')])
   })
 
   it('uses only fictional phone and fax numbers, unique in each city, in the city’s area code', () => {
-    for (const t of TOWNS) {
-      const numbers = data.offices.filter((o) => o.town === t.town).flatMap((o) => [o.phone, o.fax])
+    for (const t of [...TOWNS, ...MORE_TOWNS]) {
+      const own = data.offices.filter((o) => o.town === t.town && o.state === t.state)
+      const numbers = own.flatMap((o) => [o.phone, o.fax])
       for (const n of numbers) expect(n).toMatch(PHONE)
-      for (const n of numbers) expect(PHONE.exec(n)[1]).toBe(t.area)
-      expect(new Set(numbers).size).toBe(numbers.length)
+      own.forEach((o, i) => {
+        const area = boroughOf(t, i + 1)?.area ?? t.area
+        expect(PHONE.exec(o.phone)[1]).toBe(area)
+        expect(PHONE.exec(o.fax)[1]).toBe(area)
+      })
+      expect(new Set(numbers.map((n) => n.slice(-8))).size).toBe(numbers.length)
     }
   })
 
