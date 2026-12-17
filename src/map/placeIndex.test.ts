@@ -11,6 +11,12 @@ const SAMPLE_INDEX = {
     36: { state: ['New York', 'NY', 19900000, -75.5, 42.9], counties: [], towns: [['51000', 'New York', 8260000, -73.94, 40.66]] },
     53: { state: ['Washington', 'WA', 7900000, -120.4, 47.4], counties: [], towns: [] },
     11: { state: ['District of Columbia', 'DC', 700000, -77.02, 38.9], counties: [], towns: [['50000', 'Washington', 700000, -77.02, 38.9]] },
+    44: { state: ['Rhode Island', 'RI', 1100000, -71.5, 41.6], counties: [], towns: [['00967460', 'South Kingstown', 31900, -71.53, 41.45]] },
+    34: { state: ['New Jersey', 'NJ', 9500000, -74.7, 40.2], counties: [], towns: [
+      ['00508950', 'Burlington', 22000, -74.84, 40.06, 'Burlington County, township'],
+      ['00508920', 'Burlington', 9900, -74.85, 40.07, 'Burlington County, city'],
+      ['02108960', 'Burlington', 500, -74.7, 40.25, 'Mercer County'],
+    ] },
     72: { state: ['Puerto Rico', 'PR', 3200000, -66.47, 18.22], counties: [], towns: [['76770', 'San Juan', 330000, -66.06, 18.41]] },
   },
 }
@@ -31,6 +37,19 @@ describe('the U.S. place index', () => {
     expect(find('san juan')).toBe('city:7276770')
     // A state named after it that has no town of that name: no place, never the other state's.
     expect(find('cleveland, texas')).toBeUndefined()
+  })
+
+  it('reads town and township governments, their town word typed or not', () => {
+    expect(find('South Kingstown')).toBe('city:4400967460')
+    expect(find('south kingstown town')).toBe('city:4400967460')
+    expect(find('South Kingstown, RI')).toBe('city:4400967460')
+    expect(find('Burlington')).toBe('city:3400508950')
+    expect(find('burlington township nj')).toBe('city:3400508950')
+    expect(findPlace(idx, words('dermatologist in burlington twp'), FILLER)).toMatchObject({ from: 2, to: 4 })
+    const list = suggestPlaces(idx, 'burlington tow')
+    expect(list.map(p => p.note)).toEqual(['Burlington County, township', 'Burlington County, city', 'Mercer County'])
+    expect(suggestPlaces(idx, 'south kings').map(placeLabel)).toEqual(['South Kingstown, RI'])
+    expect(placeById('city:4400967460')).toBeNull()
   })
 
   it('reads counties and states; a city outweighs a state of the same name', () => {

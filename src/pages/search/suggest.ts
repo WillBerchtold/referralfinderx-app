@@ -42,7 +42,7 @@ export function suggest(text: string, reading: PhraseReading, vocabulary: Phrase
     if (!found.length) continue
     for (const p of found) {
       const filters = { ...now, location: mapPlace(p) }
-      out.push({ key: 'place:' + p.id, kind: 'place', label: placeLabel(p), detail: PLACE_KIND[p.kind], filters, text: write(filters) })
+      out.push({ key: 'place:' + p.id, kind: 'place', label: placeLabel(p), detail: p.note ?? PLACE_KIND[p.kind], filters, text: write(filters) })
     }
     break
   }

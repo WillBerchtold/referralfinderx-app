@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { buildBorders, buildIndex, buildZips, populations, readCsv, readGazetteer, townName } from './map/places.mjs'
+import { buildBorders, buildIndex, buildZips, placeCounties, populations, readCsv, readGazetteer, townIds, townKind, townName } from './map/places.mjs'
 
 describe('places', () => {
   it('names a town the way people say it', () => {
@@ -62,5 +62,72 @@ describe('places', () => {
     assert.equal(files['44.json'].counties['44007'].name, 'Providence County')
     assert.equal(files['44-towns.json']['4459000'].name, 'Providence')
     assert.deepEqual(files['zip-029.json']['02903'].bbox, [-72, 41, -71, 42])
+  })
+
+  it('reads town and township populations and each place\'s county', () => {
+    const csv = readCsv('SUMLEV,STATE,COUNTY,PLACE,COUSUB,NAME,POPESTIMATE2025\n' +
+      '061,44,009,00000,67460,South Kingstown town,31900\n' +
+      '162,34,000,08920,00000,Burlington city,9900\n157,34,005,08920,00000,Burlington city,9900\n' +
+      '157,42,003,61000,00000,Pittsburgh city (pt.),300000\n157,42,007,61000,00000,Pittsburgh city (pt.),10\n' +
+      '157,42,003,99990,00000,Balance of Allegheny County,1\n')
+    assert.equal(populations(csv).get('4400967460'), 31900)
+    assert.deepEqual([...placeCounties(csv)], [['3408920', '005'], ['4261000', '003']])
+    assert.equal(townKind('Burlington township'), 'township')
+    assert.equal(townKind('Falmouth CDP'), 'CDP')
+    assert.equal(townKind('Boston'), '')
+  })
+
+  it('adds working towns and townships in their twelve states, one entry where a place shares the name', () => {
+    const at = (geoid, name, lat, lon, more = {}) => ({ GEOID: geoid, NAME: name, INTPTLAT: String(lat), INTPTLONG: String(lon), ...more })
+    const index = buildIndex({
+      places: [
+        at('2507000', 'Boston city', 42.33, -71.02),
+        at('2523070', 'Falmouth CDP', 41.56, -70.62),
+        at('4438000', 'Kingston CDP', 41.48, -71.52),
+        at('3408920', 'Burlington city', 40.07, -74.85),
+        at('3915000', 'Clinton village', 40.9, -81.6),
+      ],
+      counties: [
+        { GEOID: '25025', NAME: 'Suffolk County', INTPTLAT: '42.3', INTPTLONG: '-71' },
+        { GEOID: '34005', NAME: 'Burlington County', INTPTLAT: '40', INTPTLONG: '-74.7' },
+        { GEOID: '34021', NAME: 'Mercer County', INTPTLAT: '40.3', INTPTLONG: '-74.7' },
+      ],
+      cousubs: [
+        at('2502507000', 'Boston city', 42.33, -71.02, { FUNCSTAT: 'A' }),
+        at('2500123105', 'Falmouth town', 41.57, -70.6, { FUNCSTAT: 'A' }),
+        at('4400967460', 'South Kingstown town', 41.45, -71.53, { FUNCSTAT: 'A' }),
+        at('3400508920', 'Burlington city', 40.07, -74.85, { FUNCSTAT: 'A' }),
+        at('3400508950', 'Burlington township', 40.06, -74.84, { FUNCSTAT: 'A' }),
+        at('3402108960', 'Burlington township', 40.25, -74.7, { FUNCSTAT: 'A' }),
+        at('3400500000', 'County subdivisions not defined', 40, -74.7, { FUNCSTAT: 'F' }),
+        at('3401300100', 'Unorganized territory', 40, -74.7, { FUNCSTAT: 'N' }),
+        at('3901515000', 'Clinton township', 40.9, -81.6, { FUNCSTAT: 'A' }),
+      ],
+      pops: new Map([['2507000', 650000], ['2502507000', 650000], ['2500123105', 32000], ['4400967460', 31900], ['3408920', 9900], ['3400508920', 9900], ['3400508950', 22000], ['3402108960', 500]]),
+      placeCounty: new Map([['2507000', '025'], ['3408920', '005']]),
+    })
+    const towns = fips => Object.fromEntries(index.states[fips].towns.map(t => [t[0], t.slice(1)]))
+    // Boston once, as the town government; the Falmouth CDP folds into Falmouth town; Kingston stays a place of its own.
+    assert.deepEqual(Object.keys(towns('25')).sort(), ['02507000', '00123105'].sort())
+    assert.deepEqual(towns('25')['00123105'], ['Falmouth', 32000, -70.6, 41.57])
+    assert.deepEqual(Object.keys(towns('44')).sort(), ['00967460', '38000'])
+    assert.equal(towns('44')['00967460'][0], 'South Kingstown')
+    // New Jersey: the city and two townships named Burlington, told apart by county, then by kind.
+    const nj = towns('34')
+    assert.deepEqual(Object.keys(nj).sort(), ['00508920', '00508950', '02108960'])
+    assert.equal(nj['00508920'][4], 'Burlington County, city')
+    assert.equal(nj['00508950'][4], 'Burlington County, township')
+    assert.equal(nj['02108960'][4], 'Mercer County')
+    // Ohio's townships are not governments the box offers.
+    assert.deepEqual(Object.keys(towns('39')), ['15000'])
+    // Only kept towns get a border.
+    const square = [[[[-72, 41], [-72, 42], [-71, 42], [-71, 41], [-72, 41]]]][0]
+    const files = buildBorders({
+      states: [], counties: [], zctas: [],
+      places: [{ row: { STATEFP: '25', GEOID: '2507000', NAMELSAD: 'Boston city' }, rings: square }],
+      cousubs: [{ row: { STATEFP: '25', GEOID: '2502507000', NAMELSAD: 'Boston city' }, rings: square }],
+      keep: townIds(index),
+    })
+    assert.deepEqual(Object.keys(files['25-towns.json']), ['2502507000'])
   })
 })

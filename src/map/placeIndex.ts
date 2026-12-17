@@ -8,7 +8,8 @@ import type { Outline } from './outlines'
  * Nothing typed leaves the browser: every lookup runs here.
  *
  * Ids: `state:SS`, `county:SSCCC`, `city:SSPPPPP` (state and place codes),
- * `zip:DDDDD`.
+ * `city:SSCCCSSSSS` (a town or township government: state, county and
+ * subdivision codes), `zip:DDDDD`.
  */
 export const PLACES_BASE = '/map/places'
 
@@ -25,6 +26,8 @@ export interface Place {
   lat: number
   /** The name as typed, plain (see plain()). */
   key: string
+  /** Which one, where a state has several of the name: "Mercer County", "Burlington County, township". */
+  note?: string
 }
 
 export interface PlaceIndex {
@@ -34,7 +37,7 @@ export interface PlaceIndex {
   byName: Map<string, Place[]>
 }
 
-type Row = [string, string, number, number, number]
+type Row = [string, string, number, number, number, string?]
 interface IndexFile { states: Record<string, { state: [string, string, number, number, number]; counties: Row[]; towns: Row[] }> }
 
 export const STATE_NAMES: Record<string, string> = {
@@ -80,7 +83,7 @@ export function buildPlaceIndex(file: IndexFile): PlaceIndex {
     const [name, , pop, lon, lat] = s.state
     all.push({ id: 'state:' + fips, kind: 'state', name, state: postal, pop, lon, lat, key: plain(name) })
     for (const [code, n, p, x, y] of s.counties) all.push({ id: 'county:' + fips + code, kind: 'county', name: n, state: postal, pop: p, lon: x, lat: y, key: plain(n) })
-    for (const [code, n, p, x, y] of s.towns) all.push({ id: 'city:' + fips + code, kind: 'town', name: n, state: postal, pop: p, lon: x, lat: y, key: plain(n) })
+    for (const [code, n, p, x, y, note] of s.towns) all.push({ id: 'city:' + fips + code, kind: 'town', name: n, state: postal, pop: p, lon: x, lat: y, key: plain(n), ...(note ? { note } : {}) })
   }
   const byId = new Map(all.map(p => [p.id, p]))
   const byName = new Map<string, Place[]>()
@@ -168,13 +171,15 @@ export function placeLabel(p: Place): string {
 
 /** True for the ids this file answers for. */
 export function isIndexId(id: string): boolean {
-  return /^(state:\d{2}|county:\d{5}|city:\d{7}|zip:\d{5})$/.test(id)
+  return /^(state:\d{2}|county:\d{5}|city:(\d{7}|\d{10})|zip:\d{5})$/.test(id)
 }
 
 // ─── Reading a place out of words ─────────────────────────────────────────
 
 const LEAD = new Set(['in', 'near', 'around', 'at', 'by', 'zip', 'from', 'of'])
 const MAX_WORDS = 5
+/** Words a town's name may carry or not: "Burlington Township", "South Kingstown town". */
+const TOWN_WORDS = new Set(['town', 'township', 'twp'])
 
 export interface PlaceMatch { place: Place; from: number; to: number }
 
@@ -228,9 +233,16 @@ export function findPlace(idx: PlaceIndex | null, words: readonly string[], fill
       if (!found) continue
       let to = from + n
       let choices = found
+      if (TOWN_WORDS.has(words[to])) {
+        // "Burlington Township": the township first, where the name has several.
+        const word = words[to] === 'twp' ? 'township' : words[to]
+        const kind = found.filter(p => p.kind === 'town' && p.note?.split(', ').pop() === word)
+        choices = kind.length ? [...kind, ...found.filter(p => !kind.includes(p))] : found
+        to++
+      }
       const tail = stateAt(words, to, filler)
       if (tail) {
-        const inState = found.filter(p => p.state === tail.postal && p.kind !== 'state')
+        const inState = choices.filter(p => p.state === tail.postal && p.kind !== 'state')
         // "Cleveland, Tennessee" is never the Cleveland in Ohio.
         if (!inState.length) continue
         choices = inState
@@ -258,11 +270,13 @@ export function suggestPlaces(idx: PlaceIndex | null, fragment: string, limit = 
     return Object.keys(file).filter(z => z.startsWith(text)).slice(0, limit).map(z => zipPlace(z)!).filter(Boolean)
   }
   if (!idx || text.length < 2) return []
+  // "burlington township", "south kingstown t": the name, its town word optional.
+  const town = text.match(/^(.+?) (to|tow|town|towns|townsh|townshi|township|tw|twp)$/)?.[1]
   // "cleveland oh": a name and the start of its state.
   const hits: Place[] = []
   for (const p of idx.all) {
     const name = p.key
-    if (name.startsWith(text)) { hits.push(p); continue }
+    if (name.startsWith(text) || (town && p.kind === 'town' && name === town)) { hits.push(p); continue }
     if (p.kind !== 'state' && text.startsWith(name + ' ')) {
       const rest = text.slice(name.length + 1)
       if (stateTails(p.state).some(t => t.startsWith(rest))) hits.push(p)
