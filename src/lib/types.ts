@@ -1715,6 +1715,11 @@ export interface ListLoadName {
   subspecialty?: string | null
   /** A heading read by its plain words ("Takes Medicaid?" as "Medicaid"). */
   read_as?: string | null
+  /** An insurance heading: the states of the rows that use it. */
+  states?: string[]
+  /** An insurance heading whose standard meaning differs between those states ("Medicaid"): how many states. It is
+   *  kept as written unless the person picks one state's plan for all ("state:NY") or each office's own ("each"). */
+  ask_state?: number
 }
 
 export interface ListLoadRow {
