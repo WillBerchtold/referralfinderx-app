@@ -1,0 +1,10 @@
+# What the web image's build (deploy/docker/Dockerfile) must not see.
+node_modules
+dist
+dist-demo
+.env
+.env.local
+.git
+.screens
+public/map/*.pmtiles
+map-data
