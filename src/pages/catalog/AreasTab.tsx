@@ -58,7 +58,8 @@ export default function AreasTab() {
   useEffect(() => {
     api
       .listPlaces()
-      .then((r) => setOptions(r.options.filter((o) => o.kind === 'town')))
+      // An area is made of Census towns; a town the clinic keeps as typed (`own:`) is not one.
+      .then((r) => setOptions(r.options.filter((o) => o.kind === 'town' && !o.id.startsWith('own:'))))
       .catch(() => setOptionsFailed(true))
   }, [])
 

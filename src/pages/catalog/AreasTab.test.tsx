@@ -40,6 +40,8 @@ const opt = (geoid: string, label: string, state = 'WI'): PlaceOption =>
 const OPTIONS: PlaceOption[] = [
   opt('5505500001', 'Alpha'), opt('5505500002', 'Bravo'), opt('5505500003', 'Charlie'), opt('5505500004', 'Delta'),
   { id: 'county:55101', kind: 'county', label: 'Racine County', state: 'WI', count: 6 },
+  // A town the clinic keeps as typed: never part of an area.
+  { id: 'own:9', kind: 'town', label: 'Echo Hollow', state: 'WI', count: 2, town_id: 9 },
 ]
 
 const mount = () => render(<MemoryRouter><AreasTab /></MemoryRouter>)
@@ -100,7 +102,7 @@ describe('AreasTab', () => {
     expect(screen.queryByLabelText('Area name')).not.toBeInTheDocument()
   })
 
-  it('offers towns only, not counties', async () => {
+  it('offers Census towns only: not counties, nor a town the clinic keeps as typed', async () => {
     mount()
     await screen.findByText('North Valley')
     fireEvent.click(screen.getByRole('button', { name: 'Add an area' }))
