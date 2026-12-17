@@ -3,9 +3,10 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { DecompressionStream, ReadableStream } from 'node:stream/web'
 import {
-  DAMAGED, OLD_XLS, PASSWORD, OTHER_KIND, SpreadsheetError, cellAt, decodeText, excelDate, numberText, readCsv,
-  readWorkbook, guessSeparator,
+  DAMAGED, OLD_XLS, PASSWORD, OTHER_KIND, SpreadsheetError, TOO_WIDE, cellAt, csvWorkbook, decodeText, excelDate,
+  numberText, readCsv, readWorkbook, guessSeparator,
 } from './spreadsheet'
+import { crc32 } from 'node:zlib'
 
 // The browser has both; the test page does not, so Node's own stand in.
 Object.assign(globalThis, { DecompressionStream, ReadableStream })
@@ -25,30 +26,33 @@ describe('a messy .xlsx made the way a clinic keeps one', () => {
       expect(book.kind).toBe('xlsx')
       expect(book.sheets.map((s) => s.name)).toEqual(['Referral Offices', 'Read me', 'Old list'])
       expect(book.sheets[2].hidden).toBe(true)
-      const rows = book.sheets[0].rows
+      const sheet = book.sheets[0]
+      // Each row by its number in the sheet: only rows that hold something are kept.
+      const rows = (n: number) => sheet.rows[sheet.rowNumbers!.indexOf(n + 1)]
       // The title row is merged across: its value fills the range.
-      expect(rows[0][0]).toBe('Eastside Example Health: Specialist Referral List')
-      expect(rows[0][13]).toBe('Eastside Example Health: Specialist Referral List')
+      expect(rows(0)[0]).toBe('Eastside Example Health: Specialist Referral List')
+      expect(rows(0)[13]).toBe('Eastside Example Health: Specialist Referral List')
       // A date cell reads as a date.
-      expect(rows[1][1]).toBe('2026-03-04')
-      expect(rows[3][0]).toBe('Practice Name')
-      const first = rows[4]
+      expect(rows(1)[1]).toBe('2026-03-04')
+      expect(rows(3)[0]).toBe('Practice Name')
+      const first = rows(4)
       expect(first[5]).toBe('02903') // a ZIP saved as a number with a 00000 format keeps its zero
       expect(first[6]).toBe('P: 401-555-0101  F: 401-555-0102')
       expect(first[7]).toBe('TRUE')
       // The merged town fills the rows under it.
-      expect(rows[5][4]).toBe('Providence, RI')
-      expect(rows[6][4]).toBe('Providence, RI')
+      expect(rows(5)[4]).toBe('Providence, RI')
+      expect(rows(6)[4]).toBe('Providence, RI')
       // A phone saved as a number reads as its digits, never "4.0155E+09".
-      expect(rows[5][6]).toBe('4015550103')
+      expect(rows(5)[6]).toBe('4015550103')
       // A formula reads as its saved value; a cell that only looks like a formula stays text.
-      expect(rows[6][0]).toBe('Mill River Eye Example')
-      expect(rows[6][2]).toBe('7 Demo Road') // an inline string
-      expect(rows[10][0]).toBe('=1+1')
-      // A blank row stays a blank row, so row numbers are the sheet's.
-      expect(rows[7].every((c) => c === '')).toBe(true)
+      expect(rows(6)[0]).toBe('Mill River Eye Example')
+      expect(rows(6)[2]).toBe('7 Demo Road') // an inline string
+      expect(rows(10)[0]).toBe('=1+1')
+      // A blank row is not kept, and the rows keep the sheet's numbers.
+      expect(sheet.rowNumbers).not.toContain(8)
+      expect(sheet.rowNumbers!.slice(0, 2)).toEqual([1, 2])
       // A ZIP saved as a plain number loses its zero here; the column's own reading puts it back.
-      expect(rows[8][5]).toBe('2910')
+      expect(rows(8)[5]).toBe('2910')
     })
   }
 
@@ -98,5 +102,82 @@ describe('cells', () => {
     expect(numberText('2903', { date: false, zeros: 5 })).toBe('02903')
     expect(numberText('4015550100')).toBe('4015550100')
     expect(numberText('0.1')).toBe('0.1')
+  })
+})
+
+// ── Workbooks made to hurt a reader ─────────────────────────────────────────
+
+/** A workbook of the given parts, stored without compression. */
+function workbook(parts: Record<string, string>): Uint8Array {
+  const enc = new TextEncoder()
+  const local: number[] = []
+  const central: number[] = []
+  const u16 = (n: number) => [n & 0xff, (n >> 8) & 0xff]
+  const u32 = (n: number) => [n & 0xff, (n >> 8) & 0xff, (n >> 16) & 0xff, (n >>> 24) & 0xff]
+  let count = 0
+  for (const [name, text] of Object.entries(parts)) {
+    const data = enc.encode(text)
+    const nameBytes = enc.encode(name)
+    const crc = crc32(data) >>> 0
+    const offset = local.length
+    local.push(...u32(0x04034b50), ...u16(20), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(crc),
+      ...u32(data.length), ...u32(data.length), ...u16(nameBytes.length), ...u16(0), ...nameBytes, ...data)
+    central.push(...u32(0x02014b50), ...u16(20), ...u16(20), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(crc),
+      ...u32(data.length), ...u32(data.length), ...u16(nameBytes.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0),
+      ...u32(0), ...u32(offset), ...nameBytes)
+    count += 1
+  }
+  const end = [...u32(0x06054b50), ...u16(0), ...u16(0), ...u16(count), ...u16(count), ...u32(central.length),
+    ...u32(local.length), ...u16(0)]
+  return new Uint8Array([...local, ...central, ...end])
+}
+
+const MAIN = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'
+const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'
+const bookOf = (sheetXml: string) => workbook({
+  '[Content_Types].xml': '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>',
+  'xl/workbook.xml': `<?xml version="1.0"?><workbook xmlns="${MAIN}" xmlns:r="${REL}"><sheets><sheet name="Offices" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+  'xl/_rels/workbook.xml.rels': `<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`,
+  'xl/worksheets/sheet1.xml': sheetXml,
+})
+const inline = (ref: string, text: string) => `<c r="${ref}" t="inlineStr"><is><t>${text}</t></is></c>`
+
+describe('a file made to freeze or flood the reader', () => {
+  it('a cell far out (XFD1048576) keeps only the rows and columns that hold something', async () => {
+    const xml = `<?xml version="1.0"?><worksheet xmlns="${MAIN}"><sheetData>`
+      + `<row r="1">${inline('A1', 'Name')}${inline('B1', 'Town')}</row>`
+      + `<row r="2">${inline('A2', 'Bay Example')}${inline('B2', 'Tampa')}</row>`
+      + `<row r="1048576">${inline('XFD1048576', 'far away')}</row></sheetData></worksheet>`
+    const started = performance.now()
+    const book = await readWorkbook(bookOf(xml), 'far.xlsx')
+    expect(performance.now() - started).toBeLessThan(1000)
+    const sheet = book.sheets[0]
+    expect(sheet.rows).toEqual([['Name', 'Town', ''], ['Bay Example', 'Tampa', ''], ['', '', 'far away']])
+    expect(sheet.rowNumbers).toEqual([1, 2, 1048576])
+  })
+
+  it('a merged range across the whole sheet is not filled cell by cell', async () => {
+    const xml = `<?xml version="1.0"?><worksheet xmlns="${MAIN}"><sheetData>`
+      + `<row r="1">${inline('A1', 'Name')}${inline('B1', 'Town')}</row></sheetData>`
+      + `<mergeCells count="1"><mergeCell ref="A1:XFD1048576"/></mergeCells></worksheet>`
+    const book = await readWorkbook(bookOf(xml), 'merged.xlsx')
+    expect(book.sheets[0].rows).toEqual([['Name', 'Town']])
+  })
+
+  it('a part that declares entities is refused before it is parsed', async () => {
+    const bomb = `<?xml version="1.0"?><!DOCTYPE w [<!ENTITY a "aaaaaaaaaa"><!ENTITY b "&a;&a;&a;&a;&a;&a;&a;&a;&a;&a;">`
+      + `<!ENTITY c "&b;&b;&b;&b;&b;&b;&b;&b;&b;&b;">]><worksheet xmlns="${MAIN}"><sheetData>`
+      + `<row r="1">${inline('A1', '&c;')}</row></sheetData></worksheet>`
+    expect(await refusal(bookOf(bomb), 'bomb.xlsx')).toBe(DAMAGED)
+  })
+
+  it('a very wide CSV line is refused in one sentence, and a wide one with few filled cells is read', () => {
+    const wide = `Name,Town${',x'.repeat(5000)}\nBay Example,Tampa\n`
+    expect(() => csvWorkbook(new TextEncoder().encode(wide), 'wide')).toThrow(TOO_WIDE)
+    const sparse = `Name,Town${','.repeat(200_000)}\nBay Example,Tampa\n`
+    const started = performance.now()
+    const book = csvWorkbook(new TextEncoder().encode(sparse), 'sparse')
+    expect(performance.now() - started).toBeLessThan(1000)
+    expect(book.sheets[0].rows).toEqual([['Name', 'Town'], ['Bay Example', 'Tampa']])
   })
 })

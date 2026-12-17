@@ -6,7 +6,10 @@
  *   `DecompressionStream`, the unzipped size capped (`MAX_UNZIPPED_BYTES`). Every sheet is read: shared and inline
  *   strings, numbers (a number shown with a zero-padded format keeps its zeros, so a ZIP saved as a number reads
  *   "02906"), dates as YYYY-MM-DD, booleans, a formula's saved value (never the formula), and merged cells (the
- *   top-left value fills the range). Sheets are offered fullest first.
+ *   top-left value fills the range). Sheets are offered fullest first. A part that declares a document type
+ *   (entities) is refused before it is parsed.
+ * - Only the rows and columns that hold something are kept, each row with its own number: a cell far out
+ *   (XFD1048576) or one very wide line never builds a grid of empty cells (`MAX_SHEET_ROWS`, `MAX_SHEET_COLUMNS`).
  * - `.csv` (or tab-separated text): UTF-8, UTF-16 with its byte-order mark, else Windows-1252; comma, semicolon or
  *   tab, whichever the first lines use; quoted cells with line breaks and doubled quotes.
  * - An old `.xls`, a password-protected file, or a damaged one gets one plain sentence saying what to do.
@@ -14,8 +17,12 @@
 
 export interface Sheet {
   name: string
-  /** Rows of cells as text, every row as long as the widest; row i is the sheet's row i + 1. */
+  /** Rows of cells as text, every row as long as the widest. Only rows and columns that hold something are kept. */
   rows: string[][]
+  /** The sheet's own number of each row (row i is the sheet's row `rowNumbers[i]`); without it, row i + 1. */
+  rowNumbers?: number[]
+  /** For rows read from several sheets together: the sheet and row each came from. */
+  origin?: { sheet: string; row: number }[]
   /** Non-blank cells: the sheets are offered fullest first. */
   filled: number
   hidden: boolean
@@ -47,6 +54,14 @@ export const OTHER_KIND =
   'Choose an Excel workbook (.xlsx) or a CSV file. If your spreadsheet is in another program, save it as one of ' +
   'those first.'
 export const EMPTY = 'This spreadsheet has no rows to read.'
+export const TOO_WIDE =
+  'This sheet has more filled columns than a list of offices needs. Save only the columns of offices, then choose ' +
+  'that file.'
+
+/** The most filled rows and columns a sheet is read with: a cell far out (XFD1048576) or one very wide line never
+ *  makes the tab build a grid of empty cells. */
+export const MAX_SHEET_ROWS = 50_000
+export const MAX_SHEET_COLUMNS = 300
 
 // ── CSV ─────────────────────────────────────────────────────────────────────
 
@@ -131,23 +146,47 @@ export function readCsv(text: string, separator = ','): string[][] {
   return out
 }
 
-function squared(rows: string[][]): { rows: string[][]; filled: number } {
-  const width = rows.reduce((w, r) => Math.max(w, r.length), 0)
+/** Filled cells by row and column (from 0), as a sheet's grid is built: only cells that hold something. */
+type Cells = Map<number, Map<number, string>>
+
+/**
+ * The grid of the rows and columns that hold something, each row as long as the widest, with each row's own
+ * number. A sheet with more filled rows or columns than a list needs is refused in one sentence.
+ */
+function compact(cells: Cells): { rows: string[][]; rowNumbers: number[]; filled: number } {
+  const used = [...cells.keys()].filter((r) => (cells.get(r)?.size ?? 0) > 0).sort((a, b) => a - b)
+  if (used.length > MAX_SHEET_ROWS) throw new SpreadsheetError(TOO_BIG)
+  const columns = new Set<number>()
+  for (const r of used) {
+    for (const c of cells.get(r)!.keys()) {
+      columns.add(c)
+      if (columns.size > MAX_SHEET_COLUMNS) throw new SpreadsheetError(TOO_WIDE)
+    }
+  }
+  const order = [...columns].sort((a, b) => a - b)
   let filled = 0
-  const out = rows.map((r) => {
-    const full = r.slice()
-    while (full.length < width) full.push('')
-    for (const c of full) if (c.trim() !== '') filled += 1
-    return full
+  const rows = used.map((r) => {
+    const row = cells.get(r)!
+    filled += row.size
+    return order.map((c) => row.get(c) ?? '')
   })
-  return { rows: out, filled }
+  return { rows, rowNumbers: used.map((r) => r + 1), filled }
+}
+
+function put(cells: Cells, r: number, c: number, text: string) {
+  if (text.trim() === '') return
+  let row = cells.get(r)
+  if (!row) cells.set(r, (row = new Map()))
+  row.set(c, text)
 }
 
 export function csvWorkbook(bytes: Uint8Array, name = 'Sheet'): Workbook {
   const text = decodeText(bytes)
-  const { rows, filled } = squared(readCsv(text, guessSeparator(text)))
+  const cells: Cells = new Map()
+  readCsv(text, guessSeparator(text)).forEach((r, i) => r.forEach((c, j) => put(cells, i, j, c)))
+  const { rows, rowNumbers, filled } = compact(cells)
   if (filled === 0) throw new SpreadsheetError(EMPTY)
-  return { kind: 'csv', sheets: [{ name, rows, filled, hidden: false }] }
+  return { kind: 'csv', sheets: [{ name, rows, rowNumbers, filled, hidden: false }] }
 }
 
 // ── The zip ─────────────────────────────────────────────────────────────────
@@ -263,6 +302,9 @@ class Zip {
 // ── The workbook's XML ──────────────────────────────────────────────────────
 
 function parseXml(text: string): Document {
+  // A workbook's parts never declare a document type; one that does (entities that expand to gigabytes) is refused
+  // before it is parsed.
+  if (/<!DOCTYPE|<!ENTITY/i.test(text)) throw new SpreadsheetError(DAMAGED)
   const doc = new DOMParser().parseFromString(text, 'application/xml')
   if (doc.getElementsByTagName('parsererror').length > 0) throw new SpreadsheetError(DAMAGED)
   return doc
@@ -338,10 +380,12 @@ async function readSheet(zip: Zip, path: string, shared: string[], styles: Numbe
   const xml = await zip.text(path)
   if (xml === null) throw new SpreadsheetError(DAMAGED)
   const doc = parseXml(xml)
-  const grid: string[][] = []
+  const cells: Cells = new Map()
+  let last = -1
   for (const row of all(doc, 'row')) {
-    const r = Number(row.getAttribute('r') ?? grid.length + 1) - 1
-    if (r < 0 || r > 1_048_575) continue
+    const r = row.getAttribute('r') ? Number(row.getAttribute('r')) - 1 : last + 1
+    last = r
+    if (!(r >= 0 && r <= 1_048_575)) continue
     let next = 0
     for (const c of kids(row, 'c')) {
       const ref = c.getAttribute('r')
@@ -357,26 +401,23 @@ async function readSheet(zip: Zip, path: string, shared: string[], styles: Numbe
       else if (type === 'b') text = v === '1' ? 'TRUE' : v === '0' ? 'FALSE' : ''
       else if (type === 'e') text = ''
       else if (v !== '') text = numberText(v, styles[Number(c.getAttribute('s') ?? 0)], from1904)
-      if (text === '') continue
-      while (grid.length <= r) grid.push([])
-      grid[r][col] = text
+      put(cells, r, col, text)
     }
   }
-  // Merged cells: the top-left value fills the range.
+  // Merged cells: the top-left value fills the range (a range of at most 200,000 cells).
   for (const m of all(doc, 'mergeCell')) {
     const [a, b] = (m.getAttribute('ref') ?? '').split(':')
     if (!a || !b) continue
     const [r1, c1] = cellAt(a)
     const [r2, c2] = cellAt(b)
     if (r1 < 0 || r2 < r1 || c2 < c1 || (r2 - r1 + 1) * (c2 - c1 + 1) > 200_000) continue
-    const value = grid[r1]?.[c1] ?? ''
+    const value = cells.get(r1)?.get(c1) ?? ''
     if (!value) continue
     for (let r = r1; r <= r2; r += 1) {
-      while (grid.length <= r) grid.push([])
-      for (let c = c1; c <= c2; c += 1) if (!grid[r][c]) grid[r][c] = value
+      for (let c = c1; c <= c2; c += 1) if (!cells.get(r)?.get(c)) put(cells, r, c, value)
     }
   }
-  return squared(grid.map((row) => Array.from(row, (x) => x ?? '')))
+  return compact(cells)
 }
 
 function resolve(target: string): string {
@@ -408,8 +449,8 @@ export async function xlsxWorkbook(bytes: Uint8Array): Promise<Workbook> {
     if (!target || !/worksheet/i.test(target) && !/sheet/i.test(target)) continue
     const path = resolve(target)
     if (!zip.has(path)) continue
-    const { rows, filled } = await readSheet(zip, path, shared, styles, from1904)
-    sheets.push({ name: s.getAttribute('name') ?? `Sheet ${sheets.length + 1}`, rows, filled,
+    const { rows, rowNumbers, filled } = await readSheet(zip, path, shared, styles, from1904)
+    sheets.push({ name: s.getAttribute('name') ?? `Sheet ${sheets.length + 1}`, rows, rowNumbers, filled,
       hidden: (s.getAttribute('state') ?? 'visible') !== 'visible' })
   }
   if (!sheets.some((s) => s.filled > 0)) throw new SpreadsheetError(EMPTY)
