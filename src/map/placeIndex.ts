@@ -322,6 +322,11 @@ export async function loadBorder(id: string, fetcher: typeof fetch = fetch): Pro
   const [kind, code] = id.split(':')
   if (!code) return null
   if (kind === 'zip') return ((await borderFile(`zip-${code.slice(0, 3)}.json`, fetcher)) as Record<string, Outline> | null)?.[code] ?? null
+  if (kind === 'town') {
+    // The directory's own town id, state + county + code: a town government by all of it, a city without its county.
+    const towns = (await borderFile(`${code.slice(0, 2)}-towns.json`, fetcher)) as Record<string, Outline> | null
+    return towns?.[code] ?? towns?.[code.slice(0, 2) + code.slice(5)] ?? null
+  }
   if (kind === 'city') return ((await borderFile(`${code.slice(0, 2)}-towns.json`, fetcher)) as Record<string, Outline> | null)?.[code] ?? null
   const file = await borderFile(`${code.slice(0, 2)}.json`, fetcher) as { state?: Outline; counties?: Record<string, Outline> } | null
   if (kind === 'state') return file?.state ?? null

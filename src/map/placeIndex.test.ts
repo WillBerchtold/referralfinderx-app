@@ -106,6 +106,8 @@ describe('the U.S. place index', () => {
     expect((await loadBorder('state:39', f))?.name).toBe('Ohio')
     expect((await loadBorder('county:39035', f))?.name).toBe('Cuyahoga County')
     expect((await loadBorder('city:3916000', f))?.name).toBe('Cleveland')
+    // The directory's own town id, with its county in it.
+    expect((await loadBorder('town:3903516000', f))?.name).toBe('Cleveland')
     expect(fetcher.mock.calls.map(c => c[0])).toEqual(['/map/places/index.json', '/map/places/borders/39.json', '/map/places/borders/39-towns.json'])
   })
 })

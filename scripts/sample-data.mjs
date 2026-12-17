@@ -94,7 +94,7 @@ export const MORE_TOWNS = [
   { town: 'Birmingham', state: 'AL', county: 'Jefferson County', county_fips: '01073', geoid: '0107307000', area: '205' },
   { town: 'Anchorage', state: 'AK', county: 'Anchorage Municipality', county_fips: '02020', geoid: '0202003000', area: '907' },
   { town: 'Little Rock', state: 'AR', county: 'Pulaski County', county_fips: '05119', geoid: '0511941000', area: '501' },
-  { town: 'Hartford', state: 'CT', county: 'Capitol Planning Region', county_fips: '09110', geoid: '0911037000', area: '860' },
+  { town: 'Hartford', state: 'CT', county: 'Capitol Planning Region', county_fips: '09110', geoid: '0911037070', area: '860' },
   { town: 'Wilmington', state: 'DE', county: 'New Castle County', county_fips: '10003', geoid: '1000377580', area: '302' },
   { town: 'Washington', state: 'DC', county: 'District of Columbia', county_fips: '11001', geoid: '1100150000', area: '202' },
   { town: 'Miami', state: 'FL', county: 'Miami-Dade County', county_fips: '12086', geoid: '1208645000', area: '305' },

@@ -24,7 +24,7 @@ export function useOutline(map: Pick<MapLibreMap, 'getSource'>, ids: readonly st
     loadOutlines().then(async file => {
       // Any border the sample's file lacks comes from its state's or ZIP prefix's file.
       const more: Record<string, Outline> = {}
-      await Promise.all(ids.filter(id => isIndexId(id) && !(file && outlineOf(file, id))).map(async id => {
+      await Promise.all(ids.filter(id => (isIndexId(id) || id.startsWith('town:')) && !(file && outlineOf(file, id))).map(async id => {
         const found = await loadBorder(id)
         if (found) more[id] = found
       }))
