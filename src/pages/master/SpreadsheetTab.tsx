@@ -5,7 +5,7 @@ import type { ListImportState, ListLoadBody, ListLoadName, ListLoadResult, Stand
 import { SpreadsheetError, readWorkbook, type Workbook } from '../../lib/spreadsheet'
 import {
   FIELD_LABEL, FIELD_ORDER, FORMAT_LABEL, MANY, MAX_BODY_BYTES, STATE_NAMES, buildList, findHeader, jsonBytes, leftOutCsv,
-  looksLikePatientInformation, readColumns, rowWords, sampleCsv, type Column, type Field, type Note,
+  looksLikePatientInformation, readColumns, tagWords, rowWords, sampleCsv, type Column, type Field, type Note,
 } from '../../lib/listColumns'
 import Button from '../../ui/Button'
 import Alert from '../../ui/Alert'
@@ -51,9 +51,10 @@ const LINES = [
 type Line = (typeof LINES)[number]['value']
 
 const KIND_LABEL: Record<ListLoadName['kind'], string> = {
-  town: 'Town', specialty: 'Specialty', subspecialty: 'Subspecialty', insurance: 'Insurance',
+  town: 'Town', specialty: 'Specialty', subspecialty: 'Subspecialty', tag: 'Tag', insurance: 'Insurance',
 }
-const nameKey = (n: { kind: string; state?: string; typed: string }) => `${n.kind}|${n.state ?? ''}|${n.typed}`
+const nameKey = (n: { kind: string; state?: string; county?: string; typed: string }) =>
+  `${n.kind}|${n.state ?? ''}|${n.county ?? ''}|${n.typed}`
 const KEEP = 'keep'
 
 /** The cells shown beside a column: a cell that looks like patient information is never shown. */
@@ -91,7 +92,7 @@ function Tidied({ names, formats, answers, askLines, lineChoice, busy, onAnswer,
         {changed.map((n) => {
           const key = nameKey(n)
           const value = answers[key] ?? ''
-          const where = n.kind === 'town' ? `, ${n.state}` : ''
+          const where = n.kind === 'town' ? `${n.county ? ` (${n.county})` : ''}, ${n.state}` : ''
           return (
             <li key={key} className={row}>
               <div className="min-w-0">
@@ -188,6 +189,7 @@ export default function SpreadsheetTab() {
   // column headed by an insurer alone, the lines it covers ([]: not sure).
   const [answers, setAnswers] = useState<Record<string, string>>({})
   const [lineChoice, setLineChoice] = useState<Record<string, Line[]>>({})
+  const [knownTags, setKnownTags] = useState<ReadonlySet<string>>(new Set())
   const [showColumns, setShowColumns] = useState(false)
   const [startOffices, setStartOffices] = useState(0)
   const [reading, setReading] = useState(false)
@@ -208,6 +210,11 @@ export default function SpreadsheetTab() {
       })
       .catch((e) => setInfoError(e instanceof Error ? e.message : 'Could not load. Try again.'))
     api.listInsurancePlans().then((p) => setPlans(p as StandardPlan[])).catch(() => setPlans([]))
+    // The standard tags, so a Y/N column headed by one ("Sleep Study") is read as that tag, not as a plan.
+    Promise.resolve().then(() => api.listStandardList())
+      .then((rows) => setKnownTags(tagWords(rows.filter((r) => r.kind !== 'specialty')
+        .flatMap((r) => [r.name, ...(r.abbreviation ? [r.abbreviation] : []), ...(r.also ?? [])]))))
+      .catch(() => setKnownTags(new Set()))
   }, [])
 
   // Each step's heading takes focus, so a keyboard or screen-reader user starts at the top of the new step.
@@ -223,7 +230,7 @@ export default function SpreadsheetTab() {
   const openSheet = (wb: Workbook, at: number, header?: number) => {
     const r = wb.sheets[at].rows
     const h = header ?? findHeader(r)
-    const cols = readColumns(r, h)
+    const cols = readColumns(r, h, knownTags)
     setSheetAt(at)
     setHeaderRow(h)
     setColumns(cols)
@@ -286,8 +293,9 @@ export default function SpreadsheetTab() {
         return kind === 'plan' ? { column: name, plan_id: Number(id) } : { column: name, lines: givenLines[name] ?? [] }
       }),
       answers: Object.entries(given).map(([key, choice]) => {
-        const [kind, state, ...typed] = key.split('|')
-        return { kind: kind as 'town' | 'specialty' | 'subspecialty', state, typed: typed.join('|'), choice }
+        const [kind, state, county, ...typed] = key.split('|')
+        return { kind: kind as NonNullable<ListLoadBody['answers']>[number]['kind'], state,
+          ...(county ? { county } : {}), typed: typed.join('|'), choice }
       }),
     }
   }

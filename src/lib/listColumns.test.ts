@@ -172,3 +172,43 @@ describe('Cells written another way', () => {
     expect(list.formats.postal).toEqual({ count: 1, from: '432151234', to: '43215-1234' })
   })
 })
+
+describe('Tags and county', () => {
+  const KNOWN = new Set(['sleep study', 'vasectomy', 'mohs surgery'])
+  const sheet = [
+    ['Office', 'Town', 'State', 'County', 'Tags', 'Sleep Study', 'Vasectomy', 'Harbor Example Plan'],
+    ['Bay Sleep Example', 'Hamilton', 'NJ', 'Mercer County', 'Night clinic; EMG', 'Y', 'N', 'Y'],
+    ['Bay Skin Example', 'Hamilton', 'NJ', 'Atlantic', '', 'no', 'yes', 'N'],
+    ['Bay Feet Example', 'Hamilton', 'NJ', '', 'Mohs surgery, EMG', '', '', ''],
+  ]
+
+  it('reads a Tags column, a County column, and Y/N columns headed by a known tag', () => {
+    const cols = readColumns(sheet, 0, KNOWN)
+    expect(cols.map((c) => c.field)).toEqual(['name', 'town', 'state', 'county', 'tags', 'tagYN', 'tagYN', 'insurer'])
+    // Without the standard list, a Y/N column is read as an insurance plan, as before.
+    expect(readColumns(sheet, 0).map((c) => c.field).slice(5)).toEqual(['insurer', 'insurer', 'insurer'])
+    expect(guessField('Procedures offered', ['Vasectomy; Mohs surgery'])).toBe('tags')
+    expect(guessField('Keywords', ['EMG'])).toBe('tags')
+    expect(guessField('County', ['Kent'])).toBe('county')
+  })
+
+  it('sends one tags cell per row: the Tags cell, then each Y/N heading marked yes', () => {
+    const built = buildList(sheet, 0, readColumns(sheet, 0, KNOWN))
+    const at = (name: string) => built.columns.indexOf(name)
+    expect(built.columns).toContain('tags')
+    expect(built.columns).toContain('county')
+    expect(built.columns.filter((c) => c.startsWith('insurer:'))).toEqual(['insurer:Harbor Example Plan'])
+    expect(built.rows.map((r) => r[at('tags')])).toEqual([
+      'Night clinic; EMG; Sleep Study', 'Vasectomy', 'Mohs surgery, EMG',
+    ])
+    expect(built.rows.map((r) => r[at('county')])).toEqual(['Mercer County', 'Atlantic', ''])
+  })
+
+  it('a tags cell may hold up to 1,000 characters', () => {
+    const long = Array.from({ length: 40 }, (_, i) => `Example tag ${i}`).join('; ')
+    const ok = buildList([['Office', 'Tags'], ['Bay Example', long]], 0, readColumns([['Office', 'Tags'], ['Bay Example', long]], 0))
+    expect(ok.skipped).toEqual([])
+    const tooLong = [['Office', 'Tags'], ['Bay Example', 'x'.repeat(1001)]]
+    expect(buildList(tooLong, 0, readColumns(tooLong, 0)).skipped[0].reason).toMatch(/1,000/)
+  })
+})

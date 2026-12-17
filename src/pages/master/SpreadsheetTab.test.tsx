@@ -1,5 +1,5 @@
 import { MemoryRouter } from 'react-router-dom'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -17,6 +17,7 @@ Object.assign(globalThis, { DecompressionStream, ReadableStream })
 
 const h = vi.hoisted(() => ({
   listImportState: vi.fn(), previewList: vi.fn(), applyList: vi.fn(), listInsurancePlans: vi.fn(), listInsurers: vi.fn(),
+  listStandardList: vi.fn(),
 }))
 vi.mock('../../lib/api', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../lib/api')>()
@@ -39,6 +40,10 @@ beforeEach(() => {
   h.listImportState.mockResolvedValue({ offices: 0, can_load: true, towns_loaded: true, states: ['RI'] })
   h.listInsurancePlans.mockResolvedValue([{ id: 7, name: 'Example Health Plan', sort_order: 0, insurer: 'Example Health', line: 'commercial', ref_id: null, hidden: false, from_list: false }])
   h.listInsurers.mockResolvedValue([])
+  h.listStandardList.mockResolvedValue([
+    { key: 'cardiology', name: 'Cardiology', kind: 'specialty', abbreviation: '', on_list: false },
+    { key: 'sleep-study', name: 'Sleep Study', kind: 'test', abbreviation: '', on_list: false },
+  ])
   h.previewList.mockResolvedValue(result())
   h.applyList.mockResolvedValue(result({ added: 2, applied: true, snapshot_id: 's1' }))
 })
@@ -66,6 +71,9 @@ function pick(el: HTMLElement, option: string) {
 async function chooseFile(content: BlobPart, name: string) {
   render(<MemoryRouter><SpreadsheetTab /></MemoryRouter>)
   const button = await screen.findByRole('button', { name: 'Choose a spreadsheet' })
+  // The standard tags arrive with the screen, before a person picks a file.
+  await waitFor(() => expect(h.listStandardList).toHaveBeenCalled())
+  await act(async () => { await Promise.resolve() })
   const input = document.querySelector('input[type="file"]') as HTMLInputElement
   expect(button).toBeInTheDocument()
   fireEvent.change(input, { target: { files: [new File([content], name)] } })
@@ -205,6 +213,29 @@ describe('Load a spreadsheet', () => {
     expect(sent.columns).toEqual(['name', 'town', 'state', 'insurer:Glimmer Health', 'insurer:Medicaid', 'insurer:Tarn Mutual'])
     expect(sent.rows).toEqual([['Harbor Example', 'Providence', 'RI', 'Y', 'Y', ''], ['Bay Example', 'Warwick', 'RI', '', '', 'Y']])
     expect(sent.plans?.map((p) => p.column)).toEqual(['Glimmer Health', 'Medicaid', 'Tarn Mutual'])
+  })
+
+  it('sends a Tags column and a Y/N column headed by a standard tag as one tags cell, and a tag answer', async () => {
+    h.previewList.mockResolvedValue(result({
+      look: [], already: [], names: [
+        { kind: 'tag', typed: 'Acupunture', state: '', offices: 1, outcome: 'suggest', standard: null, chosen: null,
+          suggestions: [{ value: 'Acupuncture', label: 'Acupuncture' }] },
+      ],
+    }))
+    await chooseFile(
+      `Name,Town,County,State,Tags,Sleep Study,Example Health Plan\nHarbor Example,Hamilton,Mercer,NJ,Acupunture,Y,Y\nBay Example,Warwick,,RI,,N,N\n`,
+      'offices.csv')
+    fireEvent.click(await screen.findByRole('button', { name: 'Review' }))
+    await waitFor(() => expect(h.previewList).toHaveBeenCalled())
+    const sent: ListLoadBody = h.previewList.mock.calls[0][0]
+    expect(sent.columns).toEqual(['name', 'tags', 'county', 'town', 'state', 'insurer:Example Health Plan'])
+    expect(sent.rows).toEqual([['Harbor Example', 'Acupunture; Sleep Study', 'Mercer', 'Hamilton', 'NJ', 'Y'],
+      ['Bay Example', '', '', 'Warwick', 'RI', 'N']])
+    const tidied = await screen.findByRole('region', { name: 'How your values were read' })
+    expect(within(tidied).getByText(/^Acupunture\s*$/).textContent).toBe('TagAcupunture')
+    pick(within(tidied).getByRole('combobox', { name: 'Acupunture: use' }), 'Use Acupuncture')
+    await waitFor(() => expect(h.previewList).toHaveBeenCalledTimes(2))
+    expect(h.previewList.mock.calls[1][0].answers).toEqual([{ kind: 'tag', state: '', typed: 'Acupunture', choice: 'Acupuncture' }])
   })
 
   it('shows what was read another way, one answer per value, and sends the answer', async () => {

@@ -5,7 +5,8 @@
  * - `findHeader` finds the row that names the columns (title rows above it are skipped).
  * - `guessField` reads each column's name (and, for an address or a town, its cells) as the field it fills.
  * - `buildList` splits what the common spreadsheet puts in one cell (a whole address, "City, ST", a phone and a
- *   fax), keeps a ZIP's leading zeros, reads Y/N insurance cells, and runs the patient-information check on every
+ *   fax), keeps a ZIP's leading zeros, reads Y/N insurance cells, joins a row's tags (a Tags cell, and the heading
+ *   of each Y/N column headed by a known tag where the row says yes), and runs the patient-information check on every
  *   cell it would send, naming rows only. Rows it cannot send say why, by their row in the file.
  * - `leftOutCsv` is the rows that were not added, with the reason beside each, ready to fix and load again.
  */
@@ -13,6 +14,8 @@ import { detectSensitive } from './sensitiveData'
 
 export const MAX_ROWS = 5000
 export const MAX_CELL = 200
+/** A tags cell holds several names. */
+export const MAX_TAGS_CELL = 1000
 export const MAX_INSURER_NAME = 120
 /** The API's request limit, less room for the rest of the body. */
 export const MAX_BODY_BYTES = 1_000_000 - 20_000
@@ -20,7 +23,7 @@ export const MAX_BODY_BYTES = 1_000_000 - 20_000
 export type Field =
   | 'skip' | 'name' | 'specialty' | 'subspecialty' | 'town' | 'state' | 'townState' | 'address' | 'street'
   | 'street2' | 'postal' | 'phone' | 'fax' | 'phoneFax' | 'website' | 'newPatients' | 'children' | 'spanish'
-  | 'insurer' | 'insuranceList'
+  | 'insurer' | 'insuranceList' | 'tags' | 'tagYN' | 'county'
 
 /** The choices beside each column, in the order the menu lists them. */
 export const FIELD_LABEL: Record<Field, string> = {
@@ -28,12 +31,15 @@ export const FIELD_LABEL: Record<Field, string> = {
   name: 'Office name',
   specialty: 'Specialty',
   subspecialty: 'Subspecialty',
+  tags: 'Tags (services, procedures, conditions, tests), listed in one cell',
+  tagYN: 'A tag (Y or N): the column heading is the tag',
   address: 'Full address (street, town, state, ZIP)',
   street: 'Street',
   street2: 'Street, second line (suite)',
   townState: 'Town and state ("Providence, RI")',
   town: 'Town',
   state: 'State',
+  county: 'County',
   postal: 'ZIP code',
   phone: 'Phone',
   fax: 'Fax',
@@ -48,7 +54,7 @@ export const FIELD_LABEL: Record<Field, string> = {
 export const FIELD_ORDER = Object.keys(FIELD_LABEL) as Field[]
 
 /** Fields a spreadsheet can fill once; `skip` and `insurer` can be chosen for any number of columns. */
-export const MANY: ReadonlySet<Field> = new Set(['skip', 'insurer'])
+export const MANY: ReadonlySet<Field> = new Set(['skip', 'insurer', 'tagYN'])
 
 export const NOTES_REASON = 'Notes are never loaded: they can hold patient information.'
 
@@ -72,6 +78,9 @@ alias('name', 'name', 'office', 'office name', 'practice', 'practice name', 'pro
 alias('specialty', 'specialty', 'speciality', 'specialties', 'specialty type', 'department', 'dept', 'service',
   'services', 'type', 'provider type', 'office type', 'category', 'specialty area')
 alias('subspecialty', 'subspecialty', 'sub specialty', 'subspecialties', 'focus', 'sub type', 'subtype')
+alias('tags', 'tags', 'tag', 'keywords', 'key words', 'procedures', 'procedures offered', 'conditions',
+  'conditions treated', 'tests', 'tests offered', 'services offered', 'special services', 'other services')
+alias('county', 'county', 'county name', 'parish', 'borough')
 alias('town', 'town', 'city', 'municipality', 'city town', 'town city', 'locality')
 alias('state', 'state', 'st', 'state code', 'province', 'state province')
 alias('townState', 'city state', 'town state', 'city st', 'city and state', 'town and state', 'location')
@@ -197,7 +206,7 @@ const share = (cells: string[], test: (c: string) => boolean) => {
 
 /** The field a column fills: its header, then its cells for a column that holds more than its name says (an
  *  address column holding whole addresses, a town column holding "City, ST"), or an unnamed Y/N column. */
-export function guessField(header: string, cells: string[]): Field {
+export function guessField(header: string, cells: string[], knownTags?: ReadonlySet<string>): Field {
   const byName = fieldOfHeader(header)
   if (header.trim() && isNotesColumn(header)) return 'skip'
   if (byName === 'street' || byName === 'address') {
@@ -214,13 +223,21 @@ export function guessField(header: string, cells: string[]): Field {
   // "Insurance", "Plans accepted": a list of names in each cell ("Aetna; Medicaid"), unless it holds Y and N.
   if (/\b(insurances?|plans?|payers?|carriers?)\b/i.test(header) && filled.length > 0
       && !filled.every((c) => { const m = insurerMark(c); return m !== null && m !== '' })) return 'insuranceList'
-  if (header.trim() && header.trim().length <= MAX_INSURER_NAME && filled.length > 0
-      && filled.every((c) => { const m = insurerMark(c); return m !== null && m !== '' })) return 'insurer'
+  const yesNo = filled.length > 0 && filled.every((c) => { const m = insurerMark(c); return m !== null && m !== '' })
+  // A Y/N column headed by a standard tag ("Sleep Study") marks the offices with that tag.
+  if (yesNo && knownTags?.has(words(header))) return 'tagYN'
+  if (header.trim() && header.trim().length <= MAX_INSURER_NAME && yesNo) return 'insurer'
   return 'skip'
 }
 
-/** The columns of a sheet under its header row, each with its guess and samples. */
-export function readColumns(rows: string[][], headerRow: number): Column[] {
+/** The standard tag names, as `guessField` compares a heading with them. */
+export function tagWords(names: readonly string[]): Set<string> {
+  return new Set(names.map(words).filter(Boolean))
+}
+
+/** The columns of a sheet under its header row, each with its guess and samples. `knownTags` (from `tagWords`) lets
+ *  a Y/N column headed by a standard tag be read as that tag. */
+export function readColumns(rows: string[][], headerRow: number, knownTags?: ReadonlySet<string>): Column[] {
   const header = rows[headerRow] ?? []
   const data = rows.slice(headerRow + 1)
   const used = new Set<Field>()
@@ -229,7 +246,7 @@ export function readColumns(rows: string[][], headerRow: number): Column[] {
     // Three different values, so a column of one town repeated still shows what else it holds.
     const samples = [...new Set(cells.map((c) => c.trim()).filter(Boolean))].slice(0, 3)
     if (h.trim() && isNotesColumn(h)) return { index, header: h.trim(), samples, field: 'skip' as Field, locked: NOTES_REASON }
-    let field = guessField(h, cells)
+    let field = guessField(h, cells, knownTags)
     if (!MANY.has(field) && used.has(field)) field = 'skip'
     used.add(field)
     return { index, header: h.trim() || `Column ${index + 1}`, samples, field }
@@ -376,6 +393,8 @@ export function buildList(rows: string[][], headerRow: number, columns: Column[]
   want('name', has('name'))
   want('specialty', has('specialty'))
   want('subspecialty', has('subspecialty'))
+  want('tags', has('tags') || has('tagYN'))
+  want('county', has('county'))
   want('street', has('street') || has('street2') || has('address'))
   want('town', has('town') || has('townState') || has('address'))
   want('state', has('state') || has('townState') || has('address'))
@@ -446,6 +465,7 @@ export function buildList(rows: string[][], headerRow: number, columns: Column[]
       if (k >= 0 && value && !row[k]) row[k] = value
     }
     const notes: string[] = []
+    const tags: string[] = []
     let skip = ''
     for (const c of chosen) {
       const v = cell(c)
@@ -454,6 +474,9 @@ export function buildList(rows: string[][], headerRow: number, columns: Column[]
         case 'name': set('name', v); break
         case 'specialty': set('specialty', v); break
         case 'subspecialty': set('subspecialty', v); break
+        case 'county': set('county', v); break
+        case 'tags': tags.push(v); break
+        case 'tagYN': if (insurerMark(v) === 'Y') tags.push(c.header.replace(/\s+/g, ' ').trim()); break
         case 'town': set('town', v); break
         case 'state': tidy('state', v, stateCode(v)); set('state', stateCode(v) || v); break
         case 'website': set('website', v); break
@@ -533,9 +556,11 @@ export function buildList(rows: string[][], headerRow: number, columns: Column[]
         }
       }
     }
-    for (const v of row) {
-      if (v.length > MAX_CELL) skip = `A cell is longer than ${MAX_CELL} characters.`
-    }
+    if (tags.length) row[at('tags')] = tags.join('; ')
+    row.forEach((v, k) => {
+      const cap = out[k] === 'tags' ? MAX_TAGS_CELL : MAX_CELL
+      if (v.length > cap) skip = `A cell is longer than ${cap.toLocaleString('en-US')} characters.`
+    })
     if (row.some(looksLikePatientInformation)) built.patientRows.push(fileRow)
     if (skip) {
       built.skipped.push({ row: fileRow, reason: skip })

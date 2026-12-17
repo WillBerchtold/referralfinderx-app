@@ -1616,14 +1616,16 @@ export interface ListLoadBody {
    *  heading, one per line when the person said which lines a column headed by an insurer alone covers. */
   plans?: { column: string; plan_id?: number; ref_id?: string; lines?: ('commercial' | 'medicaid' | 'medicare' | 'duals')[] }[]
   /** The person's answers in the review: "keep", or one of a value's suggestions. One covers every row. */
-  answers?: { kind: 'town' | 'specialty' | 'subspecialty'; typed: string; state?: string; choice: string }[]
+  answers?: { kind: 'town' | 'specialty' | 'subspecialty' | 'tag'; typed: string; state?: string; county?: string; choice: string }[]
 }
 
 /** One typed value of the spreadsheet as the review lists it: what it becomes, and on how many offices. */
 export interface ListLoadName {
-  kind: 'town' | 'specialty' | 'subspecialty' | 'insurance'
+  kind: 'town' | 'specialty' | 'subspecialty' | 'tag' | 'insurance'
   typed: string
   state: string
+  /** A town's county, when the county settled which town it is. */
+  county?: string
   offices: number
   /** standard: a known spelling, shown by its standard name; suggest: close or shared, applied only if accepted;
    *  own: kept as typed, the clinic's own. */
