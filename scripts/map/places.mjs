@@ -280,8 +280,15 @@ function bboxOf(shape) {
   return [w, s, e, n]
 }
 
+/** Rings on both sides of the date line (Alaska's islands), drawn on one: the eastern ones move a turn west. */
+export function acrossDateLine(rings) {
+  const xs = rings.flatMap(ring => ring.map(([x]) => x))
+  const east = xs.some(x => x > 100), west = xs.some(x => x < -100)
+  return east && west ? rings.map(ring => ring.map(([x, y]) => [x > 0 ? x - 360 : x, y])) : rings
+}
+
 const outline = (name, rings, tolerance) => {
-  const shape = toShape(rings, tolerance)
+  const shape = toShape(acrossDateLine(rings), tolerance)
   return shape.length ? { name, bbox: bboxOf(shape), shape } : null
 }
 

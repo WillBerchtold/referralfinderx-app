@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { addSurvey, buildBorders, buildIndex, buildZips, placeCounties, populations, readCsv, readGazetteer, townIds, townKind, townName } from './map/places.mjs'
+import { acrossDateLine, addSurvey, buildBorders, buildIndex, buildZips, placeCounties, populations, readCsv, readGazetteer, townIds, townKind, townName } from './map/places.mjs'
 
 describe('places', () => {
   it('names a town the way people say it', () => {
@@ -66,6 +66,12 @@ describe('places', () => {
     assert.equal(index.states['11'].state[1], 'DC')
     assert.equal(index.states['72'].state[0], 'Puerto Rico')
     assert.equal(Object.keys(index.states).length, 52)
+  })
+
+  it('keeps a state across the date line in one piece', () => {
+    assert.deepEqual(acrossDateLine([[[179, 51], [180, 52]], [[-150, 60], [-149, 61]]]), [[[-181, 51], [-180, 52]], [[-150, 60], [-149, 61]]])
+    const ohio = [[[-84, 40], [-81, 41]]]
+    assert.equal(acrossDateLine(ohio), ohio)
   })
 
   it('splits ZIP points by first digit and borders by state and ZIP prefix', () => {

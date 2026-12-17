@@ -20,7 +20,11 @@ function env(extra = {}) {
   const asked = []
   return {
     asked,
-    ASSETS: { fetch: async (r) => new Response('<html>' + new URL(r.url).pathname, { headers: { 'Content-Type': 'text/html' } }) },
+    // One built file; any other address answers with the app's page, as Cloudflare's single-page setting does.
+    ASSETS: { fetch: async (r) => {
+      const { pathname } = new URL(r.url)
+      return new Response('<html>' + pathname, { headers: { 'Content-Type': pathname === '/assets/app.js' ? 'text/javascript' : 'text/html' } })
+    } },
     MAP: {
       head: async (key) => { asked.push(['head', key]); return key === 'us.pmtiles' ? { size: 10, httpEtag: '"v1"', uploaded: new Date(0) } : null },
       get: async (key, opts) => {
@@ -89,7 +93,7 @@ test('only GET and HEAD; only the one map object leaves the bucket', async () =>
   }
   const e = env()
   const other = await get('/map/other.pmtiles', undefined, e)
-  assert.match(await other.text(), /^<html>/)
+  assert.equal(other.status, 404)
   assert.ok(e.asked.every(([, key]) => key === 'us.pmtiles'))
   const none = await get(MAP_PATH, undefined, env({ MAP_KEY: '' }))
   assert.equal(none.status, 404)

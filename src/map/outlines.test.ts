@@ -13,6 +13,9 @@ afterEach(() => resetOutlinesForTests())
 describe('outlines', () => {
   it('keeps only the towns and counties of a search', () => {
     expect(outlineIds(['town:5507953000', 'place:4103907000:whiteaker', 'county:55079', 'area:2'])).toEqual(['town:5507953000', 'county:55079'])
+    // Cities, the longer codes of New England towns, states and ZIP areas.
+    const national = ['city:3916000', 'city:4400967460', 'state:44', 'zip:02903']
+    expect(outlineIds(national)).toEqual(national)
   })
 
   it('finds a town by its full id, then by its place code, and a county by its code', () => {
