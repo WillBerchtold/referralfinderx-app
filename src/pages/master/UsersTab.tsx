@@ -267,6 +267,7 @@ function ResetAction({
   const { toast } = useToast()
 
   const run = async () => {
+    onError('')
     try {
       const address = USES_SETUP_LINKS ? workAddress.trim() : ''
       const { temporary_password, setup_link, email_sent } = await api.resetUserPassword(
