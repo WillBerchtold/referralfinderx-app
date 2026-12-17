@@ -47,6 +47,8 @@ const PhraseBox = forwardRef<HTMLInputElement, Props>(function PhraseBox({ vocab
   const timer = useRef<number | undefined>(undefined)
   const input = useRef<HTMLInputElement | null>(null)
   const list = useId()
+  // The click that enters the box picks up the old search whole, so typing starts a new one; the next click sets the caret.
+  const entered = useRef(false)
   const setRefs = useCallback((el: HTMLInputElement | null) => {
     input.current = el
     if (typeof ref === 'function') ref(el)
@@ -176,9 +178,14 @@ const PhraseBox = forwardRef<HTMLInputElement, Props>(function PhraseBox({ vocab
         aria-activedescendant={shown >= 0 ? option(shown) : undefined}
         aria-label="Search by specialty, place or plan" placeholder="Search by specialty, place or plan"
         aria-describedby="mx-phrase-note"
-        onFocus={() => { void loadPlaceIndex(); setOpen(true) }}
-        onBlur={() => { setOpen(false); setActive(-1); settle() }}
-        onChange={e => { typed.current = true; setText(e.target.value); setOpen(true); setActive(-1); lookUp(e.target.value); read(e.target.value, false) }}
+        onFocus={() => { entered.current = true; void loadPlaceIndex(); setOpen(true) }}
+        onClick={e => {
+          const box = e.currentTarget
+          if (entered.current && box.selectionStart === box.selectionEnd) box.select()
+          entered.current = false
+        }}
+        onBlur={() => { entered.current = false; setOpen(false); setActive(-1); settle() }}
+        onChange={e => { entered.current = false; typed.current = true; setText(e.target.value); setOpen(true); setActive(-1); lookUp(e.target.value); read(e.target.value, false) }}
         onKeyDown={e => {
           if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
             if (!items.length) { setOpen(true); return }

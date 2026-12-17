@@ -1,3 +1,5 @@
+import { sitePath } from '../lib/site'
+
 /**
  * The map's build setting: the address of the PMTiles file the basemap is
  * drawn from, `VITE_MAP_TILES_URL` (a path on this site, such as
@@ -8,5 +10,6 @@
  */
 export function mapTilesUrl(): string {
   const raw: unknown = import.meta.env.VITE_MAP_TILES_URL
-  return typeof raw === 'string' ? raw.trim() : ''
+  // A path on this site follows the base path (src/lib/site.ts).
+  return typeof raw === 'string' ? sitePath(raw.trim()) : ''
 }

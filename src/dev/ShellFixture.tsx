@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { BrowserRouter, Link, MemoryRouter, Navigate, Route, Routes, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
-import { mapDrawable } from '../map/access'
+import { BrowserRouter, MemoryRouter, Navigate, Route, Routes, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import { SAMPLE_OPENING, initialRoute } from './sampleOpening'
-import { SOURCE_URL } from '../map/MapDirectory'
+import { DemoStrip, EmbedOnlyMap, EmbedTheme, ROUTER_BASE } from './DemoFrame'
 import { AuthContext, type AuthState } from '../auth/authContext'
 import { api, directoryApiLoaders } from '../lib/api'
 import { supabase } from '../lib/supabase'
@@ -583,20 +582,8 @@ export function DemoOpening() {
   const [arriving, setArriving] = useState(true)
   if (arriving && !empty) setArriving(false)
   if (arriving && empty) return <Navigate to={SAMPLE_OPENING} replace />
-  // Without WebGL the plain directory opens instead of the map; it says the same.
-  return <><Search full />{!mapDrawable() && <DemoLine here />}</>
-}
-
-/** Over every page of the full app: the data is invented, the code is public, the map is one step back. */
-function DemoLine({ here = false }: { here?: boolean }) {
-  return (
-    <p data-demo-line className="fixed bottom-3 left-1/2 z-[70] -translate-x-1/2 m-0 rounded-full border px-3 py-1.5
-      bg-[var(--ds-color-surface)] border-[var(--ds-color-line)] text-[length:var(--fs-12)] text-[var(--muted)] shadow-sm whitespace-nowrap">
-      Sample data: every office is invented ·{' '}
-      <a className="underline text-[var(--ink)]" href={SOURCE_URL} target="_blank" rel="noopener noreferrer">Code on GitHub</a>
-      {!here && <> · <Link className="underline text-[var(--ink)]" to="/">Back to the map</Link></>}
-    </p>
-  )
+  // Without WebGL the plain directory opens instead of the map, under the same strip.
+  return <Search full />
 }
 
 /**
@@ -616,10 +603,13 @@ export function DemoApp() {
   return (
     <AuthContext.Provider value={{ ...fixtureAuthState, profile }}>
       <NotificationsProvider>
-        <BrowserRouter>
+        <BrowserRouter basename={ROUTER_BASE}>
+          <DemoStrip />
+          <EmbedOnlyMap />
+          <EmbedTheme />
           <Routes>
             <Route path="/" element={<DemoOpening />} />
-            <Route element={<><AppShell /><DemoLine /></>}>
+            <Route element={<AppShell />}>
               <Route path="/requests" element={<ReviewQueue />} />
               <Route path="/history" element={<DirectoryHistory />} />
               <Route path="/settings" element={<Settings />} />

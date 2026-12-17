@@ -60,6 +60,7 @@ import HowDoI from '../components/HowDoI'
 import { recordNoteLines, referralOf, specialistNoteLookup, useSpecialistNoteLookup } from './search/specialistReferred'
 import TownField, { TownAskLine } from '../components/TownField'
 import { townRefusal, townWire, type TownPick } from '../lib/townPick'
+import { telHref } from '../lib/site'
 
 /* `pedi` is not in this list: the update form offers the ages editor
    instead, and no form offers or sends the Pedi mark.
@@ -370,12 +371,6 @@ function DotParts({ text }: { text: string }) {
   )
 }
 
-/** "tel:+12625550110" from "(262) 555-0110"; "" when there are no digits. */
-function telHref(phone: string): string {
-  const digits = phone.replace(/\D/g, '')
-  if (!digits) return ''
-  return digits.length === 10 ? `tel:+1${digits}` : `tel:+${digits}`
-}
 
 /** The stamp hold (--ds-motion-stampHold, 1500 ms), then its 220 ms fade
  *  (the base motion). */

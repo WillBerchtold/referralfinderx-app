@@ -4,6 +4,7 @@ import { showsTagTypes } from '../../lib/searchTags'
 import { AuthContext } from '../../auth/authContext'
 import { ToastContext } from '../../ui/toastContext'
 import DirGlyph from './DirGlyph'
+import { telHref } from '../../lib/site'
 
 const TONE_CLASS: Record<Fact['tone'], string> = {
   ok: 'status ok',
@@ -18,12 +19,6 @@ export function StatusFact({ fact, className = '' }: { fact: Fact; className?: s
   return <span className={`${TONE_CLASS[fact.tone]} ${className}`}>{fact.text}</span>
 }
 
-/** "tel:+18555550179" from "1-855-555-0179"; "" when there are no digits. */
-function telHref(phone: string): string {
-  const digits = phone.replace(/\D/g, '')
-  if (!digits) return ''
-  return digits.length === 10 ? `tel:+1${digits}` : `tel:+${digits}`
-}
 
 function CopyButton({ value, what }: { value: string; what: string }) {
   const toastApi = useContext(ToastContext)

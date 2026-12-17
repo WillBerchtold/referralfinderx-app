@@ -61,6 +61,26 @@ vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
 afterEach(() => { cleanup(); document.body.innerHTML = '' })
 
 describe('Overlay', () => {
+  it('keeps every marker where it is while one is pointed at, and shows that office\'s card', () => {
+    vi.useFakeTimers()
+    try {
+      const map = fakeMap()
+      const onHover = vi.fn()
+      const { rerender } = render(<Overlay map={map} scene={scene({ onHover })} fitKey="one" />)
+      const drawn = () => [...document.querySelectorAll<HTMLElement>('.pin')].map(p => [p.dataset.pin, p.className.replace(' hot', ''), p.style.left, p.style.top])
+      const before = drawn()
+      const pin = document.querySelector<HTMLElement>('.pin:not([aria-expanded])')!
+      fireEvent.mouseEnter(pin)
+      rerender(<Overlay map={map} scene={scene({ onHover, hot: Number(pin.dataset.pin) })} fitKey="one" />)
+      expect(drawn()).toEqual(before)
+      act(() => { vi.advanceTimersByTime(200) })
+      expect(document.querySelector('.mx-peek')).toHaveTextContent('Office 3')
+      fireEvent.mouseLeave(pin)
+      expect(document.querySelector('.mx-peek')).toBeNull()
+      expect(onHover).toHaveBeenLastCalledWith(null)
+    } finally { vi.useRealTimers() }
+  })
+
   it('ignores a pin sliding under a still mouse while the map moves; a real point still counts', () => {
     const map = fakeMap()
     const onHover = vi.fn()

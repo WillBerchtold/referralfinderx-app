@@ -243,7 +243,7 @@ main:has(> .mx) > [data-notice-holder] {
 .mx .line { color: var(--sub); font-size: var(--fs-13); margin-top: 3px; column-gap: 15px; font-variant-numeric: tabular-nums; }
 .mx .fax, .mx .phone { position: relative; white-space: nowrap; }
 .mx .fax strong { font-size: var(--fs-16); font-weight: 700; color: var(--ink); }
-.mx .phone a { color: var(--ink); font-size: var(--fs-14); font-weight: 500; }
+.mx .phone a, .mx .phone .digits { color: var(--ink); font-size: var(--fs-14); font-weight: 500; letter-spacing: inherit; }
 .mx .status { color: var(--sub); font-size: inherit; line-height: inherit; }
 .mx .line .status { margin-left: auto; font-weight: 600; }
 .mx .mx-rows { container-type: inline-size; }
@@ -429,7 +429,31 @@ main:has(> .mx) > [data-notice-holder] {
   white-space: normal;
   animation: mx-fade 140ms ease-out;
 }
-.mx .mx-pop[data-below] { transform: translate(-50%, 0); }
+.mx .mx-pop[data-below], .mx .mx-peek[data-below] { transform: translate(-50%, 0); }
+/* Beside its marker, where the map is too short for the card above or below it. */
+.mx .mx-peek[data-side="right"] { transform: none; }
+.mx .mx-peek[data-side="left"] { transform: translate(-100%, 0); }
+/* The card beside the marker the mouse is on. The mouse passes through it, so it can never take the mouse off its marker. */
+.mx .mx-peek {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  display: grid;
+  gap: 3px;
+  width: max-content;
+  min-width: 200px;
+  max-width: min(300px, calc(100% - 20px));
+  padding: 11px 13px;
+  pointer-events: none;
+  white-space: normal;
+  font-size: var(--fs-13);
+  line-height: 1.35;
+  color: var(--sub);
+}
+.mx .mx-peek b { font-size: var(--fs-15); line-height: 1.25; color: var(--ink); }
+.mx .mx-peek .line { display: flex; justify-content: space-between; gap: 16px; margin-top: 4px; }
+.mx .mx-peek em { font-style: normal; font-weight: 600; }
+.mx .mx-peek em[data-taking] { color: var(--strong); }
+.mx .mx-peek strong { color: var(--ink); }
 .mx .mx-pop p { padding: 4px 8px 6px; font-size: var(--fs-12); color: var(--sub); }
 .mx .mx-pop button { width: 100%; justify-content: flex-start; text-align: left; gap: 9px; padding: 7px 8px; border-radius: var(--ds-radius-m); }
 .mx .mx-pop button:hover { background: var(--faint); }
@@ -639,12 +663,7 @@ main:has(> .mx) > [data-notice-holder] {
 .mx.full .mx-head { display: block; padding: 19px 20px 14px; border: 0; background: none; position: relative; }
 .mx.full .mx-brand { position: relative; display: flex; align-items: center; gap: 8px; margin-bottom: 18px; font-size: 19px; font-weight: 700; letter-spacing: -.02em; }
 .mx.full .mx-brand .word { flex: 1; min-width: 0; }
-.mx.full .mx-sample { font-size: var(--fs-12); font-weight: 600; color: var(--sub); border-radius: 6px; background: var(--faint); padding: 6px 8px; }
-.mx.full .mx-sample:hover, .mx.full .mx-sample[aria-expanded=true] { color: var(--ink); }
 .mx.full .mx-brand .icon { width: 32px; height: 32px; color: var(--sub); }
-.mx.full .mx-about { position: absolute; z-index: 8; top: 40px; right: 0; width: 300px; padding: 14px 16px; display: grid; gap: 10px; font-size: var(--fs-13); font-weight: 400; letter-spacing: 0; line-height: 1.5; }
-.mx.full .mx-about a { display: inline-flex; align-items: center; gap: 4px; color: var(--strong); font-weight: 600; }
-.mx.full .mx-about .small { color: var(--sub); font-size: var(--fs-12); }
 .mx.full .mx-search { max-width: none; }
 .mx.full .mx-phrase { display: flex; align-items: center; gap: 9px; height: 49px; padding: 0 6px 0 13px; border-radius: 13px; border: 1px solid var(--edge); background: var(--paper); box-shadow: 0 1px 4px rgb(0 0 0 / .04); }
 .mx.full .mx-phrase > svg { color: var(--accent); }
@@ -687,7 +706,7 @@ main:has(> .mx) > [data-notice-holder] {
 .mx.full .row .fax { color: var(--sub); }
 .mx.full .row .fax strong { font-size: var(--fs-13); font-weight: 650; }
 .mx.full .row .phone { display: inline-flex; align-items: center; gap: 5px; color: var(--sub); }
-.mx.full .row .phone a { font-size: var(--fs-13); color: var(--sub); }
+.mx.full .row .phone :is(a, .digits) { font-size: var(--fs-13); color: var(--sub); }
 .mx.full .row .phone .caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .mx.full .mx-filter-panel { position: absolute; z-index: 7; top: 150px; left: 12px; right: 12px; max-height: calc(100% - 162px); overflow-y: auto; border-radius: 16px; box-shadow: 0 10px 40px rgb(0 0 0 / .2); }
 .mx.full .mx-from { left: calc(var(--rail) + var(--gap) + var(--inset)); height: 43px; border-radius: 13px; padding: 0 14px; gap: 8px; }
@@ -752,7 +771,6 @@ main:has(> .mx) > [data-notice-holder] {
   .mx.full .mx-scale { left: 10px; bottom: 30px; }
   .mx.full .mapx-credit { bottom: 24px; }
   .mx.full .mx-filter-panel { top: 120px; }
-  .mx.full .mx-about { right: -6px; width: min(300px, calc(100vw - 28px)); }
   .mx.full.detailOpen .mx-scope, .mx.full.detailOpen .mx-from { display: none; }
   .mx.full.detailOpen .mapx-stage:not([data-unavailable]) .mx-search { display: block; }
   .mx.full.detailOpen .mapx-stage:not([data-unavailable]) .mx-chips { display: flex; }

@@ -1615,9 +1615,9 @@ export const fixtureApi: Partial<typeof api> = {
       : placed
     const from = offset ?? 0
     const cap = Math.min(limit ?? FIXTURE_POINTS_CAP, FIXTURE_POINTS_CAP)
-    // A town's starting point is its Census place's internal point
+    // A town's starting point is where the map puts its name, downtown in a city
     // (sampleData/town-centers.json), as an API would send it; a town with no
-    // Census place (a neighborhood) gets none, and the map says it measures
+    // such point (a neighborhood) gets none, and the map says it measures
     // from the middle of the results.
     const towns = new Map(offices.map((o) => [o.id, o.location]))
     const points = inBox.slice(from, from + cap).map(p => {

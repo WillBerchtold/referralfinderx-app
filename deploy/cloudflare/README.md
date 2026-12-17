@@ -32,8 +32,33 @@ against the files on disk; the map file is read in place, never copied.
    `CLOUDFLARE_ACCOUNT_ID`; keep the file's other values.
 4. From this folder: `npx wrangler deploy`.
 
+## Under another site's address
+
+The demo can also live under a path of a larger website, such as `/map/`,
+with that site's own Worker passing every address under `/map/` to this one
+through a service binding. The reader then sees one address only, and the
+site's own pages may hold the map in a frame.
+
+1. Build for that path, and allow that site to frame it:
+   `BASE_PATH=/map/ FRAME_SAME_SITE=1 npm run build:demo`. Built files, fonts,
+   the map's glyphs, outlines, places and file, and the app's own links all
+   move under `/map/`. Without `BASE_PATH` the build is the one above.
+2. In `wrangler.toml`, set `BASE_PATH = "/map/"` under `[vars]`, and leave the
+   Worker without a public address of its own (`workers_dev = false`, no
+   route): the site reaches it through its service binding.
+3. Try both together on this computer first: `BASE_PATH=/map/ npm run demo:serve`
+   serves the demo alone at <http://localhost:8788/map/>.
+
+`/map` without the slash answers a redirect to `/map/`; an address outside
+`/map/` is not found. Inside a frame, open the demo with `?embed=1`: the map
+page alone, a wheel or one finger scrolls the page around it (the map zooms
+with Ctrl or two fingers), it follows that page's light or dark look, and a
+link to any other page of the demo opens in the whole window.
+
 ## Settings
 
+- `BASE_PATH`: `"/"` (the default), or the path the demo was built for, such
+  as `"/map/"`.
 - `NOINDEX`: `"1"` (the default) keeps every page out of search engines,
   for a private preview. Set `"0"` for the public launch.
 - `MAP_KEY`: the one object in the bucket the site gives out.

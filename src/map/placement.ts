@@ -52,7 +52,7 @@ export interface Label {
   text: string
   width: number
   height: number
-  /** The open or hovered office: drawn on a solid plate. */
+  /** The open office: drawn on a solid plate. */
   plate: boolean
 }
 
@@ -65,7 +65,6 @@ export interface Marker {
   letter: string
   size: number
   active: boolean
-  hot: boolean
   label?: Label
 }
 
@@ -80,7 +79,6 @@ interface LayoutInput {
   rows: Candidate[]
   zoom: number
   selected?: number
-  hot?: number | null
   names: boolean
   /** Many more offices in view than dots can show: crowded places are counted. */
   dense: boolean
@@ -130,19 +128,21 @@ const hits = (a: Box, b: Box) => Math.abs(a.x - b.x) * 2 < a.width + b.width && 
  *  - Offices at one address, or within SAME_POINT at street zoom, share one
  *    marker that lists them.
  *  - The 26 lettered offices get badges. Badges may overlap a little, the
- *    one first by priority on top (open, then hovered, then list order);
- *    only where its letter would be covered does the other become a dot. Offices past Z are dots. A hovered dot is raised.
+ *    one first by priority on top (open, then list order);
+ *    only where its letter would be covered does the other become a dot. Offices past Z are dots.
+ *    Pointing at an office is not an input: a marker that moved or changed under
+ *    the mouse would lose it, and flash.
  *  - With DENSE offices in view, the dots are counted per cell instead.
  *  - A lettered office's tag (letter and short name, Label) goes above,
  *    below or beside its point where it covers no marker, origin or other
  *    tag; with no room the letter alone stays on the point.
  */
-export function layout({ rows, zoom, selected, hot, names, dense, origin, city, measure }: LayoutInput): Layout {
+export function layout({ rows, zoom, selected, names, dense, origin, city, measure }: LayoutInput): Layout {
   const step = zoomStep(zoom)
   const at = (p: Position) => worldOf(p, step)
   // Town names on tags only where the offices span more than one town.
   const region = step < REGION_ZOOM && new Set(rows.map(r => r.office.location)).size > 1
-  const rank = (row: Candidate) => row.office.id === selected ? 0 : row.office.id === hot ? 1 : 2
+  const rank = (row: Candidate) => row.office.id === selected ? 0 : 1
 
   // Offices at one point.
   const groups: { rows: Candidate[]; xy: XY }[] = []
@@ -168,16 +168,15 @@ export function layout({ rows, zoom, selected, hot, names, dense, origin, city, 
   const markers: Marker[] = []
   const counted: typeof order = []
   for (const g of order) {
-    const first = g.rows.find(r => r.office.id === selected) ?? g.rows.find(r => r.office.id === hot) ?? g.rows[0]
+    const first = g.rows.find(r => r.office.id === selected) ?? g.rows[0]
     const active = g.rows.some(r => r.office.id === selected)
-    const raised = g.rows.some(r => r.office.id === hot)
     const letter = g.rows.find(lettered)?.letter ?? ''
     const size = active ? SELECTED : BADGE
     const free = !placed.some(p => Math.hypot(p.x - g.xy.x, p.y - g.xy.y) < (p.r + size) / 2 - OVERLAP)
-    const base = { key: first.office.id, rows: g.rows, point: first.point!, letter, active, hot: raised }
-    // Crowded: all but the open and hovered office go to the cells below.
-    if (dense && !active && !raised) counted.push(g)
-    else if ((active || raised || letter) && (free || active)) {
+    const base = { key: first.office.id, rows: g.rows, point: first.point!, letter, active }
+    // Crowded: all but the open office go to the cells below.
+    if (dense && !active) counted.push(g)
+    else if ((active || letter) && (free || active)) {
       placed.push({ ...g.xy, width: size, height: size, r: size })
       markers.push({ ...base, kind: 'badge', size })
     } else markers.push({ ...base, kind: 'dot', letter: '', size: DOT })
@@ -198,7 +197,7 @@ export function layout({ rows, zoom, selected, hot, names, dense, origin, city, 
       const free = !placed.some(p => Math.hypot(p.x - g.xy.x, p.y - g.xy.y) < (p.r + BADGE) / 2 - OVERLAP)
       if (letter && free) placed.push({ ...g.xy, width: BADGE, height: BADGE, r: BADGE })
       markers.push({ key: all[0].office.id, rows: all, point: all[0].point!, kind: letter && free ? 'badge' : 'dot',
-        letter: free ? letter : '', size: letter && free ? BADGE : DOT, active: false, hot: false })
+        letter: free ? letter : '', size: letter && free ? BADGE : DOT, active: false })
       continue
     }
     counts.push(all)
@@ -222,7 +221,7 @@ export function layout({ rows, zoom, selected, hot, names, dense, origin, city, 
   }
   for (const all of counts) {
     const { point, size } = countAt(all)
-    markers.push({ key: all[0].office.id, rows: all, point, kind: 'count', letter: '', size, active: false, hot: false })
+    markers.push({ key: all[0].office.id, rows: all, point, kind: 'count', letter: '', size, active: false })
   }
 
   // What names may not cover, in map pixels: every marker and the starting point.
@@ -242,13 +241,13 @@ export function layout({ rows, zoom, selected, hot, names, dense, origin, city, 
     }
   }
 
-  // Tags in priority order (open, hovered, then list order), each where it is free.
+  // Tags in priority order (open, then list order), each where it is free.
   for (const m of markers) {
     if (m.kind !== 'badge') continue
-    const plate = m.active || m.hot
+    const plate = m.active
     if (!plate && !names) continue
     const stack = m.rows.length > 1
-    const row = m.rows.find(r => r.office.id === (m.active ? selected : hot)) ?? m.rows[0]
+    const row = m.rows.find(r => r.office.id === selected) ?? m.rows[0]
     // Zoomed out to a region, a tag names the office's town; nearer, or open, the office.
     const text = stack ? building(m.rows[0]) : region && !m.active ? row.office.location.replace(/,\s*[A-Z]{2}$/, '') : shortName(row.office.provider_name) +
       (m.active && Number.isFinite(row.distance) ? ' · ' + row.distance.toFixed(1) + ' mi' : '')
@@ -256,7 +255,7 @@ export function layout({ rows, zoom, selected, hot, names, dense, origin, city, 
     const p = at(m.point), up = height / 2 + 17
     const spots = [[0, -up], [0, up], [width / 2 + 16, 0], [-width / 2 - 16, 0], [width / 2 - 17, -up], [17 - width / 2, -up], [width / 2 - 17, up], [17 - width / 2, up]]
     const boxAt = ([dx, dy]: number[]) => ({ x: p.x + dx, y: p.y + dy, width: width + 6, height: height + 6 })
-    // The open or hovered office's tag always shows: where it is free, else above its point.
+    // The open office's tag always shows: where it is free, else above its point.
     const spot = spots.find(d => !taken.some(t => hits(t, boxAt(d)))) ?? (plate ? spots[0] : undefined)
     if (!spot) continue
     taken.push(boxAt(spot))
@@ -277,16 +276,37 @@ export function namePlace(label: Label, at: XY, width: number): XY {
  * side with more room, kept off the map's foot (the scale and the credit)
  * and no taller than 60 percent of the map; past that it scrolls.
  */
-export function popPlace(at: XY, width: number, height: number, foot = 30) {
+export function popPlace(at: XY, width: number, height: number, foot = 30, inset = 0) {
   const gap = 22, half = Math.min(160, (width - 20) / 2)
   const above = at.y - gap - 8, below = height - foot - at.y - gap
   const down = below >= above
+  const right = width - half - (width > 600 ? 70 : 10)
+  // `inset`: the width the results panel covers on the map's left. The card
+  // keeps clear of it where the map has room beside it.
+  const leftmost = inset && inset + half + 10 <= right ? inset + half + 10 : half + 10
   return {
-    left: Math.round(Math.max(half + 10, Math.min(at.x, width - half - (width > 600 ? 70 : 10)))),
+    left: Math.round(Math.max(leftmost, Math.min(at.x, right))),
     top: Math.round(down ? at.y + gap : at.y - gap),
     below: down,
     maxHeight: Math.floor(Math.max(0, Math.min(height * .6, down ? below : above))),
   }
+}
+
+/**
+ * Where the hover card goes: above or below its marker as popPlace says,
+ * on the other side if only that one holds the card, and beside the marker
+ * when neither does (a short map, as in a small frame), so the card always
+ * stays inside the map. `need` is the card's height, `wide` its width.
+ */
+export function peekPlace(at: XY, width: number, height: number, foot = 30, inset = 0, need = 112, wide = 300) {
+  const place = popPlace(at, width, height, foot, inset)
+  const gap = 22
+  const above = at.y - gap - 8, below = height - foot - at.y - gap
+  if ((place.below ? below : above) >= need) return { left: place.left, top: place.top, side: place.below ? 'below' : 'above' } as const
+  if ((place.below ? above : below) >= need) return { left: place.left, top: Math.round(place.below ? at.y - gap : at.y + gap), side: place.below ? 'above' : 'below' } as const
+  const top = Math.round(Math.max(8, Math.min(at.y - need / 2, height - foot - need)))
+  const toRight = at.x + gap + wide <= width - 10 || at.x - gap - wide < Math.max(10, inset + 10)
+  return { left: Math.round(toRight ? at.x + gap : at.x - gap), top, side: toRight ? 'right' : 'left' } as const
 }
 
 /** Whether a box in the map's pixels is wholly inside the map and clear of every obstacle. */

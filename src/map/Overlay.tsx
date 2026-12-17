@@ -1,8 +1,8 @@
-import { Fragment, type ReactNode, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { Fragment, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
 import type { FilterSpecification, GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl'
 import { ROOM_SOURCE, roomFor, roomImage } from './room'
-import { type Candidate, type Position, building } from './directory'
-import { CITY_FONT, DENSE, NAME_FONT, clear, layout, linesOver, zoomStep, namePlace, popPlace, type Box, type Label, type XY } from './placement'
+import { type Candidate, type Position, building, formatted, intake, street, taking } from './directory'
+import { CITY_FONT, DENSE, NAME_FONT, clear, layout, linesOver, zoomStep, namePlace, peekPlace, popPlace, type Box, type Label, type XY } from './placement'
 import { Icon } from './Icon'
 import { frame, stillCamera, type ViewBounds } from './view'
 import { useOutline } from './useOutline'
@@ -46,6 +46,9 @@ export interface Scene {
   onExpand?: (expanded: boolean) => void
 }
 
+/** How long the mouse rests on a marker before its card shows, in milliseconds. */
+const PEEK_WAIT = 90
+
 function position({ x, y }: XY) {
   return { left: Math.round(x), top: Math.round(y) }
 }
@@ -84,6 +87,12 @@ export default function Overlay({ map, scene, fitKey, styleVersion = 0 }: { map:
   const openId = selected?.office.id ?? scene.suites?.[0]?.office.id
   const container = map.getContainer()
   const { width, height, top, left: start } = container.getBoundingClientRect()
+  // The results panel floats over the map's left side; cards keep clear of it.
+  const panel = container.closest('.mx')?.querySelector('.mx-results, .mx-card')?.getBoundingClientRect()
+  const beneath = !!panel && panel.width > 0 && panel.top - top > height / 2
+  const inset = panel && panel.width && !beneath && panel.left - start < 40 ? Math.round(panel.right - start) : 0
+  // On narrow screens the results sit under the map, their top edge over its foot.
+  const foot = beneath ? Math.max(30, Math.round(top + height - panel.top) + 8) : 30
   const small = width < 480
   const centerX = width / 2
   const zoom = map.getZoom()
@@ -139,7 +148,33 @@ export default function Overlay({ map, scene, fitKey, styleVersion = 0 }: { map:
     document.addEventListener('mousemove', moved, true)
     return () => { map.off('movestart', stop); document.removeEventListener('mousemove', moved, true) }
   }, [map])
-  const point = (key: number) => { if (!still.current && scene.hot !== key) onHover(key) }
+  // The marker the mouse is on: its card shows beside it after a moment, and
+  // at once when the mouse goes from one marker to the next.
+  const [peek, setPeek] = useState<number | null>(null)
+  const wait = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const left = useRef(0)
+  const aimed = useRef<number | null>(null)
+  const unpoint = useCallback(() => {
+    clearTimeout(wait.current)
+    if (aimed.current !== null) left.current = Date.now()
+    aimed.current = null
+    setPeek(null)
+    onHover(null)
+  }, [onHover])
+  function point(key: number) {
+    if (still.current || aimed.current === key) return
+    aimed.current = key
+    onHover(key)
+    clearTimeout(wait.current)
+    wait.current = setTimeout(() => setPeek(key), Date.now() - left.current < 250 ? 0 : PEEK_WAIT)
+  }
+  useEffect(() => () => clearTimeout(wait.current), [])
+  // A moving map takes the card away: its marker is leaving the mouse.
+  useEffect(() => {
+    const gone = () => { clearTimeout(wait.current); aimed.current = null; setPeek(null) }
+    map.on('movestart', gone)
+    return () => { map.off('movestart', gone) }
+  }, [map])
 
   // Reserve the searched locality alongside the other projected labels.
   // Suppress only the tile label that has a visible replacement.
@@ -184,11 +219,11 @@ export default function Overlay({ map, scene, fitKey, styleVersion = 0 }: { map:
   const dense = placed.filter(row => inView(project(row.point!))).length > DENSE
   const step = zoomStep(zoom)
   const named = city && city.name === scene.town ? city : undefined
-  const { markers, city: cityBox } = useMemo(() => layout({ rows: placed, zoom: step, selected: selected?.office.id, hot: scene.hot,
+  const { markers, city: cityBox } = useMemo(() => layout({ rows: placed, zoom: step, selected: selected?.office.id,
     names, dense, origin, city: named, measure }),
   // Decided per zoom step: panning alone never changes it.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  [rows, step, selected, scene.hot, names, dense, origin, named])
+  [rows, step, selected, names, dense, origin, named])
   // Which letters the map shows, as nobody hovers or opens anything.
   const badged = useMemo(() => new Set(layout({ rows: placed, zoom: step, names: false, dense, measure }).markers
     .filter(m => m.kind === 'badge').flatMap(m => m.rows.map(r => r.office.id))),
@@ -202,6 +237,10 @@ export default function Overlay({ map, scene, fitKey, styleVersion = 0 }: { map:
   // A shared building's list, open at its marker.
   const [stack, setStack] = useState<number | null>(null)
   const listed = markers.find(m => m.key === stack && m.rows.length > 1)
+  const isHot = (m: (typeof markers)[number]) => m.kind !== 'count' && m.rows.some(r => r.office.id === scene.hot)
+  // An office pointed at in the list while a count stands for it: a dot on its point.
+  const inCount = scene.hot === null ? undefined : markers.find(m => m.kind === 'count' && m.rows.some(r => r.office.id === scene.hot))
+    ?.rows.find(r => r.office.id === scene.hot)
   const townAt = named && cityBox && project(named)
   const town = townAt && { x: townAt.x + cityBox.dx, y: townAt.y + cityBox.dy }
   const displayed = town && clear({ ...town, width: cityBox.width, height: cityBox.height }, width, height, obstacles) ? named.name : undefined
@@ -312,7 +351,7 @@ export default function Overlay({ map, scene, fitKey, styleVersion = 0 }: { map:
         const tag = tags.get(m.key)
         if (!tag) return null
         const at = project(m.point)
-        return <line key={m.key} className={'leader' + (m.active || m.hot ? ' on' : '')} x1={at.x} y1={at.y} x2={tag.x} y2={tag.y} />
+        return <line key={m.key} className={'leader' + (m.active || isHot(m) ? ' on' : '')} x1={at.x} y1={at.y} x2={tag.x} y2={tag.y} />
       })}
     </svg>
     <div className="mx-markers">
@@ -350,12 +389,14 @@ export default function Overlay({ map, scene, fitKey, styleVersion = 0 }: { map:
         const tag = tags.get(m.key)
         const stacked = m.kind === 'badge' && m.rows.length > 1
         return <Fragment key={m.key}>
-          {tag && <span className={'mx-point' + (m.active || m.hot ? ' on' : '')} style={position(at)} aria-hidden="true" />}
-          <button tabIndex={-1} title={title} aria-label={label} data-pin={m.key} aria-expanded={m.rows.length > 1 && m.kind !== 'count' ? listed === m : undefined}
-            className={['pin', tag ? 'tag' : m.kind, stacked && 'stack', m.active && 'sel', m.hot && 'hot'].filter(Boolean).join(' ')}
-            style={{ ...position(tag ?? at), ...(tag ? {} : { width: m.size, height: m.size }), zIndex: markers.length - i + (tag ? markers.length : 0) + (m.active || m.hot ? 2 * markers.length : 0) }}
-            onMouseEnter={() => m.kind !== 'count' && point(m.key)} onMouseMove={() => m.kind !== 'count' && point(m.key)} onMouseLeave={() => onHover(null)}
+          {tag && <span className={'mx-point' + (m.active || isHot(m) ? ' on' : '')} style={position(at)} aria-hidden="true" />}
+          <button tabIndex={-1} aria-label={label} data-pin={m.key} aria-expanded={m.rows.length > 1 && m.kind !== 'count' ? listed === m : undefined}
+            className={['pin', tag ? 'tag' : m.kind, stacked && 'stack', m.active && 'sel', isHot(m) && 'hot'].filter(Boolean).join(' ')}
+            style={{ ...position(tag ?? at), ...(tag ? {} : { width: m.size, height: m.size }), zIndex: markers.length - i + (tag ? markers.length : 0) + (m.active || isHot(m) ? 2 * markers.length : 0) }}
+            onMouseEnter={() => m.kind !== 'count' && point(m.key)} onMouseMove={() => m.kind !== 'count' && point(m.key)} onMouseLeave={unpoint}
             onClick={e => {
+              clearTimeout(wait.current)
+              setPeek(null)
               if (m.kind === 'count') zoomBy(2, at.x, at.y)
               else if (m.rows.length > 1) setStack(listed === m ? null : m.key)
               else onOpen([first], e.currentTarget)
@@ -367,8 +408,28 @@ export default function Overlay({ map, scene, fitKey, styleVersion = 0 }: { map:
           </button>
         </Fragment>
       })}
+      {inCount?.point && <span className="mx-point on" style={{ ...position(project(inCount.point)), zIndex: 3 * markers.length }} aria-hidden="true" />}
+      {(() => {
+        const m = listed ? undefined : markers.find(m => m.key === peek && m.kind !== 'count' && !m.active)
+        if (!m) return null
+        const place = peekPlace(tags.get(m.key) ?? project(m.point), width, height, foot, inset, m.rows.length > 1 ? 40 + 19 * Math.min(4, m.rows.length) : 112)
+        return <div className="mx-peek float" style={{ left: place.left, top: place.top, zIndex: 4 * markers.length + 2 }}
+          data-below={place.side === 'below' ? '' : undefined} data-side={place.side === 'left' || place.side === 'right' ? place.side : undefined} aria-hidden="true">
+          {m.rows.length > 1 ? <>
+            <b>{building(m.rows[0]) || m.rows.length + ' offices'}</b>
+            {m.rows.slice(0, 4).map(r => <span key={r.office.id}>{r.office.provider_name}</span>)}
+            <small>{m.rows.length > 4 ? (m.rows.length - 4) + ' more. ' : ''}Click to choose one</small>
+          </> : <>
+            <b>{m.rows[0].office.provider_name}</b>
+            <span>{[m.rows[0].office.specialty, Number.isFinite(m.rows[0].distance) && !scene.wide && m.rows[0].distance.toFixed(1) + ' mi'].filter(Boolean).join(' · ')}</span>
+            <span>{[street(m.rows[0]).split(', ' + m.rows[0].office.location)[0], m.rows[0].office.location].filter(Boolean).join(', ')}</span>
+            <span className="line"><em data-taking={taking(m.rows[0].office) ? '' : undefined}>{intake(m.rows[0].office)}</em>
+              {m.rows[0].office.fax && <span>Fax <strong>{formatted(m.rows[0].office.fax)}</strong></span>}</span>
+          </>}
+        </div>
+      })()}
       {listed && (() => {
-        const place = popPlace(project(listed.point), width, height)
+        const place = popPlace(project(listed.point), width, height, foot, inset)
         return <div ref={pop} className="mx-pop float" role="dialog" aria-label={listed.rows.length + ' offices at ' + (building(listed.rows[0]) || 'one point')}
           style={{ left: place.left, top: place.top, maxHeight: place.maxHeight, zIndex: markers.length + 2 }}
           data-below={place.below ? '' : undefined}

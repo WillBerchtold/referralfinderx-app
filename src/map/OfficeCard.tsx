@@ -3,11 +3,14 @@ import { Link } from 'react-router-dom'
 import { stalenessOf } from '../lib/staleness'
 import { type Candidate, formatted, intake, street, taking } from './directory'
 import { Icon } from './Icon'
+import { telHref } from '../lib/site'
 
 export function Telephone({ number, tabIndex }: { number: string; tabIndex?: number }) {
-  const digits = number.replace(/\D/g, '')
-  if (!digits) return <>Unknown</>
-  return <a href={'tel:' + (digits.length === 10 ? '+1' : '') + digits} tabIndex={tabIndex}>{formatted(number)}</a>
+  if (!number.replace(/\D/g, '')) return <>Unknown</>
+  const href = telHref(number)
+  // The demo's numbers are invented: plain text, never a call link.
+  if (!href) return <span className="digits">{formatted(number)}</span>
+  return <a href={href} tabIndex={tabIndex}>{formatted(number)}</a>
 }
 
 export function Status({ row: { office }, compact }: { row: Candidate; compact?: boolean }) {

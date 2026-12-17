@@ -28,9 +28,12 @@ export const MAP_MARKERS = {
 
 const STATIC_IMPORT = /\b(?:import|export)\s*(?:[^"'();]*?\bfrom\s*)?["'](\.{1,2}\/[^"']+\.js)["']/g
 
+/** A built page's address for a file, relative to the build folder: the base path (`/map/`) is not a folder. */
+const underBase = (ref) => (ref.includes('assets/') ? ref.slice(ref.indexOf('assets/')) : ref.replace(/^\//, ''))
+
 function htmlRefs(html) {
-  const entries = [...html.matchAll(/<script\b[^>]*\btype="module"[^>]*\bsrc="\/?([^"]+\.js)"/g)].map((m) => m[1])
-  const preloads = [...html.matchAll(/<link\b[^>]*\brel="modulepreload"[^>]*\bhref="\/?([^"]+\.js)"/g)].map((m) => m[1])
+  const entries = [...html.matchAll(/<script\b[^>]*\btype="module"[^>]*\bsrc="([^"]+\.js)"/g)].map((m) => underBase(m[1]))
+  const preloads = [...html.matchAll(/<link\b[^>]*\brel="modulepreload"[^>]*\bhref="([^"]+\.js)"/g)].map((m) => underBase(m[1]))
   return { entries, preloads }
 }
 

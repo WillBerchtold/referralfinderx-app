@@ -1,4 +1,5 @@
 import type { Outline } from './outlines'
+import { sitePath } from '../lib/site'
 
 /**
  * Every U.S. state, county, town and ZIP area the search box knows: the
@@ -11,7 +12,7 @@ import type { Outline } from './outlines'
  * `city:SSCCCSSSSS` (a town or township government: state, county and
  * subdivision codes), `zip:DDDDD`.
  */
-export const PLACES_BASE = '/map/places'
+export const PLACES_BASE = sitePath('/map/places')
 
 export type PlaceKind = 'state' | 'county' | 'town' | 'zip'
 export interface Place {

@@ -1,5 +1,6 @@
 import { isIndexId } from './placeIndex'
 import type { ViewBounds } from './view'
+import { sitePath } from '../lib/site'
 
 /**
  * The town and county outlines the map draws when a search is filtered by a
@@ -8,7 +9,7 @@ import type { ViewBounds } from './view'
  * the first time an outline is wanted; a missing or broken file means no
  * outline, and the map works as before.
  */
-export const OUTLINES_URL = '/map/outlines.json'
+export const OUTLINES_URL = sitePath('/map/outlines.json')
 
 /** The map style's source for the searched town's or county's border (style.ts), filled by the overlay. */
 export const OUTLINE_SOURCE = 'outline'

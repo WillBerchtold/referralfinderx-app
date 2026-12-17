@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 // The map page's stylesheet, unlayered (it restyles maplibre's own elements,
 // whose stylesheet, fetched with the map, is unlayered too). It loads with this
 // lazy page, so the ordinary directory never fetches it.
@@ -55,29 +55,18 @@ export const SOURCE_URL = 'https://github.com/WillBerchtold/referralfinderx-app'
 
 const CHIP_ICON = { specialty: 'heart', location: 'pin', insurance: 'shield', radius: 'origin', area: 'map' } as const
 
-/** The full map page's brand line: the mark and name, "Sample data" and the theme switch. */
+/**
+ * The full map page's brand line: the mark and name and the theme switch.
+ * What the data is, is said by the demo's strip above every page
+ * (src/dev/DemoFrame.tsx).
+ */
 function Brand({ theme }: { theme: ThemeKey }) {
   const { update } = useSettings()
-  const [open, setOpen] = useState(false)
-  const box = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!open) return undefined
-    const close = (e: Event) => { if (!box.current?.contains(e.target as Node)) setOpen(false) }
-    document.addEventListener('pointerdown', close)
-    return () => document.removeEventListener('pointerdown', close)
-  }, [open])
-  return <div className="mx-brand" ref={box} onKeyDown={e => { if (e.key === 'Escape' && open) { e.stopPropagation(); setOpen(false) } }}>
+  return <div className="mx-brand">
     <RfxMark size={30} />
     <span className="word">{APP_NAME}</span>
-    <button className="mx-sample" aria-expanded={open} onClick={() => setOpen(!open)}>Sample data</button>
     <button className="icon" aria-label={theme === 'dark' ? 'Light mode' : 'Dark mode'} title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
       onClick={() => update({ appearance: theme === 'dark' ? 'light' : 'dark' })}><Icon name={theme === 'dark' ? 'sun' : 'moon'} /></button>
-    {open && <div className="mx-about float" role="dialog" aria-label="Sample data">
-      <p>Every office, phone and fax number here is invented. The streets and places are real, from OpenStreetMap.</p>
-      <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer">The code on GitHub <Icon name="right" size={14} /></a>
-      <Link to="/tickets">Explore the full app <Icon name="right" size={14} /></Link>
-      <p className="small">Changes you make there stay in this browser tab.</p>
-    </div>}
   </div>
 }
 

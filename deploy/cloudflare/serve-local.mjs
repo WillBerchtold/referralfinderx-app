@@ -7,7 +7,8 @@
  *   npm run demo:serve                       # the sample map of Milwaukee
  *   DEMO_MAP_FILE=/path/to/us.pmtiles npm run demo:serve
  *
- * Then open http://localhost:8788. PORT changes the port. Answers this
+ * Then open http://localhost:8788. PORT changes the port; BASE_PATH (as the
+ * demo was built with, such as /map/) serves it under that path. Answers this
  * computer only.
  */
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs'
@@ -54,12 +55,12 @@ export function localBucket(key, file) {
   }
 }
 
-export function startLocal({ port = 8788, dir = join(root, 'dist-demo'), map = join(root, 'sample-map', 'milwaukee.pmtiles') } = {}) {
+export function startLocal({ port = 8788, dir = join(root, 'dist-demo'), map = join(root, 'sample-map', 'milwaukee.pmtiles'), base = '/' } = {}) {
   if (!existsSync(join(dir, 'index.html'))) throw new Error(`no demo build in ${dir}; run npm run build:demo first`)
   if (!existsSync(map)) throw new Error(`no map file at ${map}`)
   const headersFile = join(dir, '_headers')
   const handler = createHandler({ siteHeaders: existsSync(headersFile) ? readFileSync(headersFile, 'utf8') : '' })
-  const env = { ASSETS: localAssets(dir), MAP: localBucket('local', map), MAP_KEY: 'local', NOINDEX: '1' }
+  const env = { ASSETS: localAssets(dir), MAP: localBucket('local', map), MAP_KEY: 'local', NOINDEX: '1', BASE_PATH: base }
   const server = createServer(async (req, res) => {
     try {
       const request = new Request(`http://localhost:${port}${req.url}`, { method: req.method, headers: req.headers })
@@ -78,5 +79,6 @@ export function startLocal({ port = 8788, dir = join(root, 'dist-demo'), map = j
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const port = Number(process.env.PORT || 8788)
   const map = process.env.DEMO_MAP_FILE ? resolve(process.env.DEMO_MAP_FILE) : undefined
-  startLocal({ port, map }).then(() => console.log(`demo: http://localhost:${port} (map ${map ?? 'sample-map/milwaukee.pmtiles'})`))
+  const base = process.env.BASE_PATH || '/'
+  startLocal({ port, map, base }).then(() => console.log(`demo: http://localhost:${port}${base} (map ${map ?? 'sample-map/milwaukee.pmtiles'})`))
 }

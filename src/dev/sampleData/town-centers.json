@@ -1,65 +1,65 @@
 {
- "_about": "Where the sample map measures a town from: the internal point of the town's Census place (U.S. Census Bureau TIGER/Line Shapefiles 2026, public domain). Anchorage, Boston, Burlington, New Orleans and Portland, ME, whose Census point lies in water or wilderness, are measured from downtown instead. A town with no Census place is left out.",
+ "_about": "Where the sample map measures a town from: the town's name point on the map (© OpenStreetMap contributors, ODbL; fewer than 100 points), which is downtown in a city. A town whose name the map does not place uses the internal point of its Census place (U.S. Census Bureau TIGER/Line Shapefiles 2026, public domain); one with neither is left out.",
  "towns": {
   "Albuquerque, NM": {
    "geoid": "3502000",
-   "lat": 35.10478,
-   "lon": -106.646809
+   "lat": 35.0841,
+   "lon": -106.651
   },
   "Anchorage, AK": {
    "geoid": "0203000",
-   "lat": 61.2176,
-   "lon": -149.8997
+   "lat": 61.2163,
+   "lon": -149.8949
   },
   "Atlanta, GA": {
    "geoid": "1304000",
-   "lat": 33.762909,
-   "lon": -84.422674
+   "lat": 33.7545,
+   "lon": -84.3898
   },
   "Austin, TX": {
    "geoid": "4805000",
-   "lat": 30.298622,
-   "lon": -97.754134
+   "lat": 30.265,
+   "lon": -97.7474
   },
   "Baltimore, MD": {
    "geoid": "2404000",
-   "lat": 39.300061,
-   "lon": -76.610518
+   "lat": 39.2909,
+   "lon": -76.6108
   },
   "Billings, MT": {
    "geoid": "3006550",
-   "lat": 45.788538,
-   "lon": -108.552475
+   "lat": 45.7875,
+   "lon": -108.496
   },
   "Birmingham, AL": {
    "geoid": "0107000",
-   "lat": 33.527174,
-   "lon": -86.797036
+   "lat": 33.5206,
+   "lon": -86.8025
   },
   "Boise, ID": {
    "geoid": "1608830",
-   "lat": 43.59805,
-   "lon": -116.231596
+   "lat": 43.6166,
+   "lon": -116.2008
   },
   "Boston, MA": {
    "geoid": "2507000",
-   "lat": 42.3555,
-   "lon": -71.0605
+   "lat": 42.3588,
+   "lon": -71.0579
   },
   "Brookfield": {
    "geoid": "5510025",
-   "lat": 43.06432,
-   "lon": -88.117794
+   "lat": 43.0616,
+   "lon": -88.1261
   },
   "Burlington, VT": {
    "geoid": "5010675",
-   "lat": 44.4765,
-   "lon": -73.212
+   "lat": 44.4762,
+   "lon": -73.2129
   },
   "Caledonia": {
    "geoid": "5511950",
-   "lat": 42.797411,
-   "lon": -87.877405
+   "lat": 42.7871,
+   "lon": -87.8045
   },
   "Cedar Grove": {
    "geoid": "5513475",
@@ -68,83 +68,83 @@
   },
   "Charleston, SC": {
    "geoid": "4513330",
-   "lat": 32.828017,
-   "lon": -79.972896
+   "lat": 32.7884,
+   "lon": -79.94
   },
   "Charleston, WV": {
    "geoid": "5414600",
-   "lat": 38.348692,
-   "lon": -81.632324
+   "lat": 38.3505,
+   "lon": -81.6332
   },
   "Cheyenne, WY": {
    "geoid": "5613900",
-   "lat": 41.128275,
-   "lon": -104.799155
+   "lat": 41.14,
+   "lon": -104.8202
   },
   "Chicago, IL": {
    "geoid": "1714000",
-   "lat": 41.837045,
-   "lon": -87.684939
+   "lat": 41.8756,
+   "lon": -87.6244
   },
   "Columbus, OH": {
    "geoid": "3918000",
-   "lat": 39.987367,
-   "lon": -82.98518
+   "lat": 39.9623,
+   "lon": -83.0007
   },
   "Denver, CO": {
    "geoid": "0820000",
-   "lat": 39.76185,
-   "lon": -104.881105
+   "lat": 39.7393,
+   "lon": -104.9848
   },
   "Des Moines, IA": {
    "geoid": "1921000",
-   "lat": 41.57259,
-   "lon": -93.610243
+   "lat": 41.5868,
+   "lon": -93.625
   },
   "Detroit, MI": {
    "geoid": "2622000",
-   "lat": 42.383038,
-   "lon": -83.102237
+   "lat": 42.3315,
+   "lon": -83.0467
   },
   "Eugene": {
    "geoid": "4123850",
-   "lat": 44.056848,
-   "lon": -123.119019
+   "lat": 44.0505,
+   "lon": -123.0951
   },
   "Fargo, ND": {
    "geoid": "3825700",
-   "lat": 46.86469,
-   "lon": -96.829073
+   "lat": 46.8772,
+   "lon": -96.7899
   },
   "Fort Atkinson": {
    "geoid": "5526675",
-   "lat": 42.913981,
-   "lon": -88.85509
+   "lat": 42.9289,
+   "lon": -88.837
   },
   "Hartford, CT": {
    "geoid": "0937000",
-   "lat": 41.765933,
-   "lon": -72.681579
+   "lat": 41.7662,
+   "lon": -72.6732
   },
   "Honolulu, HI": {
    "geoid": "1571550",
-   "lat": 21.324347,
-   "lon": -157.84764
+   "lat": 21.3046,
+   "lon": -157.8557
   },
   "Indianapolis, IN": {
    "geoid": "1836003",
-   "lat": 39.776664,
-   "lon": -86.145935
+   "lat": 39.7683,
+   "lon": -86.1584
   },
   "Jackson, MS": {
    "geoid": "2836000",
-   "lat": 32.315834,
-   "lon": -90.21285
+   "lat": 32.2999,
+   "lon": -90.183
   },
   "Jefferson": {
    "geoid": "5537900",
-   "lat": 43.003955,
-   "lon": -88.808473
+   "lat": 43.0055,
+   "lon": -88.8073
   },
   "Jefferson, OR": {
    "geoid": "4137250",
@@ -153,93 +153,93 @@
   },
   "Kansas City, MO": {
    "geoid": "2938000",
-   "lat": 39.125155,
-   "lon": -94.550313
+   "lat": 39.1001,
+   "lon": -94.5782
   },
   "Las Vegas, NV": {
    "geoid": "3240000",
-   "lat": 36.233499,
-   "lon": -115.264037
+   "lat": 36.1674,
+   "lon": -115.1484
   },
   "Little Rock, AR": {
    "geoid": "0541000",
-   "lat": 34.723218,
-   "lon": -92.356264
+   "lat": 34.7465,
+   "lon": -92.2896
   },
   "Louisville, KY": {
    "geoid": "2148000",
-   "lat": 38.224692,
-   "lon": -85.741067
+   "lat": 38.2542,
+   "lon": -85.7594
   },
   "Madras, OR": {
    "geoid": "4145250",
-   "lat": 44.663897,
-   "lon": -121.160438
+   "lat": 44.6335,
+   "lon": -121.1294
   },
   "Manchester, NH": {
    "geoid": "3345140",
-   "lat": 42.984941,
-   "lon": -71.444131
+   "lat": 42.9956,
+   "lon": -71.4547
   },
   "Menomonee Falls": {
    "geoid": "5551000",
-   "lat": 43.159411,
-   "lon": -88.121548
+   "lat": 43.179,
+   "lon": -88.117
   },
   "Miami, FL": {
    "geoid": "1245000",
-   "lat": 25.775163,
-   "lon": -80.208615
+   "lat": 25.7742,
+   "lon": -80.1937
   },
   "Milwaukee, WI": {
    "geoid": "5553000",
-   "lat": 43.063348,
-   "lon": -87.966695
+   "lat": 43.0387,
+   "lon": -87.909
   },
   "Minneapolis, MN": {
    "geoid": "2743000",
-   "lat": 44.963324,
-   "lon": -93.26832
+   "lat": 44.9773,
+   "lon": -93.2655
   },
   "Nashville, TN": {
    "geoid": "4752006",
-   "lat": 36.172178,
-   "lon": -86.784602
+   "lat": 36.1623,
+   "lon": -86.7743
   },
   "New Berlin": {
    "geoid": "5556375",
-   "lat": 42.972,
-   "lon": -88.129168
+   "lat": 42.9763,
+   "lon": -88.1085
   },
   "New Orleans, LA": {
    "geoid": "2255000",
-   "lat": 29.9535,
-   "lon": -90.0745
+   "lat": 29.9575,
+   "lon": -90.063
   },
   "New York, NY": {
    "geoid": "3651000",
-   "lat": 40.662712,
-   "lon": -73.938677
+   "lat": 40.7128,
+   "lon": -74.006
   },
   "Newark, NJ": {
    "geoid": "3451000",
-   "lat": 40.72422,
-   "lon": -74.172573
+   "lat": 40.7357,
+   "lon": -74.1723
   },
   "Oconomowoc": {
    "geoid": "5559250",
-   "lat": 43.101015,
-   "lon": -88.495115
+   "lat": 43.1116,
+   "lon": -88.4993
   },
   "Oklahoma City, OK": {
    "geoid": "4055000",
-   "lat": 35.467079,
-   "lon": -97.513656
+   "lat": 35.473,
+   "lon": -97.5171
   },
   "Omaha, NE": {
    "geoid": "3137000",
-   "lat": 41.264013,
-   "lon": -96.056496
+   "lat": 41.2587,
+   "lon": -95.9385
   },
   "Paddock Lake": {
    "geoid": "5560975",
@@ -248,73 +248,73 @@
   },
   "Philadelphia, PA": {
    "geoid": "4260000",
-   "lat": 40.009297,
-   "lon": -75.133271
+   "lat": 39.9528,
+   "lon": -75.1635
   },
   "Portland, ME": {
    "geoid": "2360545",
-   "lat": 43.6591,
-   "lon": -70.2568
+   "lat": 43.6573,
+   "lon": -70.2586
   },
   "Portland, OR": {
    "geoid": "4159000",
-   "lat": 45.536951,
-   "lon": -122.649971
+   "lat": 45.5203,
+   "lon": -122.6742
   },
   "Providence, RI": {
    "geoid": "4459000",
-   "lat": 41.823056,
-   "lon": -71.418784
+   "lat": 41.824,
+   "lon": -71.4128
   },
   "Raleigh, NC": {
    "geoid": "3755000",
-   "lat": 35.831456,
-   "lon": -78.639559
+   "lat": 35.7804,
+   "lon": -78.6391
   },
   "Richmond, VA": {
    "geoid": "5167000",
-   "lat": 37.531399,
-   "lon": -77.476009
+   "lat": 37.5385,
+   "lon": -77.4342
   },
   "Sacramento, CA": {
    "geoid": "0664000",
-   "lat": 38.567694,
-   "lon": -121.46816
+   "lat": 38.5811,
+   "lon": -121.4939
   },
   "Salem Lakes": {
    "geoid": "5571163",
-   "lat": 42.536496,
-   "lon": -88.133169
+   "lat": 42.5315,
+   "lon": -88.1016
   },
   "Salt Lake City, UT": {
    "geoid": "4967000",
-   "lat": 40.775366,
-   "lon": -111.927266
+   "lat": 40.7596,
+   "lon": -111.8868
   },
   "San Juan, PR": {
    "geoid": "7276770",
-   "lat": 18.404559,
-   "lon": -66.063746
+   "lat": 18.4653,
+   "lon": -66.1166
   },
   "Seattle, WA": {
    "geoid": "5363000",
-   "lat": 47.619335,
-   "lon": -122.351538
+   "lat": 47.6038,
+   "lon": -122.33
   },
   "Sheboygan": {
    "geoid": "5572975",
-   "lat": 43.738713,
-   "lon": -87.731531
+   "lat": 43.7509,
+   "lon": -87.7145
   },
   "Sioux Falls, SD": {
    "geoid": "4659020",
-   "lat": 43.540695,
-   "lon": -96.731962
+   "lat": 43.5476,
+   "lon": -96.7293
   },
   "Tucson, AZ": {
    "geoid": "0477000",
-   "lat": 32.152831,
-   "lon": -110.87075
+   "lat": 32.2228,
+   "lon": -110.9748
   },
   "Twin Lakes": {
    "geoid": "5581250",
@@ -323,28 +323,28 @@
   },
   "Union Grove": {
    "geoid": "5581775",
-   "lat": 42.686384,
-   "lon": -88.049509
+   "lat": 42.6876,
+   "lon": -88.0518
   },
   "Washington, DC": {
    "geoid": "1150000",
-   "lat": 38.904243,
-   "lon": -77.016524
+   "lat": 38.895,
+   "lon": -77.0363
   },
   "Waukesha": {
    "geoid": "5584250",
-   "lat": 43.009084,
-   "lon": -88.245062
+   "lat": 43.0116,
+   "lon": -88.2317
   },
   "Wichita, KS": {
    "geoid": "2079000",
-   "lat": 37.689343,
-   "lon": -97.348353
+   "lat": 37.6922,
+   "lon": -97.3375
   },
   "Wilmington, DE": {
    "geoid": "1077580",
-   "lat": 39.735651,
-   "lon": -75.532104
+   "lat": 39.7383,
+   "lon": -75.5528
   },
   "Wind Point": {
    "geoid": "5587700",
