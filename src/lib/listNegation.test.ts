@@ -98,6 +98,13 @@ describe('cells by the closed rule', () => {
       ['New patients', 'Y - 3 month wait', 1], ['Spanish', 'not sure', 1]])
   })
 
+  it('an entry naming a known plan beside self-pay is asked as that plan, never left out as self-pay', () => {
+    const rows = [['Name', 'Specialty', 'Insurance'], ['A Example', 'Therapy', 'Self-pay & Aetna'], ['B Example', 'Therapy', 'Self-pay']]
+    const b = buildList(rows, 0, chose(rows, {}), undefined, { insurers: insurerWords(['Aetna', 'Self-pay']) })
+    expect(b.doubtful.map((d) => [d.text, d.plan])).toEqual([['Self-pay & Aetna', 'Aetna']])
+    expect(b.notes.map((n) => n.reason)).toContainEqual('The insurance cell says “Self-pay”, which names no plan; it was left out.')
+  })
+
   it('the person answers a doubtful value once; it is sent as a plain yes or no on every row with it', () => {
     const rows = [['Name', 'Specialty', 'New patients', 'Medicaid', 'Insurance'],
       ['A Example', 'Cardiology', 'Y - 3 month wait', 'Y - dropped 2025', 'Aetna inactive'],

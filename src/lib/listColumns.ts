@@ -951,7 +951,8 @@ export function buildList(rows: string[][], headerRow: number, columns: Column[]
   given: { decided?: ReadonlyMap<string, 'Y' | 'N'>; insurers?: ReadonlySet<string> } = {}): BuiltList {
   const decided = given.decided ?? new Map<string, 'Y' | 'N'>()
   const known = given.insurers
-  const entry = (item: string) => planEntry(item, known ? (n) => isInsurer(n, known) : undefined)
+  // A name that is no plan ("Self-pay", a program of the standard list) is never the insurer an entry is asked about.
+  const entry = (item: string) => planEntry(item, known ? (n) => !NOT_A_PLAN.test(words(n)) && isInsurer(n, known) : undefined)
   const chosen = columns.filter((c) => c.field !== 'skip' && !c.locked)
   const has = (f: Field) => chosen.some((c) => c.field === f)
   const place = (f: Field) => f === 'town' || f === 'townState' || f === 'address'
