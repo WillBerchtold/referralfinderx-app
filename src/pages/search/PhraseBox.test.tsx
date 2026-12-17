@@ -132,6 +132,16 @@ describe('the phrase box', () => {
     expect(box.value).toContain('Milwaukee')
   })
 
+  it('keeps the words being typed when the lists arrive late', () => {
+    const was = { ...none, location: 'town:5507953000' }
+    const { rerender } = render(<PhraseBox vocabulary={lists} current={was} onApply={() => {}} />)
+    const box = screen.getByRole('combobox') as HTMLInputElement
+    expect(box.value).toBe('in Milwaukee')
+    fireEvent.change(box, { target: { value: 'sou' } })
+    rerender(<PhraseBox vocabulary={{ ...lists }} current={was} onApply={() => {}} />)
+    expect(box.value).toBe('sou')
+  })
+
   it('makes one step for Back per typing: the first search adds it, the rest replace it', () => {
     const onApply = vi.fn()
     render(<PhraseBox vocabulary={lists} current={none} onApply={onApply} />)

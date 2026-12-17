@@ -58,14 +58,20 @@ const PhraseBox = forwardRef<HTMLInputElement, Props>(function PhraseBox({ vocab
   const sent = useRef<PhraseFilters | null>(null)
   // The page may reach that search in steps; until it does, what it shows on the way never rewrites the box.
   const awaiting = useRef<number | undefined>(undefined)
+  // Words typed since the box last followed the page: lists arriving late never replace them.
+  const typed = useRef(false)
   const [seen, setSeen] = useState({ current, vocabulary })
   if (!samePhraseFilters(seen.current, current) || seen.vocabulary !== vocabulary) {
     setSeen({ current, vocabulary })
+    const listsOnly = samePhraseFilters(seen.current, current)
     const ours = sent.current !== null && samePhraseFilters(sent.current, current)
     if (ours) {
       window.clearTimeout(awaiting.current)
       awaiting.current = undefined
-    } else if (awaiting.current === undefined && !samePhraseFilters(readPhrase(text, vocabulary), current)) setText(writePhrase(current, vocabulary))
+    } else if (awaiting.current === undefined && !(listsOnly && typed.current) && !samePhraseFilters(readPhrase(text, vocabulary), current)) {
+      typed.current = false
+      setText(writePhrase(current, vocabulary))
+    }
   }
   // One typing, one step for Back: the first search it makes adds a step, the rest replace it.
   const typing = useRef(false)
@@ -172,7 +178,7 @@ const PhraseBox = forwardRef<HTMLInputElement, Props>(function PhraseBox({ vocab
         aria-describedby="mx-phrase-note"
         onFocus={() => { void loadPlaceIndex(); setOpen(true) }}
         onBlur={() => { setOpen(false); setActive(-1); settle() }}
-        onChange={e => { setText(e.target.value); setOpen(true); setActive(-1); lookUp(e.target.value); read(e.target.value, false) }}
+        onChange={e => { typed.current = true; setText(e.target.value); setOpen(true); setActive(-1); lookUp(e.target.value); read(e.target.value, false) }}
         onKeyDown={e => {
           if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
             if (!items.length) { setOpen(true); return }
