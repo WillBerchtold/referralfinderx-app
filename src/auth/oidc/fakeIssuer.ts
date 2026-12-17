@@ -2,6 +2,10 @@
  * A fake OpenID Connect issuer for the tests: discovery, an authorize step a test drives by hand, and a token
  * endpoint that checks the code, the redirect address and the PKCE verifier (S256), all answered from `fetch` in
  * memory. No network. Its ID tokens are shaped like real ones (the client decodes them; the API checks access tokens).
+ *
+ * Like Microsoft Entra, it keeps one browser session: every sign-in from it carries the same `sid` and the same
+ * `auth_time` (single sign-on), until `signOutHere()` (its sign-out page). Only a sign-in with `prompt=login` sets a
+ * new `auth_time`; a refresh keeps both.
  */
 import type { INavigator, NavigateParams, NavigateResponse } from 'oidc-client-ts'
 
@@ -23,6 +27,8 @@ interface Grant {
   challenge: string
   redirect: string
   nonce: string | null
+  sid: string
+  authTime: number
 }
 
 export class FakeIssuer {
@@ -32,6 +38,12 @@ export class FakeIssuer {
   tokenCalls = 0
   /** Changes to the next ID token (a wrong issuer, audience or nonce). */
   idTokenChanges: Record<string, unknown> = {}
+  /** The browser session at the issuer: null until someone signs in, and after its sign-out page. */
+  session: { sid: string; authTime: number } | null = null
+  /** The issuer's clock, in seconds (a test moves it). */
+  now = Math.floor(Date.now() / 1000)
+  private sessions = 0
+  private refreshes = new Map<string, Grant>()
 
   navigator: INavigator = {
     prepare: async () => ({
@@ -62,7 +74,10 @@ export class FakeIssuer {
     if (url.href === `${ISSUER}/token` && init?.method === 'POST') {
       this.tokenCalls += 1
       const form = new URLSearchParams(String(init.body))
-      if (form.get('grant_type') === 'refresh_token') return json(400, { error: 'invalid_grant' })
+      if (form.get('grant_type') === 'refresh_token') {
+        const kept = this.refreshes.get(form.get('refresh_token') ?? '')
+        return kept && this.session ? json(200, this.tokens(kept)) : json(400, { error: 'invalid_grant' })
+      }
       const grant = this.grants.get(form.get('code') ?? '')
       if (!grant || form.get('client_id') !== CLIENT_ID || form.get('redirect_uri') !== grant.redirect) {
         return json(400, { error: 'invalid_grant' })
@@ -71,21 +86,35 @@ export class FakeIssuer {
         return json(400, { error: 'invalid_grant', error_description: 'PKCE' })
       }
       this.grants.delete(form.get('code') ?? '')
-      const now = Math.floor(Date.now() / 1000)
-      const idClaims: Record<string, unknown> = {
-        iss: ISSUER, aud: CLIENT_ID, sub: 'person-1', iat: now, exp: now + 3600, nonce: grant.nonce,
-        email: 'pat.master@eastside.example.org', ...this.idTokenChanges,
-      }
-      return json(200, {
-        access_token: jwt({ iss: ISSUER, aud: 'rfx-api', sub: 'person-1', scp: 'access_as_user', exp: now + 3600 }),
-        id_token: jwt(idClaims),
-        refresh_token: 'refresh-1',
-        token_type: 'Bearer',
-        expires_in: 3600,
-        scope: `openid profile email offline_access ${API_SCOPE}`,
-      })
+      return json(200, this.tokens(grant))
     }
     return json(404, { error: 'not_found' })
+  }
+
+  private tokens(grant: Grant) {
+    const now = this.now
+    const idClaims: Record<string, unknown> = {
+      iss: ISSUER, aud: CLIENT_ID, sub: 'person-1', iat: now, exp: now + 3600, nonce: grant.nonce,
+      sid: grant.sid, auth_time: grant.authTime, email: 'pat.master@eastside.example.org', ...this.idTokenChanges,
+    }
+    const refresh = `refresh-${this.refreshes.size + 1}`
+    this.refreshes.set(refresh, { ...grant, nonce: null })
+    return {
+      access_token: jwt({
+        iss: ISSUER, aud: 'rfx-api', sub: 'person-1', scp: 'access_as_user', iat: now, exp: now + 3600,
+        sid: grant.sid, auth_time: grant.authTime,
+      }),
+      id_token: jwt(idClaims),
+      refresh_token: refresh,
+      token_type: 'Bearer',
+      expires_in: 3600,
+      scope: `openid profile email offline_access ${API_SCOPE}`,
+    }
+  }
+
+  /** The issuer's sign-out page: the browser session ends; the next sign-in is a new one, with a new sid. */
+  signOutHere(): void {
+    this.session = null
   }
 
   /** The person picks themselves at the issuer: the callback address it sends the browser back to. */
@@ -94,7 +123,17 @@ export class FakeIssuer {
     if (!auth) throw new Error('no sign-in was started')
     const p = auth.searchParams
     const code = changes.code ?? `code-${this.grants.size + 1}`
-    this.grants.set(code, { challenge: p.get('code_challenge') ?? '', redirect: p.get('redirect_uri') ?? '', nonce: p.get('nonce') })
+    // No session: a real sign-in, a new sid. A session: single sign-on, unless the app asked to check again.
+    if (!this.session) {
+      this.sessions += 1
+      this.session = { sid: `sid-${this.sessions}`, authTime: this.now }
+    } else if (p.get('prompt') === 'login') {
+      this.session = { ...this.session, authTime: this.now }
+    }
+    this.grants.set(code, {
+      challenge: p.get('code_challenge') ?? '', redirect: p.get('redirect_uri') ?? '', nonce: p.get('nonce'),
+      sid: this.session.sid, authTime: this.session.authTime,
+    })
     const back = new URL(p.get('redirect_uri') ?? '')
     back.searchParams.set('code', code)
     back.searchParams.set('state', changes.state ?? p.get('state') ?? '')

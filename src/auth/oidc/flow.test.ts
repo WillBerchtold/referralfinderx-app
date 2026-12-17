@@ -188,6 +188,8 @@ describe("the API's refusal of a sign-in", () => {
     const guest = "Your organization's sign-in is a guest account, and guest accounts can't sign in here. Ask a Master."
     expect(signinRefusalOf(second)).toBe(second)
     expect(signinRefusalOf(guest)).toBe(guest)
+    const noTime = "Your organization's sign-in did not say when you signed in, so it can't be used here. Ask the administrator."
+    expect(signinRefusalOf(noTime)).toBe(noTime)
     expect(signinRefusalOf('Not allowed')).toBeNull()
   })
 })

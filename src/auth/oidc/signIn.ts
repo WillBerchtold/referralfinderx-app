@@ -7,24 +7,55 @@ import { api, ApiError } from '../../lib/api'
 import { checkIdToken, freshNonce, oidcSettings, userManager } from './config'
 import { safeReturnPath } from './returnPath'
 import { hasLinkCode, LINK_PATH } from '../authFragment'
+import { noteFreshSignInWanted, wantsFreshSignIn } from '../freshSignIn'
 
 /** What a sign-in carries in its own stored state: where to go after, and a setup link's code. */
 export interface SignInState {
   back?: string
   link?: string
+  /** This sign-in asked the identity system to check the person again (`prompt=login`). */
+  fresh?: boolean
 }
 
 /** A sign-in that came back wrong (state, nonce, PKCE, an error from the identity system), in one plain line. */
 export const SIGN_IN_FAILED = "Signing in didn't finish. Try again."
 const LINK_FAILED = "Your account couldn't be linked. Try the link again, or ask a Master for a new one."
 
-/** Sends the browser to the identity system. A setup link's code goes along in the stored state only. */
+/**
+ * Sends the browser to the identity system. A setup link's code goes along in the stored state only.
+ *
+ * `prompt=login` (the identity system checks the person again, and the token gets a new `auth_time`) when a setup
+ * link is being used, and once after the API said the session ended or asked for a recent sign-in
+ * (src/auth/freshSignIn.ts): single sign-on would otherwise hand back a token for the same ended session. Never
+ * otherwise, so an ordinary sign-in stays one click under single sign-on.
+ */
 export async function startSignIn(link: string | null, back: string): Promise<void> {
+  const fresh = Boolean(link) || wantsFreshSignIn()
   const state: SignInState = { back: safeReturnPath(back) }
   if (link) state.link = link
+  if (fresh) state.fresh = true
   // A fresh nonce for each sign-in: oidc-client-ts refuses an ID token that does not carry it back.
-  await userManager().signinRedirect({ state, nonce: freshNonce() })
+  await userManager().signinRedirect({ state, nonce: freshNonce(), ...(fresh ? { prompt: 'login' } : {}) })
 }
+
+/** "Sign in again" (Settings, Account): a fresh sign-in now, coming back to the same page. */
+export async function signInAgain(back: string): Promise<void> {
+  noteFreshSignInWanted()
+  await userManager().removeUser().catch(() => {})
+  await startSignIn(null, back)
+}
+
+let lastWasFresh = false
+
+/** Whether the sign-in this page finished asked for a fresh check (`prompt=login`). */
+export function lastSignInWasFresh(): boolean {
+  return lastWasFresh
+}
+
+/** Shown when the API still refuses right after a fresh sign-in: no loop, and the button stays. */
+export const STILL_ENDED =
+  "You signed in again, but ReferralFinderX still couldn't start a session. Wait a minute and try once more; if it keeps happening, ask a Master."
+
 
 let finishing: { url: string; done: Promise<{ error: string | null }> } | null = null
 
@@ -51,6 +82,7 @@ async function finishOnce(): Promise<{ error: string | null }> {
     return { error: SIGN_IN_FAILED }
   }
   const state = (user.state ?? {}) as SignInState
+  lastWasFresh = state.fresh === true
   window.history.replaceState(null, '', safeReturnPath(state.back))
   if (!state.link) return { error: null }
   try {
@@ -66,7 +98,7 @@ async function finishOnce(): Promise<{ error: string | null }> {
 /** Tests only: forget the callback already finished, as a new page load would. */
 // The API's own sentences for a held or closed organization, and (this build only) for a token whose sign-in
 // skipped the second step or is a guest's: shown as sent. Any other 403 keeps "no account has been set up".
-const SIGNIN_REFUSAL = /^(?:ReferralFinderX is (?:closed|not open yet) for your organisation\.|Your organization's sign-in (?:did not include its second step|is a guest account)[.,])/
+const SIGNIN_REFUSAL = /^(?:ReferralFinderX is (?:closed|not open yet) for your organisation\.|Your organization's sign-in (?:did not include its second step|is a guest account|did not say when you signed in)[.,])/
 export function signinRefusalOf(detail: string): string | null {
   const d = (detail ?? '').trim()
   return SIGNIN_REFUSAL.test(d) ? d : null
@@ -82,4 +114,5 @@ export async function setAsideForSetupLink(): Promise<void> {
 
 export function resetSignInForTests(): void {
   finishing = null
+  lastWasFresh = false
 }

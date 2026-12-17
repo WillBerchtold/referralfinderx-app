@@ -27,6 +27,18 @@ export function buttonLabelFor(issuer: string, configured?: string): string {
   return MICROSOFT_HOSTS.has(host) ? 'Sign in with Microsoft' : 'Sign in with your organization'
 }
 
+/**
+ * The issuer as the identity system writes it. Microsoft writes the tenant id in small letters in every token and
+ * discovery document, and the ID token's issuer is compared character for character, so a tenant id pasted in
+ * capitals is written the same way (as the API does).
+ */
+export function normalIssuer(issuer: string): string {
+  const trimmed = issuer.trim().replace(/\/+$/, '')
+  const url = new URL(trimmed)
+  if (!MICROSOFT_HOSTS.has(url.hostname)) return trimmed
+  return `${url.protocol}//${url.hostname}${url.pathname.toLowerCase()}`.replace(/\/+$/, '')
+}
+
 /** The settings from a build's environment, or an Error saying which one is missing or wrong. */
 export function settingsFrom(env: Record<string, string | undefined>): OidcSettings {
   const issuer = (env.VITE_OIDC_ISSUER ?? '').trim()
@@ -40,5 +52,5 @@ export function settingsFrom(env: Record<string, string | undefined>): OidcSetti
   if (url.protocol !== 'https:' && !(local && url.protocol === 'http:')) {
     throw new Error('VITE_OIDC_ISSUER must be https (http only for localhost)')
   }
-  return { issuer: issuer.replace(/\/+$/, ''), clientId, apiScope, buttonLabel: buttonLabelFor(issuer, env.VITE_OIDC_BUTTON_LABEL) }
+  return { issuer: normalIssuer(issuer), clientId, apiScope, buttonLabel: buttonLabelFor(issuer, env.VITE_OIDC_BUTTON_LABEL) }
 }

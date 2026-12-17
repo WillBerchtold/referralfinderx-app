@@ -1,6 +1,7 @@
 import { accessToken, signedInId } from '../auth/session'
 import { pathSeg } from './apiPath'
 import { noteSignedOutReason, signedOutSentence } from '../auth/signedOutReason'
+import { noteRefusal } from '../auth/freshSignIn'
 import type {
   AppNotification, ChangeRequest, CreatedUser, CurrentUser, CustomColumn,
   FilterCountRow, FilterCounts, FilterCountsQuery, InsurancePlan, LogsPage, PhiReviewPage,
@@ -113,6 +114,12 @@ const REFUSAL_SENTENCES: Record<string, string> = {
   identity_already_linked: "Your organization's account is already linked to another account here. Ask a Master.",
   account_not_available: 'This account is not available. Ask a Master.',
   no_passwords: "Passwords are not used here: you sign in with your organization's account.",
+  recent_sign_in_required:
+    'Changing your email address needs a recent sign-in. Select "Sign in again" under How you sign in, then change it within 10 minutes.',
+  made_up_address:
+    "This account's sign-in address is a made-up one, and nobody can sign in with it. Enter the person's work address with the new setup link.",
+  auth_time_missing:
+    "Your organization's sign-in did not say when you signed in, so it can't be used here. Ask the administrator of your organization's sign-in to add the auth_time claim to ReferralFinderX's access tokens (the setup guide's step 3).",
   // The API's refusals of a token from the clinic's own identity system (OpenID Connect builds).
   second_step_required: "Your organization's sign-in did not include its second step. Sign out, then sign in again and complete it.",
   guest_account_refused: "Your organization's sign-in is a guest account, and guest accounts can't sign in here. Ask a Master.",
@@ -212,6 +219,8 @@ async function raise(res: Response): Promise<never> {
   // A newer sign-in on another device of the same kind ended this session; the reason is
   // kept for the sign-in screen before the event signs this tab out.
   if (noteSignedOutReason(res.status, raw)) detail = signedOutSentence(res.status, raw) ?? detail
+  // An ended session (or a change that needs a recent sign-in): the next sign-in asks for a fresh one.
+  noteRefusal(res.status, raw)
   if (res.status === 401) {
     window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT))
   }
@@ -766,9 +775,10 @@ export const api = {
    * account, so sessions established under the stronger requirement must not
    * outlive it. */
   resetUserMfa: (id: string) => post<CurrentUser>(`/users/${pathSeg(id)}/mfa/reset`, {}),
-  resetUserPassword: (id: string, provisioning: Provisioning = 'password') =>
+  /** `email` (setup links only): the person's work address, replacing the account's sign-in address. */
+  resetUserPassword: (id: string, provisioning: Provisioning = 'password', email?: string) =>
     post<{ temporary_password: string | null; setup_link: string | null; email_sent: boolean | null }>(
-      `/users/${pathSeg(id)}/reset-password`, { provisioning }),
+      `/users/${pathSeg(id)}/reset-password`, email ? { provisioning, email } : { provisioning }),
 
   // Training.
   /** Layer 1: every person of the clinic with their tour state (self-reported). */

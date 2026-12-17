@@ -23,7 +23,8 @@ import { forgetPerUserBrowserData } from '../../lib/signOutForget'
 import { AuthContext } from '../authContext'
 import { CALLBACK_PATH, userManager } from './config'
 import { currentUser } from './session'
-import { finishSignIn, setAsideForSetupLink, signinRefusalOf } from './signIn'
+import { finishSignIn, lastSignInWasFresh, setAsideForSetupLink, signinRefusalOf, STILL_ENDED } from './signIn'
+import { forgetFreshSignIn, wantsFreshSignIn } from '../freshSignIn'
 
 // oxlint-disable-next-line react/only-export-components -- pass-through re-exports, as the Supabase build's file has
 export { hasRole, ROLE_RANK, useAuth } from '../authAccess'
@@ -67,6 +68,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const loadProfile = async () => {
     try {
       const me = await api.me()
+      forgetFreshSignIn()
       noteSessionIdleMinutes(me.session_idle_minutes)
       setProfile(me)
       setUnprovisioned(false)
@@ -75,8 +77,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setProfile(null)
       setUnprovisioned(err instanceof ApiError && err.status === 403)
       setSigninRefusal(err instanceof ApiError && err.status === 403 ? signinRefusalOf(err.message) : null)
-      // The API refused the token itself: this tab's copy is dead, so drop it and show the sign-in page.
-      if (err instanceof ApiError && err.status === 401) await userManager().removeUser().catch(() => {})
+      // The API refused the token itself: this tab's copy is dead, so drop it and show the sign-in page. Refused
+      // as an ended session right after a fresh sign-in: say so, once (the next sign-in still asks afresh).
+      if (err instanceof ApiError && err.status === 401) {
+        if (wantsFreshSignIn() && lastSignInWasFresh()) setSetupLinkError(STILL_ENDED)
+        await userManager().removeUser().catch(() => {})
+      }
     }
   }
 
@@ -137,7 +143,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let renewing = false
     const onSessionExpired = () => {
       if (renewing) return
-      if (peekSignedOutReason() !== null) {
+      // An ended session: a renewal keeps the same session, so it could only be refused again.
+      if (peekSignedOutReason() !== null || wantsFreshSignIn()) {
         void clearDeadSession()
         return
       }

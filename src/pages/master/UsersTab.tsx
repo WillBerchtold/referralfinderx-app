@@ -260,12 +260,17 @@ function ResetAction({
   onError: (message: string) => void
 }) {
   const [mode, setMode] = useState<Provisioning>(USES_SETUP_LINKS ? 'link' : 'password')
+  // Setup links only: the person's work address, replacing the account's sign-in address (an account from an
+  // installation that signed in with usernames holds a made-up one, which no link can be used with). Empty keeps it.
+  const [workAddress, setWorkAddress] = useState('')
 
   const { toast } = useToast()
 
   const run = async () => {
     try {
-      const { temporary_password, setup_link, email_sent } = await api.resetUserPassword(targetUser.id, mode)
+      const address = USES_SETUP_LINKS ? workAddress.trim() : ''
+      const { temporary_password, setup_link, email_sent } = await api.resetUserPassword(
+        targetUser.id, mode, address || undefined)
       if (email_sent === true) {
         toast({ intent: 'positive', title: `Recovery link emailed to ${targetUser.username}` })
         return
@@ -328,6 +333,17 @@ function ResetAction({
           </Select>
         </span>
       </span>
+      {USES_SETUP_LINKS && (
+        <Input
+          type="email"
+          size="sm"
+          value={workAddress}
+          onChange={(e) => setWorkAddress(e.target.value)}
+          placeholder="New work address (optional)"
+          aria-label={`New work address for ${targetUser.username}, replacing the one they sign in with (optional)`}
+          className="w-56 max-w-full min-w-0"
+        />
+      )}
       <ConfirmButton
         label={USES_SETUP_LINKS ? 'New setup link' : 'Reset password'}
         confirmLabel={confirmLabels[mode]}
