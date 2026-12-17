@@ -16,7 +16,7 @@ const HEADINGS: [string, Field | null][] = [
   ['Clinic', 'name'], ['Facility Name', 'name'], ['Referral To', 'name'], ['Refer to', 'name'],
   ['Specialist Office', 'name'], ['Site Name', 'name'], ['Location Name', 'name'], ['Dept Name', 'name'],
   ['Nombre', 'name'], ['Name of Practice', 'name'], ['Business Name', 'name'], ['Practice\nName', 'name'],
-  ['Organization Name', 'name'], ['Group Name', 'name'], ['Doctor', 'name'],
+  ['Organization Name', 'name'], ['Group Name', 'name'], ['Doctor', 'doctor'],
   // Specialty and subspecialty
   ['Specialty', 'specialty'], ['Speciality', 'specialty'], ['Provider Type', 'specialty'], ['Spec.', 'specialty'],
   ['SPCLTY', 'specialty'], ['Dept', 'specialty'], ['Department', 'specialty'], ['Type of Practice', 'specialty'],
@@ -186,11 +186,12 @@ describe('two columns that answer one plan', () => {
 
 describe('headings such as __proto__ and constructor', () => {
   it('are only headings', () => {
-    const rows = [['Name', 'Town', 'State', '__proto__', 'constructor', 'Ins'], ['A Example', 'Tampa', 'FL', 'Y', 'N', 'toString, __proto__']]
+    // In a run of plan columns, so read as plans.
+    const rows = [['Name', 'Town', 'State', 'Aetna', '__proto__', 'constructor', 'Medicaid', 'Ins'], ['A Example', 'Tampa', 'FL', 'Y', 'Y', 'N', 'N', 'toString, __proto__']]
     const list = buildList(rows, 0, readColumns(rows, 0))
     expect(list.problem).toBeNull()
-    expect(list.columns).toEqual(['name', 'town', 'state', 'insurer:__proto__', 'insurer:constructor', 'insurer:toString'])
-    expect(list.rows[0].slice(3)).toEqual(['Y', 'N', 'Y'])
+    expect(list.columns).toEqual(['name', 'town', 'state', 'insurer:Aetna', 'insurer:__proto__', 'insurer:constructor', 'insurer:Medicaid', 'insurer:toString'])
+    expect(list.rows[0].slice(3)).toEqual(['Y', 'Y', 'N', 'N', 'Y'])
     expect(({} as Record<string, unknown>).polluted).toBeUndefined()
   })
 })

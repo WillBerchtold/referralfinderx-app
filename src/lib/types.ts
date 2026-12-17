@@ -1608,6 +1608,8 @@ export interface ListImportState {
   tags?: string[]
   /** The insurer names the insurance list knows, so a column of them is read as a list of plans. */
   insurers?: string[]
+  /** The specialty names and their other spellings, so a column of them is read as the specialty. */
+  specialties?: string[]
 }
 
 /** What is sent to preview or load a spreadsheet: only the chosen columns, under the list's own names. */
@@ -1669,6 +1671,9 @@ export interface ListLoadResult {
   towns_added: number
   plans_added: number
   insurance_answers: number
+  /** The doctors the list names, and how many of them are new to the directory. Absent from an older API. */
+  doctors?: number
+  doctors_added?: number
   added: number
   applied: boolean
   snapshot_id: string | null

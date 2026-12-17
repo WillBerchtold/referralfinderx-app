@@ -79,11 +79,13 @@ describe('cells', () => {
     expect(rowWords([1, 2, 3, 4, 5, 6, 7])).toBe('rows 1, 2, 3, 4, 5 and 2 more')
   })
 
-  it('reads "Address" holding whole addresses as a full address, and an unnamed Y/N column as insurance', () => {
+  it('reads "Address" holding whole addresses as a full address; a Y/N column is a plan only when its heading says so', () => {
     expect(guessField('Address', ['1 A St, Providence, RI 02903', '2 B St, Warwick, RI 02886'])).toBe('address')
     expect(guessField('Address', ['1 A St', '2 B St'])).toBe('street')
     expect(guessField('Location', ['Providence, RI', 'Warwick, RI'])).toBe('townState')
-    expect(guessField('Tidewell Example', ['Y', 'N', ''])).toBe('insurer')
+    expect(guessField('Tidewell Health Plan', ['Y', 'N', ''])).toBe('insurer')
+    expect(guessField('Tidewell Example', ['Y', 'N', ''])).toBe('skip')
+    expect(guessField('Referral needed?', ['Y', 'N', ''])).toBe('skip')
     expect(guessField('Comments', ['Y'])).toBe('skip')
     expect(guessField('Phone #', ['401-555-0100'])).toBe('phone')
   })
@@ -189,8 +191,11 @@ describe('Tags and county', () => {
   it('reads a Tags column, a County column, and Y/N columns headed by a known tag', () => {
     const cols = readColumns(sheet, 0, KNOWN)
     expect(cols.map((c) => c.field)).toEqual(['name', 'town', 'state', 'county', 'tags', 'tagYN', 'tagYN', 'insurer'])
-    // Without the standard list, a Y/N column is read as an insurance plan, as before.
-    expect(readColumns(sheet, 0).map((c) => c.field).slice(5)).toEqual(['insurer', 'insurer', 'insurer'])
+    // Without the standard list, a Y/N column is a plan only beside one its heading names ("Harbor Example Plan");
+    // the one further along is asked about, not loaded until answered.
+    const bare = readColumns(sheet, 0)
+    expect(bare.map((c) => c.field).slice(5)).toEqual(['skip', 'insurer', 'insurer'])
+    expect(bare[5].sure).toBe(false)
     expect(guessField('Procedures offered', ['Vasectomy; Mohs surgery'])).toBe('tags')
     expect(guessField('Keywords', ['EMG'])).toBe('tags')
     expect(guessField('County', ['Kent'])).toBe('county')
