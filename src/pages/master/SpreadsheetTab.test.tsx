@@ -283,6 +283,21 @@ describe('Load a spreadsheet', () => {
       .toEqual([['a', 'Cardiology'], ['b', 'Acupuncture'], ['c', '4459000']])
   })
 
+  it('a heading the insurance list reads as one of its lines is not asked its lines', async () => {
+    h.previewList.mockResolvedValue(result({
+      look: [], already: [], names: [{ kind: 'insurance', typed: 'TennCare', state: '', offices: 1, outcome: 'standard',
+        standard: 'TennCare', chosen: null, ref: 'i2', suggestions: [] }, { kind: 'insurance', typed: 'Glimmer Example Health', state: '',
+        offices: 1, outcome: 'own', standard: null, chosen: null, ref: 'i3', suggestions: [] }],
+    }))
+    await chooseFile(`Name,Town,State,TennCare,Glimmer Example Health\nHarbor Example,Nashville,TN,Y,N\n`, 'offices.csv')
+    fireEvent.click(await screen.findByRole('button', { name: 'Review' }))
+    const tidied = await screen.findByRole('region', { name: 'How your values were read' })
+    expect(within(tidied).queryByText(/Which lines does “TennCare” cover/)).toBeNull()
+    expect(within(tidied).queryByText(/^TennCare/)).toBeNull()
+    // An insurer the list does not know is asked with the plain line words.
+    expect(within(tidied).getByText(/Which lines does “Glimmer Example Health” cover/)).toBeInTheDocument()
+  })
+
   it('an insurer heading asks its lines, the state\'s first, and sends the lines chosen', async () => {
     h.previewList.mockResolvedValue(result({
       look: [], already: [], names: [{ kind: 'insurance', typed: 'Aetna', state: '', offices: 2, outcome: 'suggest', standard: null,

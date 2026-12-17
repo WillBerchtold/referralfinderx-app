@@ -406,13 +406,15 @@ const PickRow = memo(function PickRow({ option: o, on, flat, inSheet, hintId, on
           and small, read as the option's description (not its name). */}
       {o.hint ? (
         <span className="min-w-0 flex-1">
-          <span className="block truncate" title={o.label ?? o.value}>{o.label ?? o.value}</span>
+          <span className="line-clamp-2 [overflow-wrap:anywhere]" title={o.label ?? o.value}>{o.label ?? o.value}</span>
           <span id={hintId} aria-hidden="true" className="block text-[length:var(--fs-12)] font-normal text-[var(--ds-color-muted)]" data-option-hint="">
             {o.hint}
           </span>
         </span>
       ) : (
-        <span className="min-w-0 flex-1 truncate" title={o.label ?? o.value}>{o.label ?? o.value}</span>
+        // A long name (an insurer and its line, "Neighborhood Health Plan of Rhode Island — Medicaid") wraps to a
+        // second line, so its end (the line) is never cut off.
+        <span className="min-w-0 flex-1 line-clamp-2 [overflow-wrap:anywhere]" title={o.label ?? o.value}>{o.label ?? o.value}</span>
       )}
       {o.count !== undefined && (
         inSheet ? (

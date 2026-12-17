@@ -84,7 +84,8 @@ function Tidied({ names, formats, answers, askLines, lineChoice, lineRefs, busy,
   onLineRefs: (name: string, refs: string[]) => void
 }) {
   // An insurer heading ("Aetna") is said by its line question below, not in the list of values.
-  const changed = names.filter((n) => n.outcome !== 'own' && !n.ask_lines)
+  // A heading already written as the list's name ("TennCare") changes nothing to show.
+  const changed = names.filter((n) => n.outcome !== 'own' && !n.ask_lines && !(n.outcome === 'standard' && n.standard === n.typed))
   const insurerLines = names.filter((n) => n.ask_lines)
   // An insurance column split into lines is said by its line question, not again as kept.
   const own = names.filter((n) => n.outcome === 'own' && !(n.kind === 'insurance' && (lineChoice[n.typed] ?? []).length))
