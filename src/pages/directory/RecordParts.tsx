@@ -15,6 +15,7 @@ import WholeWords from '../../ui/WholeWords'
 import DirGlyph from './DirGlyph'
 import TagOrigins from './TagOrigins'
 import { Kicker } from './TreeParts'
+import { telHref } from '../../lib/site'
 
 /**
  * The pieces the group, place and person records share, in the search
@@ -472,12 +473,6 @@ function PersonLink({ person }: { person: PersonRef }) {
   )
 }
 
-/** "tel:+18555550179" from "1-855-555-0179"; "" when there are no digits. */
-function telHref(phone: string): string {
-  const digits = phone.replace(/\D/g, '')
-  if (!digits) return ''
-  return digits.length === 10 ? `tel:+1${digits}` : `tel:+${digits}`
-}
 
 /** The dotted leader from a name to its number (the standard's `.lead`): 28
  *  at the least, lifted 4 to sit on the text's baseline, drawn in green from

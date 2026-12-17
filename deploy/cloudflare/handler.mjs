@@ -105,9 +105,26 @@ async function mapFile(request, env) {
 }
 
 /**
+ * The base path the demo was built for (`BASE_PATH`, "/" by default): "/" or
+ * one path such as "/map/". Anything else is refused, so a mistyped setting
+ * fails loudly rather than serving the wrong files.
+ */
+export function basePathOf(value) {
+  const v = (value ?? '').trim()
+  if (!v || v === '/') return '/'
+  if (!/^\/(?:[a-z0-9-]+\/)+$/.test(v)) throw new Error(`BASE_PATH must look like /map/: ${v}`)
+  return v
+}
+
+const notFound = () => new Response('Not found', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } })
+
+/**
  * The Worker. `siteHeaders`: the build's `_headers` text, applied to every
  * answer (the app's security headers). `NOINDEX` ("1" by default) keeps the
- * whole site out of search engines; "0" lets them in.
+ * whole site out of search engines; "0" lets them in. `BASE_PATH` ("/" by
+ * default) is the path the demo was built for: under "/map/", another site
+ * passes it every address under /map/ unchanged, and this Worker reads each
+ * one as the same address at the root of its files.
  */
 export function createHandler({ siteHeaders = '' } = {}) {
   const rules = parseHeaders(siteHeaders)
@@ -117,16 +134,23 @@ export function createHandler({ siteHeaders = '' } = {}) {
       if (request.method !== 'GET' && request.method !== 'HEAD') {
         return new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD', 'Content-Type': 'text/plain; charset=utf-8' } })
       }
-      const answer = url.pathname === MAP_PATH ? await mapFile(request, env) : await env.ASSETS.fetch(request)
+      const base = basePathOf(env.BASE_PATH)
+      let path = url.pathname
+      if (base !== '/') {
+        const root = base.slice(0, -1)
+        if (path === root) return new Response(null, { status: 301, headers: { Location: base + url.search, 'Cache-Control': 'no-store' } })
+        if (!path.startsWith(base)) return notFound()
+        path = path.slice(root.length)
+        request = new Request(new URL(path + url.search, url), request)
+      }
+      const answer = path === MAP_PATH ? await mapFile(request, env) : await env.ASSETS.fetch(request)
       // Any address opens the app, but a file that is not there is missing: the
       // page in its place would be kept for a year under /assets/.
-      if (isFile(url.pathname) && (answer.headers.get('Content-Type') ?? '').startsWith('text/html')) {
-        return new Response('Not found', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } })
-      }
+      if (isFile(path) && (answer.headers.get('Content-Type') ?? '').startsWith('text/html')) return notFound()
       const headers = new Headers(answer.headers)
-      applyRules(rules, url.pathname, headers)
+      applyRules(rules, path, headers)
       // The map file keeps its own caching, not the hashed assets'.
-      if (url.pathname === MAP_PATH) headers.set('Cache-Control', MAP_CACHE)
+      if (path === MAP_PATH) headers.set('Cache-Control', MAP_CACHE)
       headers.delete('X-Robots-Tag')
       if (env.NOINDEX !== '0') headers.set('X-Robots-Tag', 'noindex, nofollow')
       return new Response(answer.body, { status: answer.status, statusText: answer.statusText, headers })

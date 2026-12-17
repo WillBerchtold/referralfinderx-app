@@ -1,3 +1,4 @@
+import { sitePath } from '../lib/site'
 /**
  * The ReferralFinderX mark, in both faces.
  *
@@ -27,14 +28,14 @@ export default function RfxMark({
     <>
       <img
         className={`rfx-mark rfx-mark--on-dark${cls}`}
-        src="/rfx-mark.svg"
+        src={sitePath('/rfx-mark.svg')}
         alt={alt}
         width={size}
         height={size}
       />
       <img
         className={`rfx-mark rfx-mark--on-light${cls}`}
-        src="/rfx-mark-on-light.svg"
+        src={sitePath('/rfx-mark-on-light.svg')}
         alt={alt}
         width={size}
         height={size}

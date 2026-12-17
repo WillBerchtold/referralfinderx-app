@@ -8,6 +8,7 @@ import { BASEMAP_SOURCE, buildMapStyle } from './style'
 import { RETRY_AFTER_MS, createTileHealth, isTileEvent, tileOf } from './tileHealth'
 import Overlay, { type Scene } from './Overlay'
 import { viewCovered } from './cover'
+import { EMBED, sitePath } from '../lib/site'
 
 export type MapFailure = 'engine' | 'error'
 
@@ -37,7 +38,7 @@ function missingGlyphs(event: unknown): { shipped: boolean } | null {
 }
 
 function style(theme: ThemeKey, tilesUrl: string) {
-  return buildMapStyle(theme, { tilesUrl, glyphsBase: window.location.origin + '/map/glyphs' })
+  return buildMapStyle(theme, { tilesUrl, glyphsBase: window.location.origin + sitePath('/map/glyphs') })
 }
 
 export default function MapPanel(props: MapPanelProps) {
@@ -84,6 +85,9 @@ export default function MapPanel(props: MapPanelProps) {
         maxZoom: 18,
         // The world goes round, so Alaska can stand in the middle of the map.
         renderWorldCopies: true,
+        // In a frame on another page (the demo, ?embed=1), one wheel or one
+        // finger scrolls that page; zooming takes Ctrl or two fingers.
+        cooperativeGestures: EMBED,
       })
       shownTheme.current = now.theme
       fitted.current = first ? now.fitKey : ''

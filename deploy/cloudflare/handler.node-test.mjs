@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { MAP_CACHE, MAP_PATH, createHandler, parseHeaders, rangeOf } from './handler.mjs'
+import { MAP_CACHE, MAP_PATH, basePathOf, createHandler, parseHeaders, rangeOf } from './handler.mjs'
 
 const SITE = `# generated
 /*
@@ -117,4 +117,29 @@ test('a missing file is a 404 nobody keeps, never the page in its place', async 
     assert.equal(r.headers.get('Cache-Control'), 'no-store')
   }
   assert.equal((await get('/offices/12')).status, 200)
+})
+
+test('under a base path: /map/… is read at the root of the files, anything else is missing', async () => {
+  const e = env({ BASE_PATH: '/map/' })
+  const page = await get('/map/tickets', undefined, e)
+  assert.equal(page.status, 200)
+  assert.equal(await page.text(), '<html>/tickets')
+  assert.equal(page.headers.get('Content-Security-Policy'), "default-src 'self'")
+  const asset = await get('/map/assets/app.js', undefined, e)
+  assert.equal(asset.headers.get('Cache-Control'), 'public, max-age=31536000, immutable')
+  const tiles = await get('/map' + MAP_PATH, { headers: { Range: 'bytes=0-3' } }, e)
+  assert.equal(tiles.status, 206)
+  assert.equal(await tiles.text(), '0123')
+  assert.equal((await get(MAP_PATH, undefined, e)).headers.get('Accept-Ranges'), null, 'the map file is under the base path only')
+  assert.equal((await get('/tickets', undefined, e)).status, 404)
+  const bare = await get('/map?embed=1', undefined, e)
+  assert.equal(bare.status, 301)
+  assert.equal(bare.headers.get('Location'), '/map/?embed=1')
+})
+
+test('the base path setting: "/" or one path like /map/, nothing else', () => {
+  assert.equal(basePathOf(undefined), '/')
+  assert.equal(basePathOf(''), '/')
+  assert.equal(basePathOf('/map/'), '/map/')
+  for (const bad of ['map', '/map', 'map/', '/Map/', '/../', '//x/']) assert.throws(() => basePathOf(bad), /BASE_PATH/, bad)
 })

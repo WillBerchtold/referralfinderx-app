@@ -31,6 +31,7 @@ import { useEffect, useState } from 'react'
 import { resolveContactEmail } from '../lib/contactEmail'
 import { isFirstBoot, waitStart } from './bootClock'
 import { APP_NAME } from '../lib/appName'
+import { sitePath } from '../lib/site'
 
 /** Seconds before each line appears. The first mirrors the CSS delay in boot.css. */
 const WAKING_AFTER = 5
@@ -56,8 +57,8 @@ export default function BootScreen({ label = `Loading ${APP_NAME}` }: { label?: 
 
   return (
     <div role="status" aria-live="polite" className="boot">
-      <img className="boot__logo rfx-mark rfx-mark--on-dark" src="/rfx-mark.svg" alt="" />
-      <img className="boot__logo rfx-mark rfx-mark--on-light" src="/rfx-mark-on-light.svg" alt="" />
+      <img className="boot__logo rfx-mark rfx-mark--on-dark" src={sitePath('/rfx-mark.svg')} alt="" />
+      <img className="boot__logo rfx-mark rfx-mark--on-light" src={sitePath('/rfx-mark-on-light.svg')} alt="" />
       {/* The busy rule: the accent printing across a track, as the fax header line's does
           while it searches (boot.css); full and still under reduced motion. */}
       <div className="boot__ring" aria-hidden="true" />

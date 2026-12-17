@@ -1,0 +1,82 @@
+/* The public demo's strip (DemoFrame.tsx): fixed at the top of every screen,
+   above every layer of the app. The pages below start under it: the root
+   and every full-window layer move down by its height (--demo-strip, set
+   from the strip's own size, so a phone's two lines are counted). */
+.demo-strip {
+  position: fixed;
+  z-index: 1000;
+  top: 0;
+  left: 0;
+  right: 0;
+  color: var(--ds-color-sheet);
+  background: var(--ds-color-ink);
+  font: 400 var(--ds-type-size-13)/var(--ds-type-lh-ui) var(--ds-font-ui);
+  padding-top: env(safe-area-inset-top, 0px);
+}
+.demo-strip-in {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px 18px;
+  min-height: 34px;
+  padding: 6px max(14px, env(safe-area-inset-right, 0px)) 6px max(14px, env(safe-area-inset-left, 0px));
+  text-align: center;
+}
+.demo-warning { margin: 0; }
+.demo-warning strong { font-weight: var(--ds-type-weight-semibold); }
+.demo-links { display: inline-flex; gap: 16px; }
+.demo-strip :is(button, a) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: var(--ds-type-weight-medium);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.demo-strip :is(button, a):focus-visible { outline: 2px solid var(--ds-color-accent); outline-offset: 2px; border-radius: var(--ds-radius-s); }
+.demo-about {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(320px, calc(100vw - 24px));
+  padding: 14px 16px;
+  display: grid;
+  gap: 10px;
+  text-align: left;
+  color: var(--ds-color-ink);
+  background: var(--ds-color-surface);
+  border: 1px solid var(--ds-color-line-2);
+  border-radius: var(--ds-radius-l);
+  box-shadow: var(--ds-elev-float);
+  font-size: var(--ds-type-size-13);
+  line-height: 1.5;
+}
+.demo-about p { margin: 0; }
+.demo-strip .demo-about a { justify-self: start; gap: 4px; color: var(--ds-color-accent-strong); font-weight: var(--ds-type-weight-semibold); text-decoration: none; }
+.demo-strip .demo-about a:hover { text-decoration: underline; }
+.demo-about .small { color: var(--ds-color-muted); font-size: var(--ds-type-size-12); }
+
+html.demo #root { padding-top: var(--demo-strip, 34px); }
+html.demo .h-dvh { height: calc(100dvh - var(--demo-strip, 34px)); }
+html.demo .mx.full,
+html.demo .fixed.inset-0,
+html.demo .psheet-root { top: var(--demo-strip, 34px); }
+
+/* In a frame the map's own theme switch is left out: the page around it
+   sets the look. A wheel or a finger over the map scrolls that page (the
+   map lets it pass, cooperative gestures), so the frame's own document hands
+   it on instead of stopping it; the results list still keeps its own. */
+html.demo-embed .mx.full .mx-brand > button.icon { display: none; }
+html.demo-embed, html.demo-embed body { overscroll-behavior: auto; }
+
+@media print { .demo-strip { position: static; } html.demo #root { padding-top: 0; } }

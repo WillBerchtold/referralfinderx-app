@@ -3,11 +3,13 @@
  * browser can offer to install the app.
  */
 
+import { sitePath } from './site'
+
 const GROUND = '#111411'
 const APP_MARK = 'data-app-home'
 
 /** The clinic app's manifest. */
-export const CLINIC_MANIFEST = '/app.webmanifest'
+export const CLINIC_MANIFEST = sitePath('/app.webmanifest')
 
 /** The clinic app's top bar ground (`.topbar`), the token that follows the look. */
 const SHEET_TOKEN = '--ds-color-sheet'

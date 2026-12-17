@@ -96,6 +96,19 @@ describe('the policy', () => {
     assert.equal(directive(on, 'frame-src'), 'frame-src https://challenges.cloudflare.com')
   })
 
+  it('lets the same site frame the app only with FRAME_SAME_SITE=1', () => {
+    const off = buildCsp(hostsFrom({}), [])
+    assert.equal(directive(off, 'frame-ancestors'), "frame-ancestors 'none'")
+    assert.match(headersFile(off), /^ {2}X-Frame-Options: DENY$/m)
+    const hosts = hostsFrom({ FRAME_SAME_SITE: '1' })
+    const on = buildCsp(hosts, [])
+    assert.equal(directive(on, 'frame-ancestors'), "frame-ancestors 'self'")
+    assert.equal(directive(on, 'frame-src'), "frame-src 'none'")
+    const file = headersFile(on, { frameSelf: hosts.frameSelf })
+    assert.match(file, /^ {2}X-Frame-Options: SAMEORIGIN$/m)
+    assert.doesNotMatch(file, /DENY/)
+  })
+
   it('writes one block for every path, lifts noindex on /sign-in and caches /assets for good', () => {
     const file = headersFile("default-src 'self'")
     assert.match(file, /^\/\*\n {2}Content-Security-Policy: default-src 'self'\n/m)

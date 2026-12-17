@@ -149,18 +149,55 @@ export function fillManifestName(text: string, name: string): string {
 }
 
 /**
+ * The web manifest's text with every address on the site (`id`, `start_url`,
+ * `scope`, the icons, the related app) under `base` (`/map/`). The root base
+ * leaves the text as it is.
+ */
+export function fillManifestBase(text: string, base: string): string {
+  if (base === '/') return text
+  const under = (value: unknown) => (typeof value === 'string' && value.startsWith('/') && !value.startsWith('//') ? base.replace(/\/$/, '') + value : value)
+  const manifest = JSON.parse(text) as Record<string, unknown>
+  for (const key of ['id', 'start_url', 'scope']) manifest[key] = under(manifest[key])
+  for (const list of [manifest.icons, manifest.related_applications]) {
+    if (!Array.isArray(list)) continue
+    for (const entry of list as Record<string, unknown>[]) {
+      if ('src' in entry) entry.src = under(entry.src)
+      if ('url' in entry) entry.url = under(entry.url)
+    }
+  }
+  return JSON.stringify(manifest, null, 2) + '\n'
+}
+
+/**
+ * The base path a build is served under (vite.config.ts): `/` unless the
+ * demo is built with `BASE_PATH` set, as `/map/` for a site that holds the
+ * demo at /map/. One path, starting and ending with '/', letters, digits and
+ * hyphens between.
+ */
+export function basePath(mode: string, value: string | undefined): string {
+  const v = (value ?? '').trim()
+  if (!v || v === '/') return '/'
+  if (mode !== 'demo') throw new Error('BASE_PATH is for the demo build only (vite build --mode demo)')
+  if (!/^\/(?:[a-z0-9-]+\/)+$/.test(v)) throw new Error(`BASE_PATH must look like /map/: ${v}`)
+  return v
+}
+
+/**
  * public/app.webmanifest with the product name from `VITE_APP_NAME`: the dev
  * server answers /app.webmanifest with the filled text, and a build rewrites
- * the copy in the output folder once Vite has copied public/ there.
+ * the copy in the output folder once Vite has copied public/ there (and puts
+ * its addresses under the base path, fillManifestBase).
  */
 export function manifestName(): Plugin {
   let name = DEFAULT_APP_NAME
+  let base = '/'
   let publicDir = ''
   let outDir = ''
   return {
     name: 'rfx-manifest-name',
     configResolved(config) {
       name = resolveAppName(config.env.VITE_APP_NAME as string | undefined)
+      base = config.base
       publicDir = config.publicDir
       outDir = join(config.root, config.build.outDir)
     },
@@ -171,9 +208,9 @@ export function manifestName(): Plugin {
       })
     },
     closeBundle() {
-      if (name === DEFAULT_APP_NAME) return
+      if (name === DEFAULT_APP_NAME && base === '/') return
       const file = join(outDir, 'app.webmanifest')
-      writeFileSync(file, fillManifestName(readFileSync(file, 'utf8'), name))
+      writeFileSync(file, fillManifestBase(fillManifestName(readFileSync(file, 'utf8'), name), base))
     },
   }
 }

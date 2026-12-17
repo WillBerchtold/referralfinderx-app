@@ -12,6 +12,7 @@ import {
 } from './directory'
 import { formatAgeRange, formatRanges } from './ages'
 import { specialtyList } from './specialtyNames'
+import { telHref } from './site'
 
 /** The new-patients cell: dot tone and word. `Closed` wins over the answer. */
 export type NpTone = 'ok' | 'no' | 'unk'
@@ -259,10 +260,7 @@ export interface OfficeRowsOptions {
 
 function phoneHrefFor(raw: string | null | undefined): string {
   // No number, no tel: link (and no crash on a row that lacks the field).
-  if (!raw) return ''
-  const digits = raw.replace(/\D/g, '')
-  if (!digits) return ''
-  return digits.length === 10 ? `tel:+1${digits}` : `tel:+${digits}`
+  return telHref(raw)
 }
 
 function compactOfTree(
