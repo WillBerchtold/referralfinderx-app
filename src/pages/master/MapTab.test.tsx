@@ -9,7 +9,14 @@ import type { MapPlaces } from '../../lib/types'
  * page to fix. Nothing is sent before the switch is on: the page only asks the server what stands.
  */
 
-const h = vi.hoisted(() => ({ mapPlaces: vi.fn(), mapSwitch: vi.fn() }))
+const h = vi.hoisted(() => ({
+  mapPlaces: vi.fn(), mapSwitch: vi.fn(), placeOffice: vi.fn(), keepOfficePlace: vi.fn(), officePlace: vi.fn(),
+}))
+// The drawer is tested on its own (src/map/PlaceOfficeDrawer.test.tsx): here it only says it opened, and for whom.
+vi.mock('../../map/PlaceOfficeDrawer', () => ({
+  default: ({ officeName, place }: { officeName: string; place: { office_id: number } }) =>
+    <div role="dialog" aria-label={`Place ${officeName}`}>{`office ${place.office_id}`}</div>,
+}))
 vi.mock('../../lib/api', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../lib/api')>()
   return { ...real, api: { ...h } }
@@ -118,5 +125,75 @@ describe('Master settings > Map', () => {
     fireEvent.click(sw)
     expect(await screen.findByText('The map was not switched')).toBeInTheDocument()
     expect(h.mapSwitch).toHaveBeenCalledWith(false)
+  })
+
+  describe('placing by hand', () => {
+    const la = { id: 9, name: 'Library Example Clinic', town: 'Los Angeles', suggestion: '630 W 5th St, Los Angeles, CA 90013' }
+    const box = { id: 10, name: 'Boxed Example', town: 'Madison', suggestion: null }
+    const withRows = (over: Partial<MapPlaces> = {}) => state({
+      map_on: true, lookups_on: true, placed: 228, cannot_place: 2, can_place: true,
+      reasons: [
+        { reason: 'zip_differs', label: 'The Census Bureau’s closest match has a different ZIP code', count: 1, offices: [la] },
+        { reason: 'po_box', label: 'A PO box, not a street address', count: 1, offices: [box] },
+      ],
+      ...over,
+    })
+
+    it('shows the closest match and says why in words, with "Use this place" and "Place it myself"', async () => {
+      h.mapPlaces.mockResolvedValue(withRows())
+      show()
+      const zip = await screen.findByRole('region', { name: 'The Census Bureau’s closest match has a different ZIP code' })
+      expect(within(zip).getByText('Closest match: 630 W 5th St, Los Angeles, CA 90013')).toBeInTheDocument()
+      expect(within(zip).getByRole('link', { name: 'Library Example Clinic' })).toHaveAttribute('href', '/offices/9')
+      expect(within(zip).getByRole('button', { name: 'Use this place' })).toBeInTheDocument()
+      expect(within(zip).getByRole('button', { name: 'Place it myself' })).toBeInTheDocument()
+      // A PO box: nothing suggested, but a person may place it.
+      const po = screen.getByRole('region', { name: 'A PO box, not a street address' })
+      expect(within(po).queryByRole('button', { name: 'Use this place' })).not.toBeInTheDocument()
+      expect(within(po).getByRole('button', { name: 'Place it myself' })).toBeInTheDocument()
+      expect(within(po).queryByText(/Closest match/)).not.toBeInTheDocument()
+    })
+
+    it('"Use this place" takes the match and reads the list again', async () => {
+      h.mapPlaces.mockResolvedValueOnce(withRows())
+      h.mapPlaces.mockResolvedValue(withRows({ placed: 229, cannot_place: 1, reasons: [withRows().reasons[1]] }))
+      h.placeOffice.mockResolvedValue({})
+      show()
+      fireEvent.click(await screen.findByRole('button', { name: 'Use this place' }))
+      await waitFor(() => expect(h.placeOffice).toHaveBeenCalledWith(9, { use_suggestion: true }))
+      expect(await screen.findByText('229 of 230 offices are on the map.')).toBeInTheDocument()
+    })
+
+    it('"Place it myself" reads the office’s place and opens the map for it', async () => {
+      h.mapPlaces.mockResolvedValue(withRows())
+      h.officePlace.mockResolvedValue({ office_id: 10 })
+      show()
+      const po = await screen.findByRole('region', { name: 'A PO box, not a street address' })
+      fireEvent.click(within(po).getByRole('button', { name: 'Place it myself' }))
+      await waitFor(() => expect(h.officePlace).toHaveBeenCalledWith(10))
+      expect(await screen.findByRole('dialog', { name: 'Place Boxed Example' })).toHaveTextContent('office 10')
+    })
+
+    it('lists a hand-placed office whose address changed once, to keep or place again', async () => {
+      h.mapPlaces.mockResolvedValueOnce(withRows({
+        check: { label: 'Address changed: check its place', count: 1, offices: [{ id: 11, name: 'Moved Example', town: 'Madison', suggestion: null }] },
+      }))
+      h.mapPlaces.mockResolvedValue(withRows({ check: { label: 'Address changed: check its place', count: 0, offices: [] } }))
+      h.keepOfficePlace.mockResolvedValue({})
+      show()
+      const check = await screen.findByRole('region', { name: 'Address changed: check its place' })
+      expect(within(check).getByRole('heading', { name: 'Address changed: check its place (1)' })).toBeInTheDocument()
+      fireEvent.click(within(check).getByRole('button', { name: 'Keep this place' }))
+      await waitFor(() => expect(h.keepOfficePlace).toHaveBeenCalledWith(11))
+      await waitFor(() => expect(screen.queryByRole('region', { name: 'Address changed: check its place' })).not.toBeInTheDocument())
+    })
+
+    it('offers no action to someone who may not place, and still says why', async () => {
+      h.mapPlaces.mockResolvedValue(withRows({ can_place: false }))
+      show()
+      await screen.findByText('Closest match: 630 W 5th St, Los Angeles, CA 90013')
+      expect(screen.queryByRole('button', { name: 'Use this place' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Place it myself' })).not.toBeInTheDocument()
+    })
   })
 })

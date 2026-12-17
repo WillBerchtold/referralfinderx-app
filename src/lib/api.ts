@@ -21,7 +21,7 @@ import type {
 import { clearSearchReadCache } from './searchReadCache'
 import { cachedCatalogRead, clearCatalogCache } from './catalogCache'
 import type { AdditionRequest, InsurerLine, StandardNameMatch, StandardPlan } from './types'
-import type { ListImportState, ListLoadBody, ListLoadResult, MapPlaces } from './types'
+import type { ListImportState, ListLoadBody, ListLoadResult, MapPlaces, OfficePlace } from './types'
 
 const API_URL = import.meta.env.VITE_API_URL as string
 
@@ -750,6 +750,12 @@ export const api = {
   // The map's switch in Master settings: how many offices are on the map, and turning it on or off.
   mapPlaces: () => get<MapPlaces>('/map/places'),
   mapSwitch: (on: boolean) => put<MapPlaces>('/map/switch', { on }),
+  officePlace: (id: number) => get<OfficePlace>(`/offices/${id}/place`),
+  placeOffice: (id: number, body: { lat: number; lon: number } | { use_suggestion: true }) =>
+    put<OfficePlace>(`/offices/${id}/place`, body),
+  removeOfficePlace: (id: number) => del<OfficePlace>(`/offices/${id}/place`),
+  undoOfficePlace: (id: number) => post<OfficePlace>(`/offices/${id}/place/undo`),
+  keepOfficePlace: (id: number) => post<OfficePlace>(`/offices/${id}/place/keep`),
 
   // Snapshots
   listSnapshots: () => get<Snapshot[]>('/snapshots'),

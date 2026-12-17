@@ -100,6 +100,8 @@ export const outcomeIntent = (outcome: HistoryOutcome): PillIntent =>
  */
 export const FIELD_LABELS: Record<string, string> = {
   provider_name: 'Office name',
+  /** A person's change to the office's place on the map (the server's fixed words, never the numbers). */
+  place: 'Place on the map',
   specialty: 'Specialty',
   /** Several specialties, the main one first. */
   specialties: 'Specialties',

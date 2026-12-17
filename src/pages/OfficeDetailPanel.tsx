@@ -37,6 +37,7 @@ import { reducedMotion } from '../ui/motion'
 import { isSystemName } from '../lib/systemActor'
 import { useToast } from '../ui/Toast'
 import { useMediaQuery } from '../lib/useMediaQuery'
+import OfficePlace from './OfficePlace'
 import { useAuth, hasRole } from '../auth/AuthProvider'
 import { StalenessDetail, stalenessOf } from '../lib/staleness'
 import PersonName from '../ui/PersonName'
@@ -2249,6 +2250,8 @@ const OfficeDetailBody = memo(function OfficeDetailBody({
                 ? <>{newPatientsRow}{agesRow}{spanishRow}{bookingRow}{addressRow}</>
                 : <>{newPatientsRow}{spanishRow}{agesRow}{bookingRow}{addressRow}</>}
             </dl>
+            {/* The office's place on the map, while the clinic's map is on (OfficePlace.tsx). */}
+            {profile?.map_view === true && <OfficePlace officeId={office.id} officeName={office.provider_name} />}
           </Section>
           </QuietTitle.Provider>
 

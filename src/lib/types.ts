@@ -1595,7 +1595,17 @@ export interface StandardNameMatch {
 }
 
 /** Why an office could not be placed on the map from its street address (`GET /map/places`). */
-export type MapPlaceReason = 'no_street' | 'po_box' | 'no_state' | 'no_town' | 'no_match' | 'tie' | 'disagrees'
+export type MapPlaceReason =
+  | 'no_street' | 'po_box' | 'no_state' | 'no_town' | 'no_match' | 'tie' | 'disagrees' | 'zip_differs' | 'removed'
+
+/** One office on the Master settings map list. */
+export interface MapPlaceOffice {
+  id: number
+  name: string
+  town: string
+  /** The Census Bureau's closest match, as an address in words, when it kept one: never a pin. */
+  suggestion?: string | null
+}
 
 /** `GET /map/places` and `PUT /map/switch` (Master): the map's switch and how many offices are on it. */
 export interface MapPlaces {
@@ -1620,10 +1630,33 @@ export interface MapPlaces {
     label: string
     count: number
     /** Up to 200 of its offices. */
-    offices: { id: number; name: string; town: string }[]
+    offices: MapPlaceOffice[]
   }[]
+  /** Offices a person placed whose address changed since: listed once, to check. Absent from an older API. */
+  check?: { label: string; count: number; offices: MapPlaceOffice[] }
+  /** Whether the caller may place offices by hand (those who change an address directly). */
+  can_place?: boolean
   /** Why the last request to the address service did not come back, and when it is tried again. */
   problem: { kind: string; sentence: string; retry_at: string | null } | null
+}
+
+/** `GET /offices/:id/place`: one office's place on the map (404 while the clinic's map is off). */
+export interface OfficePlace {
+  office_id: number
+  status: 'placed' | 'waiting' | 'unplaced'
+  /** Whose point: '' when it has none. */
+  source: '' | 'directory' | 'census' | 'person'
+  reason: MapPlaceReason | ''
+  reason_label: string
+  /** A person's place whose address changed since it was placed. */
+  check_place: boolean
+  check_label: string
+  point: { lat: number; lon: number } | null
+  suggestion: { address: string; lat: number; lon: number } | null
+  /** Where a map to place it on opens: the pin, the match's street, or the town's center; null for the country. */
+  start: { lat: number; lon: number; near: 'street' | 'town' } | null
+  can_place: boolean
+  can_undo: boolean
 }
 
 /** `GET /list-import` (Master): what the spreadsheet screen needs before a file is chosen. */
