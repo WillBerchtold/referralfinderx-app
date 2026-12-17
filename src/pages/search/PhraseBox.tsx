@@ -1,31 +1,50 @@
-import { forwardRef, useCallback, useEffect, useRef, useState } from 'react'
+import { forwardRef, useCallback, useEffect, useId, useRef, useState } from 'react'
 import { readPhrase, samePhraseFilters, writePhrase, type PhraseFilters, type PhraseVocabulary } from '../../lib/phrase'
 import { detectSensitive } from '../../lib/sensitiveData'
-import { Icon } from '../../map/Icon'
+import { Icon, type IconName } from '../../map/Icon'
+import { loadPlaceIndex, loadZips, onPlacesLoaded, peekPlaceIndex, type Place } from '../../map/placeIndex'
+import { suggest, type OfficeHit, type Suggestion } from './suggest'
 
 interface Props {
   vocabulary: PhraseVocabulary
   /** The search the page is showing now. */
   current: PhraseFilters
-  onApply: (filters: PhraseFilters) => void
+  /** `replace`: the same typing goes on, so the step replaces the last instead of adding one for Back. */
+  onApply: (filters: PhraseFilters, replace?: boolean) => void
+  /** Offices whose names match the words, for the list under the box. */
+  findOffices?: (text: string) => Promise<OfficeHit[]>
+  /** Opens one office's card. */
+  onOffice?: (office: OfficeHit) => void
+  /** The location id a suggested place stands for (the sample's own town, where it has one). */
+  placeId?: (place: Place) => string
 }
 
 /** How long a phrase with words the lists do not know waits before what it does name applies. */
 export const SETTLE_MS = 500
+
+const KIND_ICON: Record<Suggestion['kind'], IconName> = { place: 'pin', specialty: 'heart', plan: 'shield', office: 'group' }
+const KIND_WORD: Record<Suggestion['kind'], string> = { place: 'Place', specialty: 'Specialty', plan: 'Plan', office: 'Office' }
 
 /**
  * The map page's one search box: "Search by specialty, place or plan". A typed
  * phrase becomes the page's filters as it is typed (lib/phrase.ts), and the
  * filters show as chips under it. Words the lists do not know never stop the
  * rest: the box waits a moment, then applies what it read and says which
- * words it left out. Text that looks like a patient's details is never read:
- * the search pauses and says why. Nothing typed leaves the browser.
+ * words it left out. A list under the box suggests places, specialties,
+ * plans and offices as the words come; arrow keys, Enter and Escape work it.
+ * Text that looks like a patient's details is never read: the search pauses
+ * and says why. Nothing typed leaves the browser.
  */
-const PhraseBox = forwardRef<HTMLInputElement, Props>(function PhraseBox({ vocabulary, current, onApply }, ref) {
+const PhraseBox = forwardRef<HTMLInputElement, Props>(function PhraseBox({ vocabulary, current, onApply, findOffices, onOffice, placeId }, ref) {
   const [text, setText] = useState(() => writePhrase(current, vocabulary))
   const [note, setNote] = useState('')
+  const [open, setOpen] = useState(false)
+  const [active, setActive] = useState(-1)
+  const [offices, setOffices] = useState<{ text: string; hits: OfficeHit[] }>({ text: '', hits: [] })
+  const [, setLoaded] = useState(0)
   const timer = useRef<number | undefined>(undefined)
   const input = useRef<HTMLInputElement | null>(null)
+  const list = useId()
   const setRefs = useCallback((el: HTMLInputElement | null) => {
     input.current = el
     if (typeof ref === 'function') ref(el)
@@ -33,14 +52,43 @@ const PhraseBox = forwardRef<HTMLInputElement, Props>(function PhraseBox({ vocab
   }, [ref])
   // A search changed from outside the box (a chip removed, Back, a shared
   // link, the lists arriving) rewrites the box when what it reads differs.
-  // Never while the box is being typed in: the page catches up a step at a time.
+  // A search the box itself just sent keeps the words as typed.
+  const sent = useRef<PhraseFilters | null>(null)
   const [seen, setSeen] = useState({ current, vocabulary })
   if (!samePhraseFilters(seen.current, current) || seen.vocabulary !== vocabulary) {
     setSeen({ current, vocabulary })
-    const typing = typeof document !== 'undefined' && input.current !== null && document.activeElement === input.current
-    if (!typing && !samePhraseFilters(readPhrase(text, vocabulary), current)) setText(writePhrase(current, vocabulary))
+    const ours = sent.current !== null && samePhraseFilters(sent.current, current)
+    if (!ours && !samePhraseFilters(readPhrase(text, vocabulary), current)) setText(writePhrase(current, vocabulary))
   }
+  // One typing, one step for Back: the first search it makes adds a step, the rest replace it.
+  const typing = useRef(false)
+  const send = (filters: PhraseFilters, done = false) => {
+    sent.current = filters
+    onApply(filters, typing.current)
+    typing.current = !done
+  }
+  const settle = () => { typing.current = false }
   useEffect(() => () => window.clearTimeout(timer.current), [])
+  // The place names arrive after the box is first used: read the words again then.
+  const latest = useRef({ text, read: (_value: string, _now: boolean) => {} })
+  useEffect(() => onPlacesLoaded(() => {
+    setLoaded(n => n + 1)
+    if (input.current && document.activeElement === input.current && latest.current.text.trim()) latest.current.read(latest.current.text, false)
+  }), [])
+
+  const sensitive = detectSensitive(text).length > 0
+  const reading = readPhrase(text, vocabulary)
+  const hits = offices.text === text ? offices.hits : []
+  const items = open && !sensitive ? suggest(text, reading, vocabulary, peekPlaceIndex(), hits, placeId) : []
+  const shown = active < items.length ? active : -1
+
+  function lookUp(value: string) {
+    // Five digits (or the start of them) load their ZIP file.
+    for (const m of value.matchAll(/\b\d{3,5}\b/g)) void loadZips(m[0][0])
+    const words = value.trim()
+    if (!findOffices || words.length < 3 || detectSensitive(value).length) return
+    void findOffices(words).then(found => setOffices({ text: value, hits: found }), () => undefined)
+  }
 
   function read(value: string, now: boolean) {
     window.clearTimeout(timer.current)
@@ -51,20 +99,21 @@ const PhraseBox = forwardRef<HTMLInputElement, Props>(function PhraseBox({ vocab
     }
     if (!value.trim()) {
       setNote('')
-      onApply({ specialty: null, location: null, plan: null, taking: false })
+      send({ specialty: null, location: null, plan: null, taking: false }, now)
       return
     }
     const reading = readPhrase(value, vocabulary)
     const named = reading.specialty || reading.location || reading.plan || reading.taking
     const apply = () => {
       if (!named) {
-        setNote('Try a specialty, a town or county, or a plan.')
+        setNote('Try a specialty, a town, county, state or ZIP code, a plan, or an office’s name.')
         return
       }
       setNote(reading.rest.length ? 'Not used: ' + reading.rest.join(' ') : '')
       const { rest: _rest, ...filters } = reading
       void _rest
-      if (!samePhraseFilters(filters, current)) onApply(filters)
+      if (!samePhraseFilters(filters, current)) send(filters, now)
+      else if (now) settle()
     }
     if (now || !reading.rest.length) apply()
     else {
@@ -72,19 +121,77 @@ const PhraseBox = forwardRef<HTMLInputElement, Props>(function PhraseBox({ vocab
       timer.current = window.setTimeout(apply, SETTLE_MS)
     }
   }
+  latest.current = { text, read }
 
-  return <>
+  function pick(item: Suggestion) {
+    window.clearTimeout(timer.current)
+    setOpen(false)
+    setActive(-1)
+    if (item.office) {
+      setText(item.office.name)
+      setNote('')
+      settle()
+      onOffice?.(item.office)
+      return
+    }
+    setText(item.text ?? text)
+    setNote('')
+    if (item.filters && !samePhraseFilters(item.filters, current)) send(item.filters, true)
+    else settle()
+  }
+
+  function enter() {
+    if (shown >= 0) return pick(items[shown])
+    setOpen(false)
+    const named = reading.specialty || reading.location || reading.plan || reading.taking
+    // An office's name and Enter: that office.
+    const office = !named && hits[0]
+    if (office) return pick({ key: 'office', kind: 'office', label: office.name, office })
+    read(text, true)
+  }
+
+  const option = (i: number) => `${list}-${i}`
+  return <div className="mx-phrase-wrap">
     <div className="mx-phrase">
       <Icon name="search" />
       <input ref={setRefs} type="search" value={text} autoComplete="off" autoCapitalize="none" spellCheck={false}
+        role="combobox" aria-expanded={items.length > 0} aria-controls={list} aria-autocomplete="list"
+        aria-activedescendant={shown >= 0 ? option(shown) : undefined}
         aria-label="Search by specialty, place or plan" placeholder="Search by specialty, place or plan"
         aria-describedby="mx-phrase-note"
-        onChange={e => { setText(e.target.value); read(e.target.value, false) }}
-        onKeyDown={e => { if (e.key === 'Enter') read(text, true) }} />
-      {text && <button type="button" className="icon" aria-label="Clear search" onClick={() => { setText(''); read('', true) }}><Icon name="x" size={16} /></button>}
+        onFocus={() => { void loadPlaceIndex(); setOpen(true) }}
+        onBlur={() => { setOpen(false); setActive(-1); settle() }}
+        onChange={e => { setText(e.target.value); setOpen(true); setActive(-1); lookUp(e.target.value); read(e.target.value, false) }}
+        onKeyDown={e => {
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            if (!items.length) { setOpen(true); return }
+            e.preventDefault()
+            // Down from the box to the first item and on, round past the last back to the box.
+            const step = e.key === 'ArrowDown' ? 1 : -1, spots = items.length + 1
+            setActive((shown + 1 + step + spots) % spots - 1)
+          } else if (e.key === 'Enter') {
+            e.preventDefault()
+            enter()
+          } else if (e.key === 'Escape' && items.length) {
+            e.preventDefault()
+            setOpen(false)
+            setActive(-1)
+          }
+        }} />
+      {text && <button type="button" className="icon" aria-label="Clear search" onClick={() => { setText(''); setOpen(false); read('', true); input.current?.focus() }}><Icon name="x" size={16} /></button>}
     </div>
-    <p id="mx-phrase-note" className="mx-phrase-note" role="status">{note}</p>
-  </>
+    <ul id={list} role="listbox" aria-label="Suggestions" className="mx-suggest float" hidden={!items.length}>
+      {items.map((item, i) => <li key={item.key} id={option(i)} role="option" aria-selected={i === shown}
+        className={i === shown ? 'on' : undefined}
+        onMouseDown={e => e.preventDefault()} onMouseMove={() => { if (i !== shown) setActive(i) }} onClick={() => pick(item)}>
+        <Icon name={KIND_ICON[item.kind]} size={16} />
+        <span className="what"><b>{item.label}</b>{item.office && <small>{item.detail}</small>}</span>
+        <span className="kind">{item.office ? KIND_WORD.office : item.detail ?? KIND_WORD[item.kind]}</span>
+      </li>)}
+    </ul>
+    {/* While the list offers choices, it speaks for the words; a pause always shows. */}
+    <p id="mx-phrase-note" className="mx-phrase-note" role="status">{items.length && !sensitive ? '' : note}</p>
+  </div>
 })
 
 export default PhraseBox

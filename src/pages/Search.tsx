@@ -68,6 +68,8 @@ import HowDoI from '../components/HowDoI'
 import { formatMapHash, useMapHash } from '../map/hashState'
 import { mapAllowed, mapDrawable } from '../map/access'
 import { outlineIds } from '../map/outlines'
+import { findPlace, isIndexId, loadPlaceIndex, loadZips, milesBetween, onPlacesLoaded, peekPlaceIndex, placeById, placeLabel, plain as plainWords, type Place } from '../map/placeIndex'
+import type { OfficeHit } from './search/suggest'
 import { pinsFilters, useMapPins } from '../map/useMapPins'
 
 /* The map page and its stylesheet load only for an organization with the map
@@ -749,13 +751,54 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
    *  text, an id from another clinic's link) reads by `placeWord`. */
   const placeLabelMap = useMemo(() => placeLabels(placeRows), [placeRows])
   useEffect(() => { rememberPlaceLabels(placeLabelMap) }, [placeLabelMap])
-  const placeName = useCallback((v: string) => placeWord(v, placeLabelMap), [placeLabelMap])
+  // The full page reads any U.S. place (map/placeIndex.ts): its names load
+  // when the box is first used, or now when the address already holds one.
+  const [placesVersion, setPlacesVersion] = useState(0)
+  useEffect(() => (full ? onPlacesLoaded(() => setPlacesVersion((n) => n + 1)) : undefined), [full])
+  useEffect(() => {
+    if (!full) return
+    for (const id of locations) {
+      if (id.startsWith('zip:')) void loadZips(id[4])
+      else if (isIndexId(id)) void loadPlaceIndex()
+    }
+  }, [full, locations])
+  const placeName = useCallback((v: string) => {
+    const census = full && isIndexId(v) && !placeLabelMap.has(v) ? placeById(v) : null
+    return census ? placeLabel(census) : placeWord(v, placeLabelMap)
+    // placesVersion: the names arrive after the page does.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [placeLabelMap, full, placesVersion])
+  /** The sample's own towns, each with its point from the place index, for "the nearest sample city". */
+  const sampleTown = useMemo(() => {
+    const byCity = new Map<string, string>()
+    for (const p of placeRows) {
+      if (p.kind !== 'town' || !/^town:\d{10}$/.test(p.id)) continue
+      byCity.set('city:' + p.id.slice(5, 7) + p.id.slice(10), p.id)
+      byCity.set(plainWords(p.label.replace(/,\s*[A-Z]{2}$/, '')) + '|' + p.state, p.id)
+    }
+    return byCity
+  }, [placeRows])
+  /** A place from the index as the search's location: the sample's own town where it is one. */
+  const locationOf = useCallback((place: Place) =>
+    place.kind === 'town' ? sampleTown.get(place.id) ?? sampleTown.get(place.key + '|' + place.state) ?? place.id : place.id, [sampleTown])
   // The phrase box's lists: the directory's own specialties, towns and counties, and plans.
   const phraseVocabulary = useMemo<PhraseVocabulary>(() => ({
     specialties: specialties.map((v) => v.value),
-    places: placeRows.filter((p) => p.kind !== 'area').map((p) => ({ id: p.id, label: placeLabelMap.get(p.id) ?? p.label })),
+    places: placeRows.filter((p) => p.kind !== 'area').map((p) => ({ id: p.id, label: placeLabelMap.get(p.id) ?? p.label, state: p.state || undefined })),
     plans: insurancePlans.map((p) => p.name),
-  }), [specialties, placeRows, placeLabelMap, insurancePlans])
+    ...(full ? {
+      findPlace: (words: readonly string[], filler: ReadonlySet<string>) => {
+        const found = findPlace(peekPlaceIndex(), words, filler)
+        return found && { id: locationOf(found.place), from: found.from, to: found.to }
+      },
+      placeLabel: (id: string) => {
+        const p = placeById(id)
+        return p ? placeLabel(p) : undefined
+      },
+    } : {}),
+    // placesVersion: read again once the place names arrive.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [specialties, placeRows, placeLabelMap, insurancePlans, full, locationOf, placesVersion])
 
   /**
    * The age query in force. The box is read after the same 250ms pause the
@@ -1808,13 +1851,35 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
 
   if (mapOn) {
     const phraseCurrent = { specialty: specialty[0] ?? null, location: locations[0] ?? null, plan: insurances[0] ?? null, taking: mapHash.taking }
-    const applyPhrase = (next: PhraseFilters) => {
+    const applyPhrase = (next: PhraseFilters, replace = false) => {
       const qs = searchQueryString(next.specialty ? [next.specialty] : [], next.location ? [next.location] : [],
         next.plan ? [next.plan] : [], insurancePlans)
       const townChanged = next.location !== phraseCurrent.location
-      navigate({ search: qs, hash: formatMapHash({ ...mapHash, card: [], taking: next.taking, within: townChanged ? null : mapHash.within }) })
+      navigate({ search: qs, hash: formatMapHash({ ...mapHash, card: [], taking: next.taking, within: townChanged ? null : mapHash.within }) }, { replace })
     }
     const pending = loading || (hasActiveCriteria && !error && answeredFor !== filters)
+    const findOffices = (text: string) => api.listOffices({ name: text, search_field: 'provider_name', limit: 3 })
+      .then((page): OfficeHit[] => page.rows.map((o) => ({ id: o.id, name: o.provider_name, detail: `${o.specialty} · ${o.location}`, location: o.location })))
+    // An office picked by name opens on its own town's map, its card open.
+    const openOffice = (office: OfficeHit) => {
+      const [city, st] = office.location.split(/,\s*/)
+      const town = sampleTown.get(plainWords(city ?? '') + '|' + (st ?? ''))
+      navigate({ search: searchQueryString([], town ? [town] : [], [], insurancePlans), hash: formatMapHash({ ...mapHash, card: [office.id], taking: false, within: null }) })
+    }
+    // A place with no sample offices: the map still goes there, and one line points to the nearest sample city.
+    const here = locations.length === 1 && isIndexId(locations[0]) ? placeById(locations[0]) : null
+    const nearest = here && results.length === 0 && !pending ? [...sampleTown.entries()]
+      .filter(([key]) => key.startsWith('city:'))
+      .map(([key, town]) => ({ town, place: placeById(key) }))
+      .filter((t): t is { town: string; place: Place } => t.place !== null)
+      .map((t) => ({ ...t, miles: milesBetween(here, t.place) }))
+      .sort((a, b) => a.miles - b.miles)[0] : undefined
+    const emptyPlace = here && results.length === 0 && !pending ? <div className="empty">
+      No sample offices in {placeLabel(here)}.
+      {nearest && <button onClick={() => applyPhrase({ ...phraseCurrent, location: nearest.town })}>
+        Nearest sample city: {nearest.place.name}, {nearest.place.state} · {Math.round(nearest.miles).toLocaleString('en-US')} mi
+      </button>}
+    </div> : undefined
     // Intake, page and sort changes preserve identifiers for offices already seen.
     const session = pinsQuery && { ...pinsFilters(pinsQuery), new_patients: undefined, show_unknown: undefined }
     return <Suspense fallback={null}><MapDirectory
@@ -1848,7 +1913,9 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
         {(error || optionsError) && <button onClick={error ? runSearch : loadOptions}>{error || optionsError} Try again</button>}
       </>}
       full={full}
-      search={full ? <PhraseBox ref={nameBox} vocabulary={phraseVocabulary} current={phraseCurrent} onApply={applyPhrase} />
+      empty={emptyPlace}
+      search={full ? <PhraseBox ref={nameBox} vocabulary={phraseVocabulary} current={phraseCurrent} onApply={applyPhrase}
+        findOffices={findOffices} onOffice={openOffice} placeId={locationOf} />
         : <NameBox ref={nameBox} value={name} onChange={setName} field={searchField} onField={setSearchField} />}
       filters={<section ref={pageRef} aria-label="Search the directory" data-tour="finder">
         <FiltersSection fields={fields} clauses={clauses} sheet={phone}

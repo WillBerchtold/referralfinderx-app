@@ -20,7 +20,9 @@ const marks = {
   expand: 'M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7', shrink: 'M20 10h-6V4M4 14h6v6M14 10l7-7M10 14l-7 7'
 }
 
-export function Icon({ name, size = 18 }: { name: keyof typeof marks; size?: number }) {
+export type IconName = keyof typeof marks
+
+export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.85"
     strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><path d={marks[name]} /></svg>
 }

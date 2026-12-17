@@ -44,6 +44,8 @@ interface Props {
   active: boolean
   pending: boolean
   notice: ReactNode
+  /** In place of "No offices match these filters" (the full page, a place with no sample offices). */
+  empty?: ReactNode
   /** The map alone, filling the window, with the rail floating over it (the public demo). */
   full?: boolean
 }
@@ -449,7 +451,7 @@ export default function MapDirectory(props: Props) {
           if (id) setCursor(id)
         }}>
           {!active ? <p className="empty">Type a name or choose a specialty, town or plan in Filters.</p> :
-            rows.length === 0 && !pending ? <div className="empty">No offices match these filters.
+            rows.length === 0 && !pending ? props.empty ?? <div className="empty">No offices match these filters.
               {drop && <button onClick={drop.onDrop}>Remove {drop.label} · {drop.count} {drop.count === 1 ? 'office' : 'offices'}</button>}
             </div> : rows.map(row => <Result key={row.office.id} row={row} town={town} hot={hot === row.office.id} hover={setHot} open={show}
               current={row.office.id === current} mapped={pins.status !== 'nomap' && pins.status !== 'error'}
