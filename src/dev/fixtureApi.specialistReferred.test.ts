@@ -79,14 +79,11 @@ describe('the picker rows and the catalog screen', () => {
     expect(subs.find((v) => v.value === 'Electrophysiology')?.specialist_referred?.referred_by).toBe('cardiology')
   })
 
-  it('returns one reserved row (Primary Care) only when the catalog asks for the reserved names', async () => {
+  it('hides nothing by default: even the reserved-names read answers no reserved row', async () => {
     const plain = await run(fixtureApi.listSpecialties!())
     expect(plain.some((v) => v.reserved)).toBe(false)
-    expect(plain.some((v) => v.value === 'Primary Care')).toBe(false)
     const withReserved = await run(fixtureApi.listSpecialties!({ includeReserved: true }))
-    const reserved = withReserved.filter((v) => v.reserved)
-    expect(reserved).toEqual([{ value: 'Primary Care', count: 0, reserved: true }])
-    expect(withReserved.filter((v) => !v.reserved)).toEqual(plain)
+    expect(withReserved).toEqual(plain)
   })
 })
 
