@@ -1,4 +1,4 @@
-import { supabase } from './supabase'
+import { accessToken } from '../auth/session'
 import { noteSignedOutReason, signedOutSentence } from '../auth/signedOutReason'
 import { ApiError, MFA_REQUIRED_EVENT, SESSION_EXPIRED_EVENT } from './api'
 import { contextRouteFor } from './ticketContextRoutes'
@@ -73,8 +73,7 @@ async function raise(res: Response): Promise<never> {
 }
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<{ data: T; headers: Headers }> {
-  const { data } = await supabase.auth.getSession()
-  const token = data.session?.access_token
+  const token = await accessToken()
   const headers: Record<string, string> = { ...(options.headers as Record<string, string> | undefined) }
   if (token) headers.Authorization = `Bearer ${token}`
   if (options.body) headers['Content-Type'] = 'application/json'

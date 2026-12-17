@@ -22,6 +22,7 @@ import Icon from '../../ui/Icon'
 import Panel from '../../ui/Panel'
 import ConfirmButton from '../../components/ConfirmButton'
 import { useToast } from '../../ui/Toast'
+import { USES_SETUP_LINKS } from '../../auth/signInKind'
 
 /** One person: the standard's card -- the 6 corner (`--ds-radius-m`) on the
  *  surface inside the hairline, 14 in, flat. Every width gets the
@@ -105,7 +106,9 @@ function RevealCallout({ reveal, onDismiss }: { reveal: Reveal; onDismiss: () =>
           <Button size="sm" icon="copy" onClick={() => void copy()}>Copy</Button>
         </div>
         <p className="byline mt-2">
-          {reveal.kind === 'link'
+          {reveal.kind === 'link' && USES_SETUP_LINKS
+            ? "They open it and sign in with their organization's account at the address you entered. It works once."
+            : reveal.kind === 'link'
             ? "Opening this link lets them set their own password directly — they'll never need to know one you chose."
             : "They'll be asked to set their own password the first time they sign in."}
         </p>
@@ -256,7 +259,7 @@ function ResetAction({
   onReveal: (reveal: Reveal) => void
   onError: (message: string) => void
 }) {
-  const [mode, setMode] = useState<Provisioning>('password')
+  const [mode, setMode] = useState<Provisioning>(USES_SETUP_LINKS ? 'link' : 'password')
 
   const { toast } = useToast()
 
@@ -294,7 +297,9 @@ function ResetAction({
   // it resets (a bare "Password" menu beside "Reset" said neither).
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5">
-      <span aria-hidden="true" className="text-[length:var(--fs-13)] text-[var(--muted)]">New password by</span>
+      <span aria-hidden="true" className="text-[length:var(--fs-13)] text-[var(--muted)]">
+        {USES_SETUP_LINKS ? 'New setup link by' : 'New password by'}
+      </span>
       {/* Sized to its longest choice, whatever the font: an invisible copy of
           each label shares the select's grid cell, so the box is as wide as
           "Temporary password" and never cuts it short. */}
@@ -315,16 +320,16 @@ function ResetAction({
             value={mode}
             onChange={(e) => setMode(e.target.value as Provisioning)}
             size="sm"
-            aria-label={`New password by, for ${targetUser.username}`}
+            aria-label={`${USES_SETUP_LINKS ? 'New setup link by' : 'New password by'}, for ${targetUser.username}`}
           >
-            <option value="password">{RESET_METHOD_LABEL.password}</option>
+            {!USES_SETUP_LINKS && <option value="password">{RESET_METHOD_LABEL.password}</option>}
             <option value="link">{RESET_METHOD_LABEL.link}</option>
             <option value="email">{RESET_METHOD_LABEL.email}</option>
           </Select>
         </span>
       </span>
       <ConfirmButton
-        label="Reset password"
+        label={USES_SETUP_LINKS ? 'New setup link' : 'Reset password'}
         confirmLabel={confirmLabels[mode]}
         onConfirm={run}
       />
@@ -387,7 +392,7 @@ export default function UsersTab() {
   const [contactEmail, setContactEmail] = useState('')
   const [displayName, setDisplayName] = useState('')
   const [role, setRole] = useState<Role>('staff')
-  const [provisioning, setProvisioning] = useState<Provisioning>('password')
+  const [provisioning, setProvisioning] = useState<Provisioning>(USES_SETUP_LINKS ? 'link' : 'password')
 
   const { toast } = useToast()
 
@@ -412,6 +417,10 @@ export default function UsersTab() {
     // looked like the button was broken.
     if (!username.trim()) {
       setError('Enter a username to create an account.')
+      return
+    }
+    if (USES_SETUP_LINKS && !contactEmail.trim()) {
+      setError("Enter their work address. They sign in with their organization's account at that address.")
       return
     }
     if (provisioning === 'email' && !contactEmail.trim()) {
@@ -647,13 +656,16 @@ export default function UsersTab() {
   const rowActions = (u: CurrentUser) => (
     <div className="flex min-w-0 flex-wrap items-center gap-1.5">
       <ResetAction targetUser={u} onReveal={setReveal} onError={setError} />
-      <ConfirmButton
-        label="Reset two-step"
-        confirmLabel={`Reset ${u.username}'s two-step sign-in`}
-        variant="secondary"
-        icon="refresh"
-        onConfirm={() => resetMfa(u)}
-      />
+      {/* With the clinic's own sign-in, the second step is reset there, not here. */}
+      {!USES_SETUP_LINKS && (
+        <ConfirmButton
+          label="Reset two-step"
+          confirmLabel={`Reset ${u.username}'s two-step sign-in`}
+          variant="secondary"
+          icon="refresh"
+          onConfirm={() => resetMfa(u)}
+        />
+      )}
       <ConfirmButton
         label="Sign out"
         confirmLabel={`Sign ${u.username} out everywhere`}
@@ -810,8 +822,9 @@ export default function UsersTab() {
 
       <Panel icon="user-plus" title="Add a user">
         <p className="mb-4 text-[length:var(--fs-14)] text-[var(--muted)]">
-          No email needed. Share a temporary password or a one-time setup link with them; they choose their own
-          password the first time they sign in.
+          {USES_SETUP_LINKS
+            ? "Enter their work address. Share the one-time setup link with them (or email it); they open it and sign in with their organization's account at that address."
+            : 'No email needed. Share a temporary password or a one-time setup link with them; they choose their own password the first time they sign in.'}
         </p>
         {/* A real form, so Enter submits -- five fields and a button that only
             responded to a click. */}
@@ -835,8 +848,8 @@ export default function UsersTab() {
                 type="email"
                 value={contactEmail}
                 onChange={(e) => setContactEmail(e.target.value)}
-                placeholder={provisioning === 'email' ? 'Needed to email the invite' : 'Optional'}
-                required={provisioning === 'email'}
+                placeholder={USES_SETUP_LINKS ? 'Their work address' : provisioning === 'email' ? 'Needed to email the invite' : 'Optional'}
+                required={USES_SETUP_LINKS || provisioning === 'email'}
                 {...f}
               />
             )}
@@ -847,7 +860,7 @@ export default function UsersTab() {
           <Field label="How they'll sign in" className="sm:col-span-3 2xl:col-span-1">
             {(f) => (
               <Select value={provisioning} onChange={(e) => setProvisioning(e.target.value as Provisioning)} {...f}>
-                <option value="password">Temporary password</option>
+                {!USES_SETUP_LINKS && <option value="password">Temporary password</option>}
                 <option value="link">Setup link</option>
                 <option value="email">Emailed invite</option>
               </Select>
@@ -1019,7 +1032,7 @@ function AccessLevelsHelp() {
           <Link to={teamsPageLink()} className={`focus-inset underline underline-offset-[var(--underline-offset)] text-[var(--accent)] ${INLINE_TAP}`}>Teams</Link>.
         </p>
         <dl className="grid grid-cols-[minmax(0,1fr)] gap-2 border-t border-[var(--line)] pt-3">
-          {HELP_ACTIONS.map(([term, text]) => (
+          {HELP_ACTIONS.filter(([term]) => !(USES_SETUP_LINKS && term === 'Reset two-step')).map(([term, text]) => (
             <div key={term} className="grid gap-x-4 gap-y-0.5 sm:grid-cols-[7rem_minmax(0,1fr)]">
               <dt className="font-[650] text-[var(--ink)]">{term}</dt>
               <dd>{text}</dd>

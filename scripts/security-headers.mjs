@@ -85,14 +85,20 @@ export function hostsFrom(env) {
     return origin
   }
   const api = check('VITE_API_URL', env.VITE_API_URL || DEFAULT_API_URL)
-  const auth = check('VITE_SUPABASE_URL', env.VITE_SUPABASE_URL || DEFAULT_SUPABASE_URL)
+  // An OpenID Connect build talks to its issuer (discovery, keys, token, sign-out) and to nothing of Supabase's:
+  // the issuer's own origin, and nothing wider. A Supabase build keeps its project and the project's socket.
+  const oidc = env.VITE_AUTH_PROVIDER === 'oidc'
+  if (oidc && !env.VITE_OIDC_ISSUER) throw new Error('VITE_AUTH_PROVIDER=oidc needs VITE_OIDC_ISSUER')
+  const auth = oidc
+    ? check('VITE_OIDC_ISSUER', env.VITE_OIDC_ISSUER)
+    : check('VITE_SUPABASE_URL', env.VITE_SUPABASE_URL || DEFAULT_SUPABASE_URL)
   const extra = (env.CSP_CONNECT_EXTRA || '').split(/\s+/).filter(Boolean).map((v) => check('CSP_CONNECT_EXTRA', v))
   const tiles = tilesOrigin(env.VITE_MAP_TILES_URL)
   if (tiles instanceof Error) throw tiles
-  // The sign-in service's live updates use a web socket on the same host.
-  const socket = auth.replace(/^http/, 'ws')
+  // Supabase's live updates use a web socket on the same host.
+  const authHosts = oidc ? [auth] : [auth, auth.replace(/^http/, 'ws')]
   // The public demo calls no API and no sign-in service: its own address only.
-  const services = env.CSP_SELF_ONLY === '1' ? [] : [api, auth, socket]
+  const services = env.CSP_SELF_ONLY === '1' ? [] : [api, ...authHosts]
   const connect = [...new Set(["'self'", ...services, ...(tiles ? [tiles] : []), ...extra])]
   return { connect, captcha: Boolean(env.VITE_TURNSTILE_SITE_KEY) }
 }

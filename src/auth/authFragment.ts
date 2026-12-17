@@ -30,7 +30,11 @@ const AUTH_KEYS = ['setup_token', 'token_hash', 'access_token', 'refresh_token',
  */
 const ENCODED_AUTH_KEY = new RegExp(`(?:^|&|%26)(?:${AUTH_KEYS.join('|')})%3[dD]`)
 
+/** Where an OpenID Connect build's setup link opens. */
+export const LINK_PATH = '/sign-in/link'
+
 let setupToken: string | null = null
+let linkCode: string | null = null
 /** The link's `type` (not secret): read by the provider's first render to open the set-password screen. */
 let linkType: string | null = null
 
@@ -46,6 +50,13 @@ export function captureAuthFragment(): void {
   if (!hash.startsWith('#')) return
   const raw = hash.slice(1)
   const params = new URLSearchParams(raw)
+  // An OpenID Connect build's setup link, `/sign-in/link#code=<code>` (made by the API): the single-use code
+  // leaves the address bar the same way and is kept in memory until the sign-in takes it once.
+  if (window.location.pathname === LINK_PATH && (params.has('code') || /(?:^|&|%26)code%3[dD]/.test(raw))) {
+    window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search)
+    linkCode = params.get('code') || null
+    return
+  }
   const plain = AUTH_KEYS.some((k) => params.has(k))
   if (!plain && !ENCODED_AUTH_KEY.test(raw)) return
   window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search)
@@ -75,8 +86,21 @@ export function takeSetupToken(): string | null {
   return token
 }
 
+/** Whether an OpenID Connect setup link's code is waiting to be used. */
+export function hasLinkCode(): boolean {
+  return linkCode !== null
+}
+
+/** Hands an OpenID Connect setup link's code over once, then forgets it. */
+export function takeLinkCode(): string | null {
+  const code = linkCode
+  linkCode = null
+  return code
+}
+
 /** Tests only: forget anything captured by an earlier test. */
 export function resetAuthFragmentForTests(): void {
   setupToken = null
   linkType = null
+  linkCode = null
 }

@@ -54,7 +54,7 @@ npm run test:scripts   # tests for the build scripts (Node's test runner)
 npm run build          # production build, with its own checks; see docs/hosting.md
 ```
 
-`npm run build` needs the two sign-in settings to produce a working app. For a local check, any placeholder works:
+`npm run build` needs the sign-in settings to produce a working app: the two Supabase ones, or, to sign in with your organization's own identity system (Microsoft Entra ID or another OpenID Connect system) and no Supabase, `VITE_AUTH_PROVIDER=oidc` and the three `VITE_OIDC_` ones ([docs/hosting.md](docs/hosting.md)). For a local check, any placeholder works:
 
 ```sh
 VITE_SUPABASE_URL=http://localhost:54321 VITE_SUPABASE_ANON_KEY=placeholder npm run build

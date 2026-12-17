@@ -1,11 +1,12 @@
 /** Small build plugins for vite.config.ts. */
 import { createReadStream, existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve as resolvePath } from 'node:path'
 import type { Plugin } from 'vite'
 import { DEFAULT_APP_NAME, resolveAppName } from './src/lib/appNameRule.ts'
 import { resolveContactEmail } from './src/lib/contactEmail.ts'
 import { resolveHiddenWords } from './src/lib/engineCreditRule.ts'
 import { resolveAuthEmailDomain } from './src/lib/authEmailDomain.ts'
+import { settingsFrom } from './src/auth/oidc/settings.ts'
 
 /**
  * The HTML comments in index.html stay in the source for maintainers but are
@@ -355,6 +356,62 @@ export function sampleMap(): Plugin {
         if (req.method === 'HEAD') return res.end()
         createReadStream(file, { start, end }).pipe(res)
       })
+    },
+  }
+}
+
+/**
+ * The sign-in a build carries, chosen by `VITE_AUTH_PROVIDER` at build time: `supabase` (the default) or `oidc` (the
+ * clinic's own identity system over OpenID Connect).
+ *
+ * The sign-in interface is the set of files below. The Supabase build uses them as they are. An OpenID Connect build
+ * swaps each for its counterpart in src/auth/oidc/, so no file that imports the Supabase client is part of it, and
+ * src/lib/supabase.ts itself is replaced by a module that refuses to run. `scripts/check-sign-in-build.mjs` then
+ * checks the built files hold none of the Supabase client.
+ */
+export const SIGN_IN_SWAPS: Record<string, string> = {
+  'src/auth/session.ts': 'src/auth/oidc/session.ts',
+  'src/auth/AuthProvider.tsx': 'src/auth/oidc/AuthProvider.tsx',
+  'src/auth/Login.tsx': 'src/auth/oidc/Login.tsx',
+  'src/auth/MfaGate.tsx': 'src/auth/oidc/MfaGate.tsx',
+  'src/auth/SetPassword.tsx': 'src/auth/oidc/SetPassword.tsx',
+  'src/pages/settings/SignInCards.tsx': 'src/auth/oidc/SignInCards.tsx',
+}
+const NO_SUPABASE = '\0rfx-no-supabase'
+
+/** Which sign-in a build's environment asks for; anything but `supabase`, `oidc` or unset stops the build. */
+export function signInKind(value: string | undefined): 'supabase' | 'oidc' {
+  const v = (value ?? '').trim()
+  if (v === '' || v === 'supabase') return 'supabase'
+  if (v === 'oidc') return 'oidc'
+  throw new Error(`VITE_AUTH_PROVIDER must be supabase or oidc, not ${v}`)
+}
+
+export function signInChoice(): Plugin {
+  let oidc = false
+  let root = process.cwd()
+  let swaps = new Map<string, string>()
+  return {
+    name: 'rfx-sign-in-choice',
+    enforce: 'pre',
+    configResolved(config) {
+      root = config.root
+      oidc = signInKind(config.env.VITE_AUTH_PROVIDER as string | undefined) === 'oidc'
+      // The settings are checked here, so a missing issuer stops the build, not the sign-in page.
+      if (oidc) settingsFrom(config.env as Record<string, string | undefined>)
+      swaps = new Map(Object.entries(SIGN_IN_SWAPS).map(([from, to]) => [resolvePath(root, from), resolvePath(root, to)]))
+    },
+    async resolveId(source, importer, options) {
+      if (!oidc || source === NO_SUPABASE) return source === NO_SUPABASE ? NO_SUPABASE : null
+      const found = await this.resolve(source, importer, { ...options, skipSelf: true })
+      if (!found) return null
+      const id = found.id.split('?')[0]
+      if (id === resolvePath(root, 'src/lib/supabase.ts')) return NO_SUPABASE
+      return swaps.get(id) ?? null
+    },
+    load(id) {
+      if (id !== NO_SUPABASE) return null
+      return "throw new Error('This build signs in with OpenID Connect; the Supabase client is not part of it.')\nexport const supabase = undefined\n"
     },
   }
 }

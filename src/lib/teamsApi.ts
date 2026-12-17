@@ -1,4 +1,4 @@
-import { supabase } from './supabase'
+import { accessToken } from '../auth/session'
 import { noteSignedOutReason, signedOutSentence } from '../auth/signedOutReason'
 import { ADD_RESULT_HEADER, ApiError, MFA_REQUIRED_EVENT, SESSION_EXPIRED_EVENT } from './api'
 import { spellCount } from './history'
@@ -75,8 +75,7 @@ async function raise(res: Response): Promise<never> {
 
 /** The answer itself, once it is a 2xx (anything else is raised). */
 async function fetchOk(path: string, options: RequestInit = {}): Promise<Response> {
-  const { data } = await supabase.auth.getSession()
-  const token = data.session?.access_token
+  const token = await accessToken()
   const headers: Record<string, string> = {}
   if (token) headers.Authorization = `Bearer ${token}`
   if (options.body) headers['Content-Type'] = 'application/json'

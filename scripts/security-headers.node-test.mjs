@@ -25,6 +25,21 @@ describe('hosts', () => {
     assert.deepEqual(connect, ["'self'", 'https://api.example.org', 'https://auth.example.org', 'wss://auth.example.org'])
   })
 
+  it('allows the OpenID Connect issuer, as its origin only, and nothing of Supabase in that build', () => {
+    const { connect } = hostsFrom({
+      VITE_AUTH_PROVIDER: 'oidc',
+      VITE_API_URL: 'https://api.example.org',
+      VITE_OIDC_ISSUER: 'https://login.microsoftonline.com/00000000-0000-0000-0000-000000000001/v2.0',
+      VITE_SUPABASE_URL: 'https://auth.example.org',
+    })
+    assert.deepEqual(connect, ["'self'", 'https://api.example.org', 'https://login.microsoftonline.com'])
+  })
+
+  it('refuses an OpenID Connect build without its issuer, or with a wildcard one', () => {
+    assert.throws(() => hostsFrom({ VITE_AUTH_PROVIDER: 'oidc' }), /VITE_OIDC_ISSUER/)
+    assert.throws(() => hostsFrom({ VITE_AUTH_PROVIDER: 'oidc', VITE_OIDC_ISSUER: 'https://*.example.org' }), /wildcard/)
+  })
+
   it('adds extra origins once each', () => {
     const { connect } = hostsFrom({ CSP_CONNECT_EXTRA: 'https://tiles.example.org  https://tiles.example.org' })
     assert.equal(connect.filter((c) => c === 'https://tiles.example.org').length, 1)

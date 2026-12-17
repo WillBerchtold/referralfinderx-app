@@ -9,11 +9,13 @@ This page is for a team that wants to run the app itself. Nobody runs a hosted c
 | Web app | A static site: HTML, JavaScript, CSS and a font, built by `npm run build` | Yes |
 | API | A Python (FastAPI) service that holds the directory, the users and the rules about who may change what | No. It is not included in this repository; it has its own, [referralfinderx-server](https://github.com/WillBerchtold/referralfinderx-server). |
 | Database | Postgres, used by the API | No (the API's concern) |
-| Sign-in | Supabase Auth: password sign-in and two-step codes (TOTP) | No. You create a Supabase project. |
+| Sign-in | One of two, chosen when you build: Supabase Auth (password sign-in and two-step codes), or your organization's own identity system over OpenID Connect, such as Microsoft Entra ID | No. You create a Supabase project, or register the app in your identity system. |
 
-The browser talks to two places: your API and your Supabase project. The web app holds no secrets. Everything it needs is set at build time and ends up in the public JavaScript bundle.
+The browser talks to two places: your API and your sign-in service (your Supabase project, or your identity system). The web app holds no secrets. Everything it needs is set at build time and ends up in the public JavaScript bundle.
 
 How sign-in works, in short: a person signs in with a username or email and a password, then a six-digit code from an authenticator app. Every account must set up the two-step code. There is no self sign-up: a Master (the highest access level) creates accounts inside the app, and the API does the work with the Supabase service key, which never leaves the API. The app sends the signed-in session's token to the API on every call.
+
+With your organization's own identity system (`VITE_AUTH_PROVIDER=oidc`), no Supabase is involved at all and the Supabase client is not part of the build. The sign-in page shows one button ("Sign in with Microsoft" for Entra ID). It sends the person to your identity system, which checks the password and the second step, and comes back with an access token for your API (the authorization code flow with PKCE; the app holds no secret). The tokens are kept in the tab's session storage, not local storage. A Master adds each person with their work address and hands them a single-use setup link; the person opens it and signs in, and from then on their account is linked to that identity. There are no password, forgot-password or authenticator screens in this build. The API's own guide, `docs/sign-in-with-microsoft-entra.md` in referralfinderx-server, has every Entra step.
 
 Without an API, the web app runs only in sample mode (see the README), which needs neither the API nor Supabase.
 
@@ -24,8 +26,13 @@ Set these when you build. Vite reads them from the environment or from a `.env` 
 | Setting | What it does | If you leave it unset |
 | --- | --- | --- |
 | `VITE_API_URL` | The address of your API. Every call goes to this address plus a path. | Calls go nowhere useful. The security headers allow `http://localhost:8000`. |
-| `VITE_SUPABASE_URL` | Your Supabase project's address, for sign-in. | The app stops at load with an error. |
-| `VITE_SUPABASE_ANON_KEY` | Your Supabase project's public "anon" key. It is public by design. Never use the service-role key here. | The app stops at load with an error. |
+| `VITE_AUTH_PROVIDER` | The sign-in the build carries: `supabase` or `oidc` (your own identity system). Anything else stops the build. | `supabase` |
+| `VITE_SUPABASE_URL` | Your Supabase project's address, for sign-in. Not needed with `oidc`. | The app stops at load with an error. |
+| `VITE_SUPABASE_ANON_KEY` | Your Supabase project's public "anon" key. It is public by design. Never use the service-role key here. Not needed with `oidc`. | The app stops at load with an error. |
+| `VITE_OIDC_ISSUER` | With `oidc`: your identity system's issuer, exactly as its tokens name it. Entra ID: `https://login.microsoftonline.com/<tenant id>/v2.0`. Must be https (http only for `localhost`). The security headers allow this origin and nothing wider. | The build stops. |
+| `VITE_OIDC_CLIENT_ID` | With `oidc`: the app's client (application) id in your identity system. | The build stops. |
+| `VITE_OIDC_SCOPE` | With `oidc`: your API's scope, e.g. `api://<application id>/access_as_user`. | The build stops. |
+| `VITE_OIDC_BUTTON_LABEL` | With `oidc`: the sign-in button's words. | "Sign in with Microsoft" for Entra ID, otherwise "Sign in with your organization" |
 | `VITE_APP_ORIGIN` | The address your app is served from, used in the link-preview tags in `index.html`. Must be a bare origin such as `https://directory.example.org`. | `http://localhost:5173` |
 | `VITE_APP_NAME` | The product name shown in the page title, the installed app, the loading screen, the in-app text and the guides. See [TRADEMARKS.md](../TRADEMARKS.md). | `ReferralFinderX` |
 | `VITE_CONTACT_EMAIL` | The address the loading screen offers if the app is slow to start. One plain address. | `hello@example.com`, which reaches no one |
@@ -56,7 +63,7 @@ cp .env.example .env        # then fill in your own values
 npm run build
 ```
 
-`npm run build` runs, in order: the in-app guide check, the color contrast check, the type check, the Vite build (which also writes `THIRD-PARTY-NOTICES.txt`, the bundled packages' licenses), two output checks, the security header file and a build id. Any failure stops it. The result is the `dist/` folder.
+`npm run build` runs, in order: the in-app guide check, the color contrast check, the type check, the Vite build (which also writes `THIRD-PARTY-NOTICES.txt`, the bundled packages' licenses), two output checks, the security header file, a check that the build carries only the sign-in it was built for, and a build id. Any failure stops it. The result is the `dist/` folder.
 
 To look at the built app on your own machine before you deploy it: `npm run preview`.
 
@@ -98,7 +105,7 @@ The code cannot make these choices for you.
 
 - **No patient information, ever.** The directory is about offices: names, addresses, fax and phone numbers, specialties, insurance, ages seen. It is not built to hold anything about patients. The app warns when someone types what looks like patient information into a free-text field, but it only warns; it cannot stop it. Train your staff, and decide what you will do if it happens.
 - **Who may sign in.** Decide who gets an account, at which access level (Lite, Basic, Advanced, Master), and who removes accounts when people leave. Keep the number of Masters small.
-- **Your sign-in settings.** In Supabase: turn off public sign-ups, require two-step codes, and set password and session rules that match your organization's policy.
+- **Your sign-in settings.** In Supabase: turn off public sign-ups, require two-step codes, and set password and session rules that match your organization's policy. With your own identity system: require the second step for this app (in Entra ID, a Conditional Access policy), and register the two redirect addresses, `https://<your app>/sign-in/callback` and `https://<your app>/`, as a single-page application.
 - **Backups.** The directory lives in the API's Postgres database. Decide how often it is backed up, where the backups go, and test a restore before you depend on it.
 - **Where it runs and who can reach it.** Decide whether the app should be reachable from the internet or only from your network, and who looks after the servers, updates and certificates.
 - **Updates.** Decide who watches this repository and your API for fixes, and who applies them.

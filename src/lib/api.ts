@@ -1,4 +1,4 @@
-import { supabase } from './supabase'
+import { accessToken, signedInId } from '../auth/session'
 import { pathSeg } from './apiPath'
 import { noteSignedOutReason, signedOutSentence } from '../auth/signedOutReason'
 import type {
@@ -106,12 +106,22 @@ const REFUSAL_SENTENCES: Record<string, string> = {
   hidden_plan: 'That insurer is hidden for your clinic. Show it again in Advanced settings to answer it.',
   // A requested name we already use (the picker reads the items, not this sentence).
   on_standard_list: 'We already use some of those names. Nothing was sent.',
+  // Using a setup link with the clinic's own sign-in (OpenID Connect builds; the API's app/sign_in_links.py).
+  link_not_valid: 'This setup link has been used, has expired or was replaced by a newer one. Ask a Master for a new link.',
+  link_address_mismatch:
+    "You signed in with a different account than the one this link was made for. Sign out of your organization's account and open the link again, or ask a Master.",
+  identity_already_linked: "Your organization's account is already linked to another account here. Ask a Master.",
+  account_not_available: 'This account is not available. Ask a Master.',
+  no_passwords: "Passwords are not used here: you sign in with your organization's account.",
+  // The API's refusals of a token from the clinic's own identity system (OpenID Connect builds).
+  second_step_required: "Your organization's sign-in did not include its second step. Sign out, then sign in again and complete it.",
+  guest_account_refused: "Your organization's sign-in is a guest account, and guest accounts can't sign in here. Ask a Master.",
+  sign_in_service_unreachable: 'The sign-in service could not be reached. Try again in a minute.',
 }
 
 /** The signed-in person's bearer, for every call that carries a session. */
 async function authHeaders(): Promise<Record<string, string>> {
-  const { data } = await supabase.auth.getSession()
-  const token = data.session?.access_token
+  const token = await accessToken()
   return token ? { Authorization: `Bearer ${token}` } : {}
 }
 
@@ -332,8 +342,7 @@ const get = <T,>(path: string) => request<T>(path)
  *  is signed in (then nothing is kept). Reads the local session only -- no
  *  network call. */
 async function catalogScope(): Promise<string> {
-  const { data } = await supabase.auth.getSession()
-  const id = data.session?.user?.id
+  const id = await signedInId()
   return id ? `clinic|${id}` : ''
 }
 
@@ -436,6 +445,13 @@ export const api = {
    * that did not happen.
    */
   signOutEverywhere: (): Promise<unknown> => post<unknown>('/me/sign-out-everywhere'),
+
+  /**
+   * Use a setup link's single-use code (POST /auth/oidc/link, OpenID Connect builds only): links the identity just
+   * signed in at the clinic's own identity system to the account the link was made for. A refusal throws with the
+   * API's reason.
+   */
+  redeemSignInLink: (code: string) => post<{ username: string }>('/auth/oidc/link', { code }),
 
   /** The signed-in account. */
   me: () => get<CurrentUser>('/me'),
