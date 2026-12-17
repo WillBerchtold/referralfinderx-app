@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 import { AuthContext, type AuthState } from '../authContext'
-import { captureAuthFragment, hasLinkCode, resetAuthFragmentForTests } from '../authFragment'
+import { captureAuthFragment, hasLinkCode, resetAuthFragmentForTests, watchForPastedLink } from '../authFragment'
 import { resetOidcForTests } from './config'
 import Login from './Login'
 
@@ -49,6 +49,24 @@ describe('the OpenID Connect sign-in page', () => {
     expect(hasLinkCode()).toBe(true)
     page()
     expect(screen.getByRole('heading', { name: 'Set up your account' })).toBeInTheDocument()
+  })
+
+  it("says to open the setup link again when the link's page is reloaded and the code is gone", () => {
+    window.history.replaceState(null, '', '/sign-in/link')
+    page()
+    expect(screen.getByText(/open your setup link again/)).toBeInTheDocument()
+  })
+
+  it('loads the page again when a link is pasted into a tab already on that page', () => {
+    const reload = vi.fn()
+    const stop = watchForPastedLink(reload)
+    window.history.replaceState(null, '', '/search#code=abc123')
+    window.dispatchEvent(new HashChangeEvent('hashchange'))
+    expect(reload).not.toHaveBeenCalled()
+    window.history.replaceState(null, '', '/sign-in/link#code=abc123')
+    window.dispatchEvent(new HashChangeEvent('hashchange'))
+    expect(reload).toHaveBeenCalledTimes(1)
+    stop()
   })
 
   it("shows why a setup link was refused", () => {

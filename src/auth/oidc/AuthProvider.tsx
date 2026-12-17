@@ -23,7 +23,7 @@ import { forgetPerUserBrowserData } from '../../lib/signOutForget'
 import { AuthContext } from '../authContext'
 import { CALLBACK_PATH, userManager } from './config'
 import { currentUser } from './session'
-import { finishSignIn, lastSignInWasFresh, setAsideForSetupLink, signinRefusalOf, STILL_ENDED } from './signIn'
+import { finishSignIn, lastSignInWasFresh, setAsideForSetupLink, NOT_CONNECTED, signinRefusalOf, STILL_ENDED } from './signIn'
 import { forgetFreshSignIn, sessionHasEnded, wantsFreshSignIn } from '../freshSignIn'
 
 // oxlint-disable-next-line react/only-export-components -- pass-through re-exports, as the Supabase build's file has
@@ -76,7 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch (err) {
       setProfile(null)
       setUnprovisioned(err instanceof ApiError && err.status === 403)
-      setSigninRefusal(err instanceof ApiError && err.status === 403 ? signinRefusalOf(err.message) : null)
+      setSigninRefusal(err instanceof ApiError && err.status === 403 ? (signinRefusalOf(err.message) ?? NOT_CONNECTED) : null)
       // The API refused the token itself: this tab's copy is dead, so drop it and show the sign-in page. Refused
       // as an ended session right after a fresh sign-in: say so, once (the next sign-in still asks afresh).
       if (err instanceof ApiError && err.status === 401) {

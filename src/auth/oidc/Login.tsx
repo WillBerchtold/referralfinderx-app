@@ -22,6 +22,8 @@ export default function Login() {
   const [signedOut] = useState(peekSignedOutReason)
   // A setup link opened this page: its code was taken off the address bar before React (authFragment.ts).
   const [linking] = useState(() => window.location.pathname === LINK_PATH && hasLinkCode())
+  // The link's page without its code (the page was reloaded): the code was never stored, so the link is opened again.
+  const [linkLost] = useState(() => window.location.pathname === LINK_PATH && !hasLinkCode())
   const [status, setStatus] = useState<'idle' | 'sending' | 'error'>('idle')
   useEffect(() => {
     if (signedOut) forgetSignedOutReason()
@@ -44,7 +46,9 @@ export default function Login() {
       lead={
         linking
           ? "Sign in with your organization's account to finish. Use the same address your clinic added you with."
-          : "Use your organization's account."
+          : linkLost
+            ? 'To set up your account, open your setup link again. If your account is already set up, sign in here.'
+            : "Use your organization's account."
       }
       footNote
     >

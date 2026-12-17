@@ -19,6 +19,10 @@ export interface SignInState {
 
 /** A sign-in that came back wrong (state, nonce, PKCE, an error from the identity system), in one plain line. */
 export const SIGN_IN_FAILED = "Signing in didn't finish. Try again."
+/** Signed in, but the account here was never connected: most often the setup link was not the way in. */
+export const NOT_CONNECTED =
+  "You're signed in, but this sign-in isn't connected to a ReferralFinderX account yet. If you have a setup link, sign out and open it again. If you don't, ask a Master for one."
+const OPEN_LINK_AGAIN = 'After that, open your setup link again.'
 const LINK_FAILED = "Your account couldn't be linked. Try the link again, or ask a Master for a new one."
 
 /**
@@ -92,11 +96,12 @@ async function finishOnce(): Promise<{ error: string | null }> {
   } catch (err) {
     // Not linked: this sign-in opens nothing here, so it is dropped in this tab.
     await mgr.removeUser().catch(() => {})
-    return { error: err instanceof ApiError && err.message ? err.message : LINK_FAILED }
+    const said = err instanceof ApiError && err.message ? err.message : LINK_FAILED
+    // The sign-in was refused, not the link: the link still works, and only opening it again uses it.
+    return { error: signinRefusalOf(said) ? `${said} ${OPEN_LINK_AGAIN}` : said }
   }
 }
 
-/** Tests only: forget the callback already finished, as a new page load would. */
 // The API's own sentences for a held or closed organization, and (this build only) for a token whose sign-in
 // skipped the second step or is a guest's: shown as sent. Any other 403 keeps "no account has been set up".
 const SIGNIN_REFUSAL = /^(?:ReferralFinderX is (?:closed|not open yet) for your organisation\.|Your organization's sign-in (?:did not include its second step|is a guest account|did not say when you signed in)[.,])/
@@ -113,6 +118,7 @@ export async function setAsideForSetupLink(): Promise<void> {
   if (window.location.pathname === LINK_PATH && hasLinkCode()) await userManager().removeUser().catch(() => {})
 }
 
+/** Tests only: forget the callback already finished, as a new page load would. */
 export function resetSignInForTests(): void {
   finishing = null
   lastWasFresh = false

@@ -121,7 +121,7 @@ const REFUSAL_SENTENCES: Record<string, string> = {
   auth_time_missing:
     "Your organization's sign-in did not say when you signed in, so it can't be used here. Ask the administrator of your organization's sign-in to add the auth_time claim to ReferralFinderX's access tokens (the setup guide's step 3).",
   // The API's refusals of a token from the clinic's own identity system (OpenID Connect builds).
-  second_step_required: "Your organization's sign-in did not include its second step. Sign out, then sign in again and complete it.",
+  second_step_required: "Your organization's sign-in did not include its second step. Sign out, then sign in again and complete it. If you already completed it, ask the administrator of your organization's sign-in to check step 3 of the setup guide.",
   guest_account_refused: "Your organization's sign-in is a guest account, and guest accounts can't sign in here. Ask a Master.",
   sign_in_service_unreachable: 'The sign-in service could not be reached. Try again in a minute.',
 }

@@ -86,6 +86,18 @@ export function takeSetupToken(): string | null {
   return token
 }
 
+/**
+ * The same link pasted into a tab already on the link's page only changes the fragment: the browser loads nothing, so
+ * the code would sit unread in the address bar. Load the page again, so it is read like any opened link.
+ */
+export function watchForPastedLink(reload: () => void = () => window.location.reload()): () => void {
+  const onHashChange = () => {
+    if (window.location.pathname === LINK_PATH && new URLSearchParams(window.location.hash.slice(1)).has('code')) reload()
+  }
+  window.addEventListener('hashchange', onHashChange)
+  return () => window.removeEventListener('hashchange', onHashChange)
+}
+
 /** Whether an OpenID Connect setup link's code is waiting to be used. */
 export function hasLinkCode(): boolean {
   return linkCode !== null

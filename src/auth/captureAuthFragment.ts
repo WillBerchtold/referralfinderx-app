@@ -4,6 +4,7 @@
  * address bar before the router or either Supabase client is evaluated. See
  * `authFragment.ts`.
  */
-import { captureAuthFragment } from './authFragment'
+import { captureAuthFragment, watchForPastedLink } from './authFragment'
 
 captureAuthFragment()
+watchForPastedLink()
