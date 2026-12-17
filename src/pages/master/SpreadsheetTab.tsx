@@ -5,7 +5,7 @@ import type { ListImportState, ListLoadBody, ListLoadName, ListLoadResult, Stand
 import { SpreadsheetError, readWorkbook, type Workbook } from '../../lib/spreadsheet'
 import {
   FIELD_LABEL, FIELD_ORDER, FORMAT_LABEL, MANY, MAX_BODY_BYTES, STATE_NAMES, allSheets, buildList, findHeader, insurerWords,
-  jsonBytes, leftOutCsv, looksLikePatientInformation, planHeading, readColumns, tagWords, rowWords, sampleCsv, type Column, type Evidence,
+  jsonBytes, leftOutCsv, looksLikePatientInformation, missingColumns, planHeading, readColumns, tagWords, rowWords, sampleCsv, type Column, type Evidence,
   type Field, type Note,
 } from '../../lib/listColumns'
 import Button from '../../ui/Button'
@@ -56,6 +56,15 @@ const KIND_LABEL: Record<ListLoadName['kind'], string> = {
   town: 'Town', specialty: 'Specialty', subspecialty: 'Subspecialty', tag: 'Tag', insurance: 'Insurance',
 }
 const KEEP = 'keep'
+/** A field in a question: "Type of Doctor: is this the specialty?" */
+const FIELD_QUESTION: Record<Field, string> = {
+  skip: 'something not to load', name: 'the office name', doctor: 'a doctor', doctorFirst: 'the doctor’s first name',
+  doctorLast: 'the doctor’s last name', doctorCredentials: 'the doctor’s credentials', specialty: 'the specialty', subspecialty: 'the subspecialty', tags: 'a list of tags',
+  tagYN: 'a tag (Y or N)', address: 'the full address', street: 'the street', street2: 'the suite', townState: 'the town and state',
+  town: 'the town', state: 'the state', county: 'the county', postal: 'the ZIP code', phone: 'the phone', fax: 'the fax',
+  phoneFax: 'the phone and fax', website: 'the website', newPatients: 'taking new patients', children: 'sees children',
+  spanish: 'Spanish spoken', insurer: 'an insurance plan (Y or N)', insuranceList: 'a list of insurance plans',
+}
 /** An answer in the review, by the entry's own key (`ref`): one covers every row with that value. */
 type Answer = { kind: ListLoadName['kind']; typed: string; choice: string }
 /** Three or more values with one suggestion each get one control that accepts them all. */
@@ -67,143 +76,214 @@ function sampleWords(samples: string[]): string {
   return samples.map((s) => (looksLikePatientInformation(s) ? '(hidden)' : s.length > 40 ? `${s.slice(0, 39)}…` : s)).join(' · ')
 }
 
-/**
- * What was tidied, one pattern for every kind of value: a known spelling shown with its standard name, a close or
- * shared one offered (applied only if accepted), and the rest kept as typed, the clinic's own. One answer covers every
- * row with that value; the defaults are already chosen, so a person can load without touching any of it.
- */
-function Tidied({ names, formats, answers, askLines, lineChoice, lineRefs, onAnswer, onAnswers, onLines, onLineRefs }: {
+interface ReviewProps {
   names: ListLoadName[]
   formats: ReturnType<typeof buildList>['formats']
   answers: ReadonlyMap<string, Answer>
-  askLines: string[]
+  /** Insurance columns the review asks the lines of (an insurer the list does not know), each with its offices. */
+  askLines: { name: string; offices: number }[]
   lineChoice: ReadonlyMap<string, Line[]>
   lineRefs: ReadonlyMap<string, string[]>
   onAnswer: (n: ListLoadName, value: string) => void
   onAnswers: (picked: ListLoadName[]) => void
   onLines: (name: string, lines: Line[]) => void
   onLineRefs: (name: string, refs: string[]) => void
-}) {
-  // An insurer heading ("Aetna") is said by its line question below, not in the list of values.
-  // A heading already written as the list's name ("TennCare") changes nothing to show.
-  const changed = names.filter((n) => n.outcome !== 'own' && !n.ask_lines && !(n.outcome === 'standard' && n.standard === n.typed))
-  const insurerLines = names.filter((n) => n.ask_lines)
-  // An insurance column split into lines is said by its line question, not again as kept.
-  const own = names.filter((n) => n.outcome === 'own' && !(n.kind === 'insurance' && (lineChoice.get(n.typed) ?? []).length))
-  const formatRows = Object.entries(formats) as [keyof typeof FORMAT_LABEL, { count: number; from: string; to: string }][]
-  // Values with one suggestion each; one control accepts them all when there are enough to save clicks.
-  const singles = changed.filter((n) => n.outcome === 'suggest' && n.suggestions.length === 1)
-  const open = singles.filter((n) => answers.get(n.ref)?.choice !== n.suggestions[0].value)
-  if (!changed.length && !own.length && !formatRows.length && !askLines.length && !insurerLines.length) return null
-  const row = 'grid min-w-0 grid-cols-[minmax(0,1fr)] items-center gap-x-4 gap-y-1.5 px-2.5 py-2.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,16rem)]'
+}
+
+/** Insurer rows shown before "Show the rest". */
+const FIRST_INSURERS = 8
+const ROW = 'grid min-w-0 grid-cols-[minmax(0,1fr)] items-center gap-x-4 gap-y-1.5 px-2.5 py-2.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,16rem)]'
+const LIST = 'divide-y divide-[var(--ds-color-line)] rounded-[var(--ds-radius-m)] border border-[var(--ds-color-line-2)]'
+
+/** Which of the four lines a line of the insurance list is ("Aetna — Medicare Advantage" is Medicare). */
+function lineOf(label: string): Line | null {
+  const tail = (label.split(' — ')[1] ?? label).toLowerCase()
+  if (/dual/.test(tail)) return 'duals'
+  if (/medicaid|chip/.test(tail)) return 'medicaid'
+  if (/medicare/.test(tail)) return 'medicare'
+  if (/commercial|marketplace|exchange|employer|individual/.test(tail)) return 'commercial'
+  return null
+}
+
+/** A value read another way: what it was, what it becomes, on how many offices. */
+function ValueLine({ n }: { n: ListLoadName }) {
+  const where = n.kind === 'town' ? `, ${n.state}` : ''
   return (
-    <section aria-label="How your values were read" className="grid min-w-0 gap-2">
-      <h3 className="label">How your values were read</h3>
+    <div className="min-w-0">
+      <p className="text-[var(--ink)]">
+        <span className="byline mr-1.5">{KIND_LABEL[n.kind]}</span>
+        {n.outcome === 'standard'
+          ? <>{`${n.typed}${where}`} <span aria-hidden="true">→</span><span className="sr-only">becomes</span> <b>{n.standard}</b>{n.subspecialty && <>{', '}<b>{n.subspecialty}</b></>}</>
+          : <>{`${n.typed}${where}`}</>}
+      </p>
+      <p className="byline">{`${n.read_as && n.read_as !== n.typed ? `Read as “${n.read_as}” · ` : ''}${n.subspecialty ? `${n.subspecialty} is kept as the subspecialty · ` : ''}${plural(n.offices, 'office', 'offices')}${n.outcome === 'suggest' ? (n.kind === 'town' ? ' · more than one town has this name, or it is close to one' : n.kind === 'insurance' ? ' · close to a line on the insurance list' : n.suggestions.length > 1 ? ' · fits more than one standard name' : ' · close to a standard name') : ''}`}</p>
+    </div>
+  )
+}
+
+/**
+ * "Your choice": only the values with a real decision. A close or shared spelling is offered (applied only if
+ * accepted); an insurer's lines are one compact row each, a tick per line, the most common insurer first. The
+ * defaults are already chosen, so a person can load without touching any of it.
+ */
+function Choices({ names, answers, askLines, lineChoice, lineRefs, onAnswer, onAnswers, onLines, onLineRefs }: ReviewProps) {
+  const [all, setAll] = useState(false)
+  const suggest = names.filter((n) => n.outcome === 'suggest' && !n.ask_lines)
+  const singles = suggest.filter((n) => n.suggestions.length === 1)
+  const open = singles.filter((n) => answers.get(n.ref)?.choice !== n.suggestions[0].value)
+  // One row per insurer: those the list knows (their own lines) and those it does not (the four lines).
+  const insurers = [
+    ...names.filter((n) => n.ask_lines).map((n) => ({ key: n.ref, name: n.typed, offices: n.offices, known: n })),
+    ...askLines.map((a) => ({ key: `lines-${a.name}`, name: a.name, offices: a.offices, known: null as ListLoadName | null })),
+  ].sort((a, b) => b.offices - a.offices || a.name.localeCompare(b.name))
+  const shown = all ? insurers : insurers.slice(0, FIRST_INSURERS)
+  const count = suggest.length + insurers.length
+  if (!count) return null
+  return (
+    <section aria-label="Your choice" className="grid min-w-0 gap-2">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <p className="byline">One answer covers every row with that value. Nothing here needs an answer to load.</p>
+        <h3 className="label">{`Your choice (${count})`}</h3>
         {singles.length >= MIN_USE_ALL && (
           <Button variant="ghost" size="sm" disabled={!open.length} onClick={() => onAnswers(open)}>
             {open.length ? `Use all ${open.length} suggestions` : 'All suggestions used'}
           </Button>
         )}
       </div>
-      <ul className="divide-y divide-[var(--ds-color-line)] rounded-[var(--ds-radius-m)] border border-[var(--ds-color-line-2)]">
-        {changed.map((n) => {
-          const value = answers.get(n.ref)?.choice ?? ''
-          const where = n.kind === 'town' ? `, ${n.state}` : ''
-          return (
-            <li key={n.ref} className={row}>
-              <div className="min-w-0">
-                <p className="text-[var(--ink)]">
-                  <span className="byline mr-1.5">{KIND_LABEL[n.kind]}</span>
-                  {n.outcome === 'standard'
-                    ? <>{`${n.typed}${where}`} <span aria-hidden="true">→</span><span className="sr-only">becomes</span> <b>{n.standard}</b>{n.subspecialty && <>{', '}<b>{n.subspecialty}</b></>}</>
-                    : <>{`${n.typed}${where}`}</>}
-                </p>
-                <p className="byline">{`${n.read_as && n.read_as !== n.typed ? `Read as “${n.read_as}” · ` : ''}${n.subspecialty ? `${n.subspecialty} is kept as the subspecialty · ` : ''}${plural(n.offices, 'office', 'offices')}${n.outcome === 'suggest' ? (n.kind === 'town' ? ' · more than one town has this name, or it is close to one' : n.kind === 'insurance' ? ' · close to a line on the insurance list' : n.suggestions.length > 1 ? ' · fits more than one standard name' : ' · close to a standard name') : ''}`}</p>
-              </div>
-              {n.outcome === 'standard' && (n.kind === 'town' || n.kind === 'insurance') && (
-                <Select aria-label={`${n.typed}${where}: use`} value={value} onChange={(e) => onAnswer(n, e.target.value)}>
-                  <option value="">{`Use “${n.standard}”`}</option>
-                  <option value={KEEP}>{`Keep “${n.typed}”`}</option>
-                </Select>
-              )}
-              {n.outcome === 'suggest' && (
+      <p className="byline">One answer covers every row with that value. Each already has a choice, so nothing here needs an answer to load.</p>
+      {suggest.length > 0 && (
+        <ul className={LIST}>
+          {suggest.map((n) => {
+            const value = answers.get(n.ref)?.choice ?? ''
+            const where = n.kind === 'town' ? `, ${n.state}` : ''
+            return (
+              <li key={n.ref} className={ROW}>
+                <ValueLine n={n} />
                 <Select aria-label={`${n.typed}${where}: use`} value={value === KEEP ? '' : value} onChange={(e) => onAnswer(n, e.target.value)}>
                   <option value="">{`Keep “${n.typed}” as written`}</option>
                   {n.suggestions.map((o) => <option key={o.value} value={o.value}>{`Use ${o.label}`}</option>)}
                 </Select>
-              )}
-            </li>
-          )
-        })}
-        {formatRows.map(([kind, f]) => (
-          <li key={`format-${kind}`} className={row}>
-            <div className="min-w-0">
-              <p className="text-[var(--ink)]">
-                <span className="byline mr-1.5">{FORMAT_LABEL[kind]}</span>
-                {f.from} <span aria-hidden="true">→</span><span className="sr-only">becomes</span> <b>{f.to}</b>
-              </p>
-              <p className="byline">{`${plural(f.count, 'cell', 'cells')} written this way or another, all in one form`}</p>
-            </div>
-          </li>
-        ))}
-        {insurerLines.map((n) => {
-          const chosen = lineRefs.get(n.typed) ?? []
-          const toggle = (ref: string, on: boolean) => onLineRefs(n.typed, on ? [...chosen, ref] : chosen.filter((r) => r !== ref))
-          const local = n.suggestions.filter((o) => o.in_state !== false)
-          const other = n.suggestions.filter((o) => o.in_state === false)
-          const boxes = (list: typeof n.suggestions) => list.map((o) => (
-            <Checkbox key={o.value} label={o.label} checked={chosen.includes(o.value)}
-              onChange={(e) => toggle(o.value, e.target.checked)} />
-          ))
-          return (
-            <li key={n.ref} className="grid min-w-0 gap-2 px-2.5 py-2.5">
-              <p className="text-[var(--ink)]"><span className="byline mr-1.5">Insurance</span>{`Which lines does “${n.typed}” cover?`}</p>
-              <div className="flex min-w-0 flex-wrap gap-x-4 gap-y-2" role="group" aria-label={`Lines ${n.typed} covers`}>
-                {boxes(local)}
-                <Checkbox label="Not sure" checked={chosen.length === 0} disabled={chosen.length === 0}
-                  onChange={() => onLineRefs(n.typed, [])} />
-              </div>
-              {other.length > 0 && (
-                <div className="grid min-w-0 gap-1.5">
-                  <p className="byline">Lines the insurance list does not show in your state</p>
-                  <div className="flex min-w-0 flex-wrap gap-x-4 gap-y-2" role="group" aria-label={`Other lines of ${n.typed}`}>
-                    {boxes(other)}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      {insurers.length > 0 && (
+        <div className="grid min-w-0 gap-1.5">
+          <p className="byline">Which lines does each insurance column cover? Not sure keeps it as one plan of your own.</p>
+          <ul aria-label="Insurance lines" className={LIST}>
+            {shown.map((row) => {
+              if (row.known) {
+                const n = row.known
+                const chosen = lineRefs.get(n.typed) ?? []
+                const toggle = (ref: string, on: boolean) => onLineRefs(n.typed, on ? [...chosen, ref] : chosen.filter((r) => r !== ref))
+                return (
+                  <li key={row.key} className="grid min-w-0 items-center gap-x-4 gap-y-1.5 px-2.5 py-2 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)]">
+                    <p className="min-w-0 text-[var(--ink)]"><b>{n.typed}</b> <span className="byline">{plural(n.offices, 'office', 'offices')}</span></p>
+                    <div className="flex min-w-0 flex-wrap gap-x-4 gap-y-1.5" role="group" aria-label={`Lines ${n.typed} covers`}>
+                      {n.suggestions.map((o) => {
+                        const line = lineOf(o.label)
+                        const short = line ? LINES.find((l) => l.value === line)!.label : (o.label.split(' — ')[1] ?? o.label)
+                        return (
+                          <Checkbox key={o.value} label={`${short}${o.in_state === false ? ' (not in your state)' : ''}`}
+                            checked={chosen.includes(o.value)} onChange={(e) => toggle(o.value, e.target.checked)} />
+                        )
+                      })}
+                      <Checkbox label="Not sure" checked={chosen.length === 0} disabled={chosen.length === 0} onChange={() => onLineRefs(n.typed, [])} />
+                    </div>
+                    {chosen.length > 0 && (
+                      <p className="byline sm:col-span-2">{`Each becomes a plan of its own, matched to the insurance list: ${n.suggestions.filter((o) => chosen.includes(o.value)).map((o) => o.label).join(', ')}.`}</p>
+                    )}
+                  </li>
+                )
+              }
+              const chosen = lineChoice.get(row.name) ?? []
+              const toggle = (line: Line, on: boolean) => onLines(row.name, on ? [...chosen, line] : chosen.filter((l) => l !== line))
+              return (
+                <li key={row.key} className="grid min-w-0 items-center gap-x-4 gap-y-1.5 px-2.5 py-2 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)]">
+                  <p className="min-w-0 text-[var(--ink)]"><b>{row.name}</b> <span className="byline">{plural(row.offices, 'office', 'offices')}</span></p>
+                  <div className="flex min-w-0 flex-wrap gap-x-4 gap-y-1.5" role="group" aria-label={`Lines ${row.name} covers`}>
+                    {LINES.map((l) => (
+                      <Checkbox key={l.value} label={l.label} checked={chosen.includes(l.value)} onChange={(e) => toggle(l.value, e.target.checked)} />
+                    ))}
+                    <Checkbox label="Not sure" checked={chosen.length === 0} disabled={chosen.length === 0} onChange={() => onLines(row.name, [])} />
                   </div>
-                </div>
-              )}
-              <p className="byline">{chosen.length
-                ? `Each becomes a plan of its own, matched to the insurance list: ${n.suggestions.filter((o) => chosen.includes(o.value)).map((o) => o.label).join(', ')}.`
-                : `Kept as one plan of your own, “${n.typed}”.`}</p>
-            </li>
-          )
-        })}
-        {askLines.map((name) => {
-          const chosen = lineChoice.get(name) ?? []
-          const toggle = (line: Line, on: boolean) => onLines(name, on ? [...chosen, line] : chosen.filter((l) => l !== line))
-          return (
-            <li key={`lines-${name}`} className="grid min-w-0 gap-2 px-2.5 py-2.5">
-              <p className="text-[var(--ink)]"><span className="byline mr-1.5">Insurance</span>{`Which lines does “${name}” cover?`}</p>
-              <div className="flex flex-wrap gap-x-4 gap-y-2" role="group" aria-label={`Lines ${name} covers`}>
-                {LINES.map((l) => (
-                  <Checkbox key={l.value} label={l.label} checked={chosen.includes(l.value)}
-                    onChange={(e) => toggle(l.value, e.target.checked)} />
-                ))}
-                <Checkbox label="Not sure" checked={chosen.length === 0} disabled={chosen.length === 0}
-                  onChange={() => onLines(name, [])} />
-              </div>
-              <p className="byline">{chosen.length ? `Each becomes a plan of its own: ${chosen.map((c) => `${name} ${LINES.find((l) => l.value === c)?.label}`).join(', ')}.` : `Kept as one plan, “${name}”.`}</p>
-            </li>
-          )
-        })}
-      </ul>
-      {own.length > 0 && (
-        <p className="byline">
-          {`Kept as written, as your own: ${own.slice(0, 12).map((n) => `${n.typed}${n.kind === 'town' ? `, ${n.state}` : ''}`).join(' · ')}${own.length > 12 ? ` and ${own.length - 12} more` : ''}.`}
-        </p>
+                  <p className="byline sm:col-span-2">{chosen.length ? `Each becomes a plan of its own: ${chosen.map((c) => `${row.name} ${LINES.find((l) => l.value === c)?.label}`).join(', ')}.` : `Kept as one plan, “${row.name}”.`}</p>
+                </li>
+              )
+            })}
+          </ul>
+          {insurers.length > FIRST_INSURERS && (
+            <Button variant="ghost" size="sm" className="justify-self-start" onClick={() => setAll((x) => !x)}>
+              {all ? 'Show fewer' : `Show the rest (${insurers.length - FIRST_INSURERS})`}
+            </Button>
+          )}
+        </div>
       )}
     </section>
+  )
+}
+
+/** "1 town, 7 specialties, 5 tags": what was tidied, by kind (each kind as [one, many]). */
+function tidiedWords(byKind: [[string, string], number][]): string {
+  return byKind.filter(([, n]) => n > 0).map(([[one, many], n]) => plural(n, one, many)).join(', ')
+}
+
+/**
+ * "Tidied": values read as their standard name, cells written one way, values kept as the clinic's own. One closed
+ * line per kind, opened to see them; a town or insurance line can be kept as written.
+ */
+function Tidied({ names, formats, answers, lineChoice, onAnswer }: ReviewProps) {
+  // A heading already written as the list's name ("TennCare") changes nothing to show.
+  const changed = names.filter((n) => n.outcome === 'standard' && !n.ask_lines && n.standard !== n.typed)
+  // An insurance column split into lines is said by its line question, not again as kept.
+  const own = names.filter((n) => n.outcome === 'own' && !(n.kind === 'insurance' && (lineChoice.get(n.typed) ?? []).length))
+  const formatRows = Object.entries(formats) as [keyof typeof FORMAT_LABEL, { count: number; from: string; to: string }][]
+  const total = changed.length + formatRows.length + own.length
+  if (!total) return null
+  const kinds: [ListLoadName['kind'], [string, string]][] = [['town', ['town', 'towns']], ['specialty', ['specialty', 'specialties']],
+    ['subspecialty', ['subspecialty', 'subspecialties']], ['tag', ['tag', 'tags']], ['insurance', ['insurer', 'insurers']]]
+  const summary = tidiedWords([
+    ...kinds.map(([k, w]) => [w, changed.filter((n) => n.kind === k).length] as [[string, string], number]),
+    [['format', 'formats'], formatRows.length], [['value kept as your own', 'values kept as your own'], own.length],
+  ])
+  return (
+    <details className="min-w-0">
+      <summary className="cursor-pointer font-semibold">{`Tidied (${total})`} <span className="byline font-normal">{summary}</span></summary>
+      <section aria-label="How your values were read" className="mt-2 grid min-w-0 gap-2">
+        <ul className={LIST}>
+          {changed.map((n) => {
+            const where = n.kind === 'town' ? `, ${n.state}` : ''
+            return (
+              <li key={n.ref} className={ROW}>
+                <ValueLine n={n} />
+                {(n.kind === 'town' || n.kind === 'insurance') && (
+                  <Select aria-label={`${n.typed}${where}: use`} value={answers.get(n.ref)?.choice ?? ''} onChange={(e) => onAnswer(n, e.target.value)}>
+                    <option value="">{`Use “${n.standard}”`}</option>
+                    <option value={KEEP}>{`Keep “${n.typed}”`}</option>
+                  </Select>
+                )}
+              </li>
+            )
+          })}
+          {formatRows.map(([kind, f]) => (
+            <li key={`format-${kind}`} className={ROW}>
+              <div className="min-w-0">
+                <p className="text-[var(--ink)]">
+                  <span className="byline mr-1.5">{FORMAT_LABEL[kind]}</span>
+                  {f.from} <span aria-hidden="true">→</span><span className="sr-only">becomes</span> <b>{f.to}</b>
+                </p>
+                <p className="byline">{`${plural(f.count, 'cell', 'cells')} written this way or another, all in one form`}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+        {own.length > 0 && (
+          <p className="byline">
+            {`Kept as written, as your own: ${own.slice(0, 12).map((n) => `${n.typed}${n.kind === 'town' ? `, ${n.state}` : ''}`).join(' · ')}${own.length > 12 ? ` and ${own.length - 12} more` : ''}.`}
+          </p>
+        )}
+      </section>
+    </details>
   )
 }
 
@@ -242,7 +322,8 @@ export default function SpreadsheetTab() {
   // Per insurance column headed by an insurer the insurance list knows alone ("Aetna"): the lines it covers.
   const [lineRefs, setLineRefs] = useState<ReadonlyMap<string, string[]>>(new Map())
   const [evidence, setEvidence] = useState<Evidence>({})
-  const [showColumns, setShowColumns] = useState(false)
+  // The person said the file has no specialty column.
+  const [noSpecialty, setNoSpecialty] = useState(false)
   const [startOffices, setStartOffices] = useState(0)
   const [reading, setReading] = useState(false)
   const [fileError, setFileError] = useState('')
@@ -259,7 +340,8 @@ export default function SpreadsheetTab() {
         setInfo(got)
         // The standard tags and the insurers the list knows: a Y/N column headed by a tag ("Sleep Study") is that
         // tag, and a column whose cells are mostly insurers is a list of plans, whatever it is called.
-        setEvidence({ tags: tagWords(got.tags ?? []), insurers: insurerWords(got.insurers ?? []) })
+        setEvidence({ tags: tagWords(got.tags ?? []), insurers: insurerWords(got.insurers ?? []),
+          specialties: tagWords(got.specialties ?? []) })
       })
       .catch((e) => setInfoError(e instanceof Error ? e.message : 'Could not load. Try again.'))
     api.listInsurancePlans().then((p) => setPlans(p as StandardPlan[])).catch(() => setPlans([]))
@@ -293,7 +375,7 @@ export default function SpreadsheetTab() {
     setLineChoice(new Map())
     setLineRefs(new Map())
     setStateChoice('')
-    setShowColumns(false)
+    setNoSpecialty(false)
   }
 
   const choose = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -340,9 +422,11 @@ export default function SpreadsheetTab() {
   const noState = built?.noState.length ?? 0
   // Columns with something in them that are not loaded (a notes column, a column left out).
   const notLoaded = columns.filter((c) => (c.locked || c.field === 'skip') && c.samples.length > 0).map((c) => c.header)
-  // Every column read as a field (or a notes column, never loaded): the step is a quick confirmation.
-  const quick = !showColumns && columns.length > 0 && columns.every((c) => c.locked || c.field !== 'skip')
-    && FIELD_ORDER.every((f) => MANY.has(f) || columns.filter((c) => c.field === f).length <= 1)
+  // The columns it is sure of are one line; above them, each column it is not sure of is a question.
+  const unsure = columns.filter((c) => !c.sure)
+  const matched = columns.filter((c) => c.sure)
+  // A list needs an office name (or a doctor) and a specialty: one missing is asked for before the review.
+  const missing = missingColumns(columns).filter((m) => !(m === 'specialty' && noSpecialty))
   // Every insurance column as sent (a Y or N column, or a name from a column that lists plans).
   const insurerNames = built ? built.columns.filter((c) => c.startsWith('insurer:')).map((c) => c.slice(8)) : []
   // Y and N columns come first in what is sent, in order; then the names a list column holds.
@@ -353,6 +437,11 @@ export default function SpreadsheetTab() {
   const askLines = insurerNames.filter((n) => {
     const col = columnOf(n)
     return !LINE_WORDS.test(n) && !(col && planChoice[col.index]) && !readAsList.has(words(n))
+  }).map((name) => {
+    // How many offices the column answers: the review's count for it, else the rows with an answer.
+    const k = built ? built.columns.indexOf(`insurer:${name}`) : -1
+    const counted = (preview?.names ?? []).find((n) => n.kind === 'insurance' && n.typed === name)?.offices
+    return { name, offices: counted ?? (built?.rows.filter((r) => r[k] === 'Y' || r[k] === 'N').length ?? 0) }
   })
 
   const body = (given: ReadonlyMap<string, Answer> = answers, givenLines: ReadonlyMap<string, Line[]> = lineChoice,
@@ -477,6 +566,57 @@ export default function SpreadsheetTab() {
       leftOutCsv(rows, effective, [...leftOut(r), ...already], sheet?.rowNumbers, (n) => upper(rowLabel(n))))
   }
 
+
+  /** One column of theirs beside the field it fills. A column it is not sure of is a question, its likeliest
+   *  answer first ("Type of Doctor: is this the specialty?"). */
+  const columnCard = (c: Column, asking: boolean) => {
+    const order = asking && c.likely ? [...c.likely, ...FIELD_ORDER.filter((f) => !c.likely!.includes(f))] : FIELD_ORDER
+    const first = c.likely?.[0] ?? 'skip'
+    const question = first === 'skip' ? `What does “${c.header}” hold?` : `“${c.header}”: is this ${FIELD_QUESTION[first]}?`
+    return (
+      <div role="listitem" key={c.index} className={CARD}>
+        <div className="min-w-0">
+          <p className="truncate text-[length:var(--fs-15)] font-semibold text-[var(--ink)]" title={c.header}>{asking ? question : c.header}</p>
+          {c.locked
+            ? <p className="byline">{c.locked}</p>
+            : <p className="byline truncate" title={sampleWords(c.samples)}>{sampleWords(c.samples)}</p>}
+        </div>
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
+          <Select
+            aria-label={`What ${c.header} fills`}
+            value={c.field}
+            disabled={!!c.locked}
+            onChange={(e) => {
+              const field = e.target.value as Field
+              setColumns((all) => all.map((x) => (x.index === c.index ? { ...x, field } : x)))
+              if (field === 'insurer' && !planChoice[c.index]) {
+                setPlanChoice((p) => ({ ...p, [c.index]: planFor(planHeading(c.header), plans) }))
+              }
+            }}
+          >
+            {order.map((f) => <option key={f} value={f}>{FIELD_LABEL[f]}</option>)}
+          </Select>
+          {c.field === 'insurer' && (
+            <Select
+              aria-label={`The plan ${c.header} answers`}
+              value={planChoice[c.index] ?? ''}
+              onChange={(e) => setPlanChoice((p) => ({ ...p, [c.index]: e.target.value }))}
+            >
+              {/* The default: the clinic's own plan by this heading, added if it is not there yet. */}
+              {!plans.some((p) => words(p.name) === words(planHeading(c.header))) && <option value="">{`Your plan “${planHeading(c.header)}”`}</option>}
+              {plans.length > 0 && (
+                <optgroup label="Your plans">
+                  {plans.map((p) => <option key={p.id} value={`plan:${p.id}`}>{p.name}</option>)}
+                </optgroup>
+              )}
+              <option value="skip">Do not load this column</option>
+            </Select>
+          )}
+        </div>
+      </div>
+    )
+  }
+
   if (infoError) return <Alert intent="negative" title="This page did not load">{infoError}</Alert>
   if (!info) return <Skeleton rows={3} />
   if (!info.can_load) {
@@ -525,15 +665,11 @@ export default function SpreadsheetTab() {
           icon="file-text"
         >
           <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
-            {quick ? (
-              <p className="text-[length:var(--fs-15)] text-[var(--ink)]">
-                {`Every column was recognized. Check what each one fills, then review.`}
-              </p>
-            ) : (
-              <p className="text-[length:var(--fs-15)] text-[var(--ink)]">
-                Each of your columns is beside the field it will fill. Change any that are wrong, or choose Do not load.
-              </p>
-            )}
+            <p className="text-[length:var(--fs-15)] text-[var(--ink)]">
+              {unsure.length || missing.length
+                ? 'Check the columns below; every other column was matched.'
+                : 'Every column was matched. Open the list to check what each one fills, then review.'}
+            </p>
             <div className="grid gap-3 sm:grid-cols-2">
               {book.sheets.length > 1 && (
                 <FormField label="Sheet">
@@ -549,6 +685,7 @@ export default function SpreadsheetTab() {
               <FormField label="Column names are in" hint="Rows above it (a title, a date) are not loaded.">
                 {(f) => (
                   <Select {...f} value={String(headerRow)} onChange={(e) => openSheet(book, sheetAt, Number(e.target.value))}>
+                    <option value="-1">No column names: the first row is an office</option>
                     {rows.slice(0, 20).map((r, i) => (
                       <option key={i} value={String(i)}>{`Row ${sheet?.rowNumbers?.[i] ?? i + 1}${r.some((c) => c.trim()) ? `: ${r.filter((c) => c.trim()).slice(0, 2).join(', ').slice(0, 40)}` : ''}`}</option>
                     ))}
@@ -557,60 +694,38 @@ export default function SpreadsheetTab() {
               </FormField>
             </div>
 
-            {quick && (
-              <ul aria-label="Your columns" className="divide-y divide-[var(--ds-color-line)] rounded-[var(--ds-radius-m)] border border-[var(--ds-color-line-2)]">
-                {columns.map((c) => (
-                  <li key={c.index} className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-x-4 px-3.5 py-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-                    <span className="truncate font-semibold text-[var(--ink)]" title={c.header}>{c.header}</span>
-                    <span className="byline truncate">{c.locked ? 'Not loaded: notes can hold patient information' : FIELD_LABEL[c.field]}</span>
-                  </li>
-                ))}
-              </ul>
+            {missing.map((m) => (
+              <FormField key={m} label={m === 'name' ? 'Which column holds the office name (or the doctor)?' : 'Which column holds the specialty?'}
+                hint={m === 'name' ? 'Every office needs a name: the practice, or the doctor seen there.' : 'Each office is found by its specialty. If your file has none, say so.'}>
+                {(f) => (
+                  <Select {...f} value="" invalid onChange={(e) => {
+                    const v = e.target.value
+                    if (v === 'none') { setNoSpecialty(true); return }
+                    const at = Number(v)
+                    setColumns((all) => all.map((x) => (x.index === at ? { ...x, field: m } : x)))
+                  }}>
+                    <option value="">Choose a column</option>
+                    {[...columns].filter((c) => !c.locked && c.samples.length > 0)
+                      .sort((a, b) => Number(!!b.likely?.includes(m)) - Number(!!a.likely?.includes(m)))
+                      .map((c) => <option key={c.index} value={String(c.index)}>{`${c.header}: ${sampleWords(c.samples)}`}</option>)}
+                    {m === 'specialty' && <option value="none">This file has no specialty column</option>}
+                  </Select>
+                )}
+              </FormField>
+            ))}
+
+            {unsure.length > 0 && (
+              <div role="list" aria-label="Columns to check" className="grid gap-2.5">
+                {unsure.map((c) => columnCard(c, true))}
+              </div>
             )}
-            {!quick && <div role="list" aria-label="Your columns" className="grid gap-2.5">
-              {columns.map((c) => (
-                <div role="listitem" key={c.index} className={CARD}>
-                  <div className="min-w-0">
-                    <p className="truncate text-[length:var(--fs-15)] font-semibold text-[var(--ink)]" title={c.header}>{c.header}</p>
-                    {c.locked
-                      ? <p className="byline">{c.locked}</p>
-                      : <p className="byline truncate" title={sampleWords(c.samples)}>{sampleWords(c.samples)}</p>}
-                  </div>
-                  <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
-                    <Select
-                      aria-label={`What ${c.header} fills`}
-                      value={c.field}
-                      disabled={!!c.locked}
-                      onChange={(e) => {
-                        const field = e.target.value as Field
-                        setColumns((all) => all.map((x) => (x.index === c.index ? { ...x, field } : x)))
-                        if (field === 'insurer' && !planChoice[c.index]) {
-                          setPlanChoice((p) => ({ ...p, [c.index]: planFor(planHeading(c.header), plans) }))
-                        }
-                      }}
-                    >
-                      {FIELD_ORDER.map((f) => <option key={f} value={f}>{FIELD_LABEL[f]}</option>)}
-                    </Select>
-                    {c.field === 'insurer' && (
-                      <Select
-                        aria-label={`The plan ${c.header} answers`}
-                        value={planChoice[c.index] ?? ''}
-                        onChange={(e) => setPlanChoice((p) => ({ ...p, [c.index]: e.target.value }))}
-                      >
-                        {/* The default: the clinic's own plan by this heading, added if it is not there yet. */}
-                        {!plans.some((p) => words(p.name) === words(planHeading(c.header))) && <option value="">{`Your plan “${planHeading(c.header)}”`}</option>}
-                        {plans.length > 0 && (
-                          <optgroup label="Your plans">
-                            {plans.map((p) => <option key={p.id} value={`plan:${p.id}`}>{p.name}</option>)}
-                          </optgroup>
-                        )}
-                        <option value="skip">Do not load this column</option>
-                      </Select>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>}
+
+            <details className="min-w-0" open={unsure.length === 0 && missing.length === 0 ? undefined : undefined}>
+              <summary className="cursor-pointer font-semibold">{`${plural(matched.length, 'column', 'columns')} matched`}</summary>
+              <div role="list" aria-label="Your columns" className="mt-2 grid gap-2.5">
+                {matched.map((c) => columnCard(c, false))}
+              </div>
+            </details>
 
             {twice.length > 0 && (
               <Alert intent="caution" title="Two columns fill one field">
@@ -646,13 +761,12 @@ export default function SpreadsheetTab() {
                 icon="check"
                 loading={busy}
                 busyLabel="Checking"
-                disabled={!!built.problem || twice.length > 0
+                disabled={!!built.problem || twice.length > 0 || missing.length > 0
                   || built.patientRows.length > 0 || built.patientColumns.length > 0 || tooBig}
                 onClick={() => void review()}
               >
                 Review
               </Button>
-              {quick && <Button variant="secondary" onClick={() => setShowColumns(true)}>Change how columns are read</Button>}
               <Button variant="ghost" onClick={startOver}>Choose another file</Button>
             </div>
           </div>
@@ -682,6 +796,7 @@ export default function SpreadsheetTab() {
               {leftOut(preview).length > 0 && (
                 <li><b>{plural(leftOut(preview).length, 'row needs', 'rows need')}</b> a look and will be left out.</li>
               )}
+              {(preview.doctors ?? 0) > 0 && <li>{`${plural(preview.doctors ?? 0, 'doctor', 'doctors')} will be listed at their offices${preview.doctors_added && preview.doctors_added < (preview.doctors ?? 0) ? `, ${plural(preview.doctors_added, 'new one', 'new ones')}` : ''}.`}</li>}
               {preview.towns_added > 0 && <li>{`${plural(preview.towns_added, 'town', 'towns')} will be added to your town list.`}</li>}
               {preview.insurance_answers > 0 && <li>{`${plural(preview.insurance_answers, 'insurance answer', 'insurance answers')} will be kept${preview.plans_added ? `, with ${plural(preview.plans_added, 'new plan', 'new plans')}` : ''}.`}</li>}
               {preview.no_town.length > 0 && <li>{`${plural(preview.no_town.length, 'office has', 'offices have')} no town and will be added without one.`}</li>}
@@ -703,14 +818,36 @@ export default function SpreadsheetTab() {
                   {`${plural(u.count, `more ${KIND_LABEL[u.kind].toLowerCase()} value is`, `more ${KIND_LABEL[u.kind].toLowerCase()} values are`)} kept as written: only the first ${'400'} different values are read one by one.`}
                 </li>
               ))}
-              {notLoaded.length > 0 && <li className="text-[var(--muted)]">{`Not loaded: ${notLoaded.join(', ')}.`}</li>}
             </ul>
+            {error && <Alert intent="negative" title="Not loaded">{error}</Alert>}
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="primary" icon="check" loading={busy} busyLabel="Loading" disabled={preview.to_add === 0 || counting} onClick={() => void load()}>
+                {preview.to_add === 0 ? 'Nothing to add' : `Load ${plural(preview.to_add, 'office', 'offices')}`}
+              </Button>
+              <Button variant="secondary" onClick={() => setStep('columns')}>Back to the columns</Button>
+              {leftOut(preview).length > 0 && (
+                <Button variant="ghost" icon="download" onClick={() => saveLeftOut(preview)}>Download the rows to fix</Button>
+              )}
+            </div>
+            <Choices
+              names={preview.names} formats={built.formats} answers={answers} askLines={askLines} lineChoice={lineChoice}
+              lineRefs={lineRefs}
+              onAnswer={(n, value) => {
+                const next = new Map(answers)
+                if (value === '') next.delete(n.ref)
+                else next.set(n.ref, { kind: n.kind, typed: n.typed, choice: value })
+                void answer(next)
+              }}
+              onAnswers={(picked) => {
+                const next = new Map(answers)
+                for (const n of picked) next.set(n.ref, { kind: n.kind, typed: n.typed, choice: n.suggestions[0].value })
+                void answer(next)
+              }}
+              onLines={(name, chosen) => void answer(answers, new Map(lineChoice).set(name, chosen))}
+              onLineRefs={(name, chosen) => void answer(answers, lineChoice, new Map(lineRefs).set(name, chosen))}
+            />
             <Tidied
-              names={preview.names}
-              formats={built.formats}
-              answers={answers}
-              askLines={askLines}
-              lineChoice={lineChoice}
+              names={preview.names} formats={built.formats} answers={answers} askLines={askLines} lineChoice={lineChoice}
               lineRefs={lineRefs}
               onAnswer={(n, value) => {
                 const next = new Map(answers)
@@ -728,8 +865,14 @@ export default function SpreadsheetTab() {
             />
             {leftOut(preview).length > 0 && (
               <section aria-label="Rows that need a look" className="min-w-0">
-                <h3 className="label mb-1">Need a look</h3>
+                <h3 className="label mb-1">{`Need a look (${leftOut(preview).length})`}</h3>
                 <RowNotes label="Rows that need a look" notes={leftOut(preview)} rowLabel={rowLabel} />
+              </section>
+            )}
+            {notLoaded.length > 0 && (
+              <section aria-label="Not loaded" className="min-w-0">
+                <h3 className="label mb-1">{`Not loaded (${notLoaded.length})`}</h3>
+                <p className="byline">{`${notLoaded.join(', ')}. These columns are not loaded; go back to the columns to load one.`}</p>
               </section>
             )}
             {notes(preview).length > 0 && (
@@ -753,16 +896,6 @@ export default function SpreadsheetTab() {
                 {preview.adding.length > 500 && <p className="byline mt-1">{`And ${(preview.adding.length - 500).toLocaleString('en-US')} more.`}</p>}
               </details>
             )}
-            {error && <Alert intent="negative" title="Not loaded">{error}</Alert>}
-            <div className="flex flex-wrap items-center gap-2">
-              <Button variant="primary" icon="check" loading={busy} busyLabel="Loading" disabled={preview.to_add === 0 || counting} onClick={() => void load()}>
-                {preview.to_add === 0 ? 'Nothing to add' : `Load ${plural(preview.to_add, 'office', 'offices')}`}
-              </Button>
-              <Button variant="secondary" onClick={() => setStep('columns')}>Back to the columns</Button>
-              {leftOut(preview).length > 0 && (
-                <Button variant="ghost" icon="download" onClick={() => saveLeftOut(preview)}>Download the rows to fix</Button>
-              )}
-            </div>
           </div>
         </Panel>
       )}
