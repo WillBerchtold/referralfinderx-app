@@ -39,7 +39,8 @@ describe('a list kept by doctor', () => {
     })
     // "Referral needed?" is never a plan: it is asked, "Do not load" first.
     expect(fields['Referral needed?']).toBe('skip')
-    expect(unsureOf(OHIO)).toEqual(['Referral needed?'])
+    // "Interpreter/Spanish" is not a plain Spanish heading: asked, Spanish chosen first.
+    expect(unsureOf(OHIO)).toEqual(['Interpreter/Spanish', 'Referral needed?'])
     expect(readColumns(OHIO, 0, evidence).find((c) => c.header === 'Referral needed?')?.likely?.slice(0, 2)).toEqual(['skip', 'insurer'])
   })
 

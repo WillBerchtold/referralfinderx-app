@@ -398,7 +398,8 @@ describe('Load a spreadsheet', () => {
     const asked = await screen.findByRole('list', { name: 'Columns to check' })
     const cards = within(asked).getAllByRole('listitem')
     expect(cards.map((c) => c.querySelector('p')?.textContent)).toEqual(['What does “TennCare” hold?', 'What does “Glimmer Example Health” hold?'])
-    for (const c of cards) pick(within(c).getByRole('combobox', { name: /fills$/ }), 'Insurance plan (Y or N)')
+    pick(within(cards[0]).getByRole('combobox', { name: /fills$/ }), 'Y is loaded as: “TennCare” taken')
+    pick(within(cards[1]).getByRole('combobox', { name: /fills$/ }), 'Y is loaded as: “Glimmer Example Health” taken')
     await review()
     const choice = await screen.findByRole('region', { name: 'Your choice' })
     expect(within(choice).queryByRole('group', { name: 'Lines TennCare covers' })).toBeNull()
@@ -428,19 +429,42 @@ describe('Load a spreadsheet', () => {
     expect(h.previewList.mock.calls[1][0].plans).toEqual([{ column: 'Aetna', ref_ids: ['aetna.medicare'] }])
   })
 
-  it('a heading that says NOT is read that way, said plainly, and asked; never among the matched columns', async () => {
+  it('a heading that says NOT is asked with nothing chosen, and read the way the person says; never among the matched columns', async () => {
     await chooseFile(`Name,Specialty,Town,State,Ins NOT accepted\nHarbor Example,Cardiology,Warwick,RI,"Medicaid, Tarn Mutual"\n`, 'offices.csv')
     const asked = await screen.findByRole('list', { name: 'Columns to check' })
     const card = within(asked).getByRole('listitem')
-    expect(card.querySelector('p')?.textContent).toBe('“Ins NOT accepted”: is this insurance plans NOT taken, listed in one cell?')
-    expect(within(card).getByText(/each plan named here is loaded as not taken/)).toBeInTheDocument()
-    expect(shown(within(card).getByRole('combobox', { name: /fills$/ }))).toBe('Insurance plans NOT taken, listed in one cell')
+    expect(card.querySelector('p')?.textContent).toBe('“Ins NOT accepted”: what does a plan named here mean?')
+    const fills = within(card).getByRole('combobox', { name: /fills$/ })
+    expect(shown(fills)).toBe('Do not load')
     expect(within(screen.getByRole('list', { name: 'Your columns' })).queryByText('Ins NOT accepted')).toBeNull()
+    pick(fills, 'Each plan named is loaded as: not taken')
+    expect(within(card).getByText('Each plan named is loaded as: not taken', { selector: 'p' })).toBeInTheDocument()
     await review()
     await waitFor(() => expect(h.previewList).toHaveBeenCalled())
     const sent: ListLoadBody = h.previewList.mock.calls[0][0]
     expect(sent.columns.slice(-2)).toEqual(['insurer:Medicaid', 'insurer:Tarn Mutual'])
     expect(sent.rows[0].slice(-2)).toEqual(['N', 'N'])
+  })
+
+  it('a yes or no heading that is not plain asks what a Y is loaded as; cells that are not plain are counted in the review', async () => {
+    await chooseFile(`Name,Specialty,Town,State,Closed to new patients,Spanish\n`
+      + `Harbor Example,Cardiology,Warwick,RI,Y,N/A\nBay Example,Cardiology,Cranston,RI,N,Not sure\nCove Example,Cardiology,Cranston,RI,,N/A\n`, 'offices.csv')
+    const asked = await screen.findByRole('list', { name: 'Columns to check' })
+    const card = within(asked).getByRole('listitem')
+    expect(card.querySelector('p')?.textContent).toBe('“Closed to new patients”: what is a Y?')
+    const fills = within(card).getByRole('combobox', { name: /fills$/ })
+    expect(shown(fills)).toBe('Do not load')
+    fireEvent.click(fills)
+    expect(screen.getAllByRole('option').slice(0, 2).map((o) => o.textContent))
+      .toEqual(['Y is loaded as: taking new patients', 'Y is loaded as: not taking new patients'])
+    fireEvent.click(screen.getByRole('option', { name: 'Y is loaded as: not taking new patients' }))
+    await review()
+    await waitFor(() => expect(h.previewList).toHaveBeenCalled())
+    const sent: ListLoadBody = h.previewList.mock.calls[0][0]
+    const at = sent.columns.indexOf('new patients')
+    expect(sent.rows.map((r) => r[at])).toEqual(['No', 'Yes', ''])
+    expect((await screen.findByText(/not a plain yes or no/)).textContent)
+      .toBe('3 answers were not a plain yes or no and are left unknown: ‘N/A’, ‘Not sure’.')
   })
 
   it('a row that added a doctor to an office above is said as joined, not as a repeat', async () => {

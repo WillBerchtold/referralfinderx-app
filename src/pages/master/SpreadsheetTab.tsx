@@ -5,7 +5,7 @@ import type { ListImportState, ListLoadBody, ListLoadName, ListLoadResult, Stand
 import { SpreadsheetError, readWorkbook, type Workbook } from '../../lib/spreadsheet'
 import {
   FIELD_LABEL, FIELD_ORDER, FORMAT_LABEL, MANY, MAX_BODY_BYTES, STATE_NAMES, allSheets, buildList, findHeader, insurerWords,
-  jsonBytes, leftOutCsv, looksLikePatientInformation, missingColumns, NEGATED_LABEL, planOfColumn, readColumns, tagWords, rowWords, sampleCsv, type Column, type Evidence,
+  jsonBytes, leftOutCsv, looksLikePatientInformation, missingColumns, planOfColumn, readColumns, senseLabel, unclearWords, YES_NO, tagWords, rowWords, sampleCsv, type Column, type Evidence,
   type Field, type Note,
 } from '../../lib/listColumns'
 import Button from '../../ui/Button'
@@ -572,11 +572,18 @@ export default function SpreadsheetTab() {
   /** One column of theirs beside the field it fills. A column it is not sure of is a question, its likeliest
    *  answer first ("Type of Doctor: is this the specialty?"). */
   const columnCard = (c: Column, asking: boolean) => {
-    const order = asking && c.likely ? [...c.likely, ...FIELD_ORDER.filter((f) => !c.likely!.includes(f))] : FIELD_ORDER
+    // A heading with a doubtful sense ("Closed to new patients") puts what a Y means first, with nothing chosen.
+    const sense = c.doubt ? (c.likely ?? []).filter((f) => YES_NO.has(f)) : []
+    const likely = sense.length ? [...sense, 'skip' as Field] : c.likely
+    const order = asking && likely ? [...likely, ...FIELD_ORDER.filter((f) => !likely.includes(f))] : FIELD_ORDER
     const first = c.likely?.[0] ?? 'skip'
-    const label = (f: Field) => (c.negated && NEGATED_LABEL[f]) || FIELD_LABEL[f]
-    const question = first === 'skip' ? `What does “${c.header}” hold?`
-      : c.negated && NEGATED_LABEL[first] ? `“${c.header}”: is this ${NEGATED_LABEL[first]!.charAt(0).toLowerCase()}${NEGATED_LABEL[first]!.slice(1)}?`
+    const plan = `“${planOfColumn(c)}”`
+    // A yes or no field is offered both ways round: "Y is loaded as: taking new patients" or "not taking".
+    const options = order.flatMap((f) => (YES_NO.has(f)
+      ? [{ value: f, label: senseLabel(f, false, plan) }, { value: `${f}:reversed`, label: senseLabel(f, true, plan) }]
+      : [{ value: f, label: FIELD_LABEL[f] }]))
+    const question = sense.length ? (sense[0] === 'insuranceList' ? `“${c.header}”: what does a plan named here mean?` : `“${c.header}”: what is a Y?`)
+      : first === 'skip' ? `What does “${c.header}” hold?`
       : `“${c.header}”: is this ${FIELD_QUESTION[first]}?`
     return (
       <div role="listitem" key={c.index} className={CARD}>
@@ -585,26 +592,24 @@ export default function SpreadsheetTab() {
           {c.locked
             ? <p className="byline">{c.locked}</p>
             : <p className="byline truncate" title={sampleWords(c.samples)}>{sampleWords(c.samples)}</p>}
-          {c.negated && !c.locked && c.field !== 'skip' && (
-            <p className="byline">{c.field === 'insuranceList'
-              ? 'The heading says NOT: each plan named here is loaded as not taken.'
-              : 'The heading says NOT: it is read the other way round, so a Y is loaded as a no.'}</p>
+          {(c.negated || c.doubt) && !c.locked && YES_NO.has(c.field) && (
+            <p className="byline">{senseLabel(c.field, !!c.negated, plan)}</p>
           )}
         </div>
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
           <Select
             aria-label={`What ${c.header} fills`}
-            value={c.field}
+            value={c.negated && YES_NO.has(c.field) ? `${c.field}:reversed` : c.field}
             disabled={!!c.locked}
             onChange={(e) => {
-              const field = e.target.value as Field
-              setColumns((all) => all.map((x) => (x.index === c.index ? { ...x, field } : x)))
+              const [field, way] = e.target.value.split(':') as [Field, string?]
+              setColumns((all) => all.map((x) => (x.index === c.index ? { ...x, field, negated: way === 'reversed' } : x)))
               if (field === 'insurer' && !planChoice[c.index]) {
                 setPlanChoice((p) => ({ ...p, [c.index]: planFor(planOfColumn(c), plans) }))
               }
             }}
           >
-            {order.map((f) => <option key={f} value={f}>{label(f)}</option>)}
+            {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </Select>
           {c.field === 'insurer' && (
             <Select
@@ -826,6 +831,9 @@ export default function SpreadsheetTab() {
                     ? `; they differ on ${rowWords((preview.disagree ?? []).filter((d) => d.plan === c.plan).map((d) => fileRow(d.row)))}, left unknown there` : ''}.`}
                 </li>
               ))}
+              {built.unclear.length > 0 && (
+                <li className="text-[var(--muted)]">{unclearWords(built.unclear)}</li>
+              )}
               {(preview.unread ?? []).map((u) => (
                 <li key={`unread-${u.kind}`} className="text-[var(--muted)]">
                   {`${plural(u.count, `more ${KIND_LABEL[u.kind].toLowerCase()} value is`, `more ${KIND_LABEL[u.kind].toLowerCase()} values are`)} kept as written: only the first ${'400'} different values are read one by one.`}

@@ -45,7 +45,7 @@ describe('the columns of a messy spreadsheet', () => {
     expect(list.fileRows).toEqual([5, 6, 7, 9, 10, 11, 12, 13, 14, 15])
     const row = (fileRow: number) => Object.fromEntries(list.columns.map((c, i) => [c, list.rows[list.fileRows.indexOf(fileRow)][i]]))
     expect(row(5)).toMatchObject({ name: 'Harborview Cardiology Example', street: '100 Example Way, Suite 2', town: 'Providence',
-      state: 'RI', 'postal code': '02903', phone: '401-555-0101', fax: '401-555-0102', 'new patients': 'TRUE',
+      state: 'RI', 'postal code': '02903', phone: '401-555-0101', fax: '401-555-0102', 'new patients': 'Yes',
       'insurer:Example Health Plan': 'Y', 'insurer:Harbor Example Plan': 'N' })
     expect(row(6)).toMatchObject({ town: 'Providence', phone: '401-555-0103', fax: '' })
     expect(row(7)).toMatchObject({ name: 'Mill River Eye Example', phone: '401-555-0105', fax: '401-555-0106' })
@@ -74,7 +74,7 @@ describe('cells', () => {
     expect(phoneNumbers('+1 401 555 0100')).toEqual([{ number: '401-555-0100', label: '' }])
     expect(zipText('2903')).toBe('02903')
     expect(zipText('029031234')).toBe('02903-1234')
-    expect(['Yes', 'x', '✓', 'no', '', '?', 'maybe'].map(insurerMark)).toEqual(['Y', 'Y', 'Y', 'N', '', 'U', null])
+    expect(['Yes', 'x', '✓', 'no', '', '?', 'maybe', 'N/A', 'Y - except HMO'].map((c) => insurerMark(c))).toEqual(['Y', 'Y', 'Y', 'N', '', 'U', 'U', 'U', null])
     expect(rowWords([9, 4])).toBe('rows 4 and 9')
     expect(rowWords([1, 2, 3, 4, 5, 6, 7])).toBe('rows 1, 2, 3, 4, 5 and 2 more')
   })

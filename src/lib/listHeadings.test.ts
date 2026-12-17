@@ -56,7 +56,7 @@ const HEADINGS: [string, Field | null][] = [
   ['Taking new patients?', 'newPatients'], ['NP?', 'newPatients'], ['Open Panel', 'newPatients'],
   ['Panel Status', 'newPatients'], ['Nuevos Pacientes', 'newPatients'], ['ACCEPTING_NEW_PT_YN', 'newPatients'],
   ['Kids?', 'children'], ['Peds?', 'children'], ['Pediatric', 'children'], ['Sees Children?', 'children'],
-  ['Ages Seen', 'children'], ['Niños', 'children'], ['PEDI_YN', 'children'], ['Kids (Y/N)', 'children'],
+  ['Ages Seen', null], ['Niños', 'children'], ['PEDI_YN', 'children'], ['Kids (Y/N)', 'children'],
   ['Habla Español', 'spanish'], ['Se Habla Español?', 'spanish'], ['Spanish', 'spanish'],
   ['Spanish Speaking?', 'spanish'], ['Español', 'spanish'], ['Bilingual (Spanish)', 'spanish'],
   ['SPANISH_YN', 'spanish'],

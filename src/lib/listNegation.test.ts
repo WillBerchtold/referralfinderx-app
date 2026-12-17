@@ -1,87 +1,125 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { buildList, findHeader, insurerWords, negatedHeading, planItem, readColumns, tagWords } from './listColumns'
+import { buildList, findHeader, insurerWords, readColumns, tagWords, type Column, type Field } from './listColumns'
 import { readCsv } from './spreadsheet'
 
 /**
- * A heading or a cell that says no is never read as a yes: "Ins NOT accepted" lists plans not taken, "No Medicaid"
- * in a list of plans is not taken, "Not taking new patients" turns a Y into a no. And a column that names a doctor
- * on some rows and a facility on others. Invented offices only.
+ * Headings and cells read by the closed yes or no rule: a yes or no field is sure only by a plain heading; any
+ * other heading that points to it is asked, with nothing chosen when its sense is doubtful ("Closed to new
+ * patients"); a cell is an answer only when it is a plain one. Nothing is ever turned round by guessing: only the
+ * person's choice reads a column the other way. And a column that names a doctor on some rows and a facility on
+ * others. Invented offices only.
  */
 
 const evidence = {
   tags: tagWords(['EKG']),
-  insurers: insurerWords(['Aetna', 'Cigna', 'Medicaid', 'Medicare', 'Amerigroup', 'CareSource', 'Ambetter', 'Humana', 'BCBS']),
+  insurers: insurerWords(['Aetna', 'Cigna', 'Medicaid', 'Medicare', 'Amerigroup', 'CareSource', 'Ambetter', 'Humana', 'BCBS', 'Tufts']),
   specialties: tagWords(['Cardiology', 'Radiology', 'Pain Management', 'Endocrinology']),
 }
 const col = (rows: string[][], header: string) => readColumns(rows, 0, evidence).find((c) => c.header === header)!
-const sent = (rows: string[][]) => {
-  const b = buildList(rows, 0, readColumns(rows, 0, evidence))
+/** The columns as read, with the person's choices for some of them: a field, read the other way round or not. */
+const chose = (rows: string[][], picks: Record<string, [Field, boolean]> = {}): Column[] =>
+  readColumns(rows, 0, evidence).map((c) => (picks[c.header] ? { ...c, field: picks[c.header][0], negated: picks[c.header][1] } : c))
+const sent = (rows: string[][], picks: Record<string, [Field, boolean]> = {}) => {
+  const b = buildList(rows, 0, chose(rows, picks))
   return { b, cell: (row: number, column: string) => b.rows[row][b.columns.indexOf(column)] }
 }
 
-describe('a heading that says no', () => {
-  it.each([
-    'Ins NOT accepted', 'Not taking new patients', 'No kids', 'Non-participating plans', "Doesn't take",
-    "Won't accept", 'Declined', 'Excluded plans', 'All except', 'Refuses', 'Out of network', 'OON',
-  ])('%s', (h) => expect(negatedHeading(h)).toBe(true))
+interface Heading { heading: string; field: Field | null; read: string; preselect: string }
+const HEADINGS = (JSON.parse(readFileSync(resolve(__dirname, '../test/plain-answers.json'), 'utf-8')) as { headings: Heading[] }).headings
+const YES_NO_FIELDS: Field[] = ['newPatients', 'children', 'spanish', 'insurer', 'insuranceList']
+const cellsFor = (field: Field | null) => (field === 'insuranceList' ? ['Aetna; Medicaid', 'Cigna', 'Tufts']
+  : field === null ? ['0+', '18+', 'All ages'] : ['Y', 'N', 'Y'])
 
-  it.each(['New patients? (Y/N)', 'Medicaid Yes/No', 'Phone No.', 'No. of providers', 'No-Fault', 'Notes', 'Nonesuch Mutual'])(
-    '%s is not one', (h) => expect(negatedHeading(h)).toBe(false))
-
-  it('a list of plans NOT taken is read that way, asked, never folded among the sure columns', () => {
-    const rows = [['Name', 'Specialty', 'Ins NOT accepted'], ['A Example', 'Cardiology', 'Medicaid, Peach State']]
-    const c = col(rows, 'Ins NOT accepted')
-    expect([c.field, c.negated, c.sure]).toEqual(['insuranceList', true, false])
-    const { b, cell } = sent(rows)
-    expect(b.columns).toEqual(['name', 'specialty', 'insurer:Medicaid', 'insurer:Peach State'])
-    expect([cell(0, 'insurer:Medicaid'), cell(0, 'insurer:Peach State')]).toEqual(['N', 'N'])
-  })
-
-  it('a Y/N plan column that says not is a no where Y, by the plan it names', () => {
-    const rows = [['Name', 'Specialty', 'Not taking Medicaid'], ['A Example', 'Cardiology', 'Y'], ['B Example', 'Allergy', 'N']]
-    const c = col(rows, 'Not taking Medicaid')
-    expect([c.field, c.negated, c.sure]).toEqual(['insurer', true, false])
-    const { b, cell } = sent(rows)
-    expect(b.columns).toContain('insurer:Medicaid')
-    expect([cell(0, 'insurer:Medicaid'), cell(1, 'insurer:Medicaid')]).toEqual(['N', 'Y'])
-  })
-
-  it('a yes/no field that says not turns round: "Not taking new patients", "No kids"', () => {
-    const rows = [['Name', 'Specialty', 'Not taking new patients', 'No kids'],
-      ['A Example', 'Cardiology', 'Y', 'N'], ['B Example', 'Allergy', 'no', 'yes'], ['C Example', 'Allergy', 'maybe', '']]
-    expect(col(rows, 'Not taking new patients')).toMatchObject({ field: 'newPatients', negated: true, sure: false })
-    expect(col(rows, 'No kids')).toMatchObject({ field: 'children', negated: true, sure: false })
-    const { b, cell } = sent(rows)
-    expect([cell(0, 'new patients'), cell(0, 'children')]).toEqual(['No', 'Yes'])
-    expect([cell(1, 'new patients'), cell(1, 'children')]).toEqual(['Yes', 'No'])
-    // Anything else is unknown, and said.
-    expect(cell(2, 'new patients')).toBe('')
-    expect(b.notes.some((n) => n.reason.includes('could not be read the other way round'))).toBe(true)
+describe('the shared headings', () => {
+  it.each(HEADINGS.map((h) => [h.heading, h] as const))('%j', (_h, h) => {
+    const rows = [['Name', h.heading], ...cellsFor(h.field).map((c, i) => [`Office ${i} Example`, c])]
+    const c = col(rows, h.heading)
+    // Never read the other way round by the heading alone.
+    expect(c.negated).toBeFalsy()
+    if (h.read === 'sure') expect([c.field, c.sure]).toEqual([h.field, true])
+    else if (h.read === 'not yes/no') {
+      expect(YES_NO_FIELDS).not.toContain(c.field)
+      expect(c.likely?.[0] && ['newPatients', 'children', 'spanish'].includes(c.likely[0])).toBeFalsy()
+    } else if (h.preselect === 'plain') expect([c.field, c.sure]).toEqual([h.field, false])
+    else {
+      // Asked, nothing chosen: not loaded until the person says what a Y (or a plan named) means.
+      expect([c.field, c.sure, c.doubt]).toEqual(['skip', false, true])
+      expect(c.likely).toContain(h.field)
+    }
   })
 })
 
-describe('a cell that says no, in a list of plans', () => {
-  it.each([
-    ['No Medicaid', 'Medicaid', 'N'], ['not Medicaid', 'Medicaid', 'N'], ['All except Medicaid', 'Medicaid', 'N'],
-    ['Aetna - out of network', 'Aetna', 'N'], ['Medicaid: no', 'Medicaid', 'N'], ['Cigna (not accepted)', 'Cigna', 'N'],
-    ['BCBS (no HMO)', 'BCBS', 'U'], ['Aetna', 'Aetna', 'Y'], ['No-Fault', 'No-Fault', 'Y'],
-  ])('%s', (cell, name, mark) => expect(planItem(cell)).toMatchObject({ name, mark }))
+describe('a column read the other way round, as the person chose', () => {
+  it('a list of plans NOT taken: each plain name is not taken; a name with its own qualifier is unknown', () => {
+    const rows = [['Name', 'Specialty', 'Ins NOT accepted'], ['A Example', 'Cardiology', 'Medicaid, Peach State, No Aetna']]
+    const { b, cell } = sent(rows, { 'Ins NOT accepted': ['insuranceList', true] })
+    expect(b.columns).toEqual(['name', 'specialty', 'insurer:Medicaid', 'insurer:Peach State', 'insurer:Aetna'])
+    expect([cell(0, 'insurer:Medicaid'), cell(0, 'insurer:Peach State'), cell(0, 'insurer:Aetna')]).toEqual(['N', 'N', 'U'])
+  })
 
-  it('a plan named with a no is not taken; an unclear one is unknown with a note; never taken', () => {
-    const rows = [['Name', 'Specialty', 'Insurance'],
-      ['A Example', 'Cardiology', 'Aetna; No Medicaid; BCBS (no HMO)'], ['B Example', 'Allergy', 'All except Medicaid']]
+  it('a Y/N plan column: a plain Y is a no, by the plan it names; anything else unknown', () => {
+    const rows = [['Name', 'Specialty', 'Not taking Medicaid'], ['A Example', 'Cardiology', 'Y'], ['B Example', 'Allergy', 'N'],
+      ['C Example', 'Allergy', 'N/A']]
+    expect(col(rows, 'Not taking Medicaid')).toMatchObject({ field: 'skip', doubt: true, likely: ['skip', 'insurer'] })
+    const { b, cell } = sent(rows, { 'Not taking Medicaid': ['insurer', true] })
+    expect(b.columns).toContain('insurer:Medicaid')
+    expect([cell(0, 'insurer:Medicaid'), cell(1, 'insurer:Medicaid'), cell(2, 'insurer:Medicaid')]).toEqual(['N', 'Y', 'U'])
+  })
+
+  it('yes/no fields: only a plain yes or no turns round; blank, unknown and N/A stay unknown', () => {
+    const rows = [['Name', 'Specialty', 'Not taking new patients', 'No kids'],
+      ['A Example', 'Cardiology', 'Y', 'N'], ['B Example', 'Allergy', 'no', 'yes'], ['C Example', 'Allergy', 'maybe', ''],
+      ['D Example', 'Allergy', 'N/A', 'Unknown']]
+    const { b, cell } = sent(rows, { 'Not taking new patients': ['newPatients', true], 'No kids': ['children', true] })
+    expect([cell(0, 'new patients'), cell(0, 'children')]).toEqual(['No', 'Yes'])
+    expect([cell(1, 'new patients'), cell(1, 'children')]).toEqual(['Yes', 'No'])
+    expect([cell(2, 'new patients'), cell(2, 'children')]).toEqual(['', ''])
+    expect([cell(3, 'new patients'), cell(3, 'children')]).toEqual(['', ''])
+    expect(b.unclear).toEqual([{ text: 'maybe', count: 1 }, { text: 'N/A', count: 1 }])
+  })
+})
+
+describe('cells by the closed rule', () => {
+  it('a yes or no cell is sent as a plain Yes or No, or left blank and counted', () => {
+    const rows = [['Name', 'Specialty', 'New patients', 'Children', 'Spanish'],
+      ['A Example', 'Cardiology', 'Y - 3 month wait', 'Kids only', 'Sí'],
+      ['B Example', 'Allergy', 'N - full until Feb', 'Ages 0+', 'not sure'],
+      ['C Example', 'Allergy', 'Closed Saturdays', '0+', 'N/A'],
+      ['D Example', 'Allergy', 'Full time', 'Adults only', 'N/A']]
     const { b, cell } = sent(rows)
-    expect(b.columns).toEqual(['name', 'specialty', 'insurer:Aetna', 'insurer:Medicaid', 'insurer:BCBS'])
+    expect(['new patients', 'children', 'Spanish'].map((k) => cell(0, k))).toEqual(['Yes', 'Yes', 'Yes'])
+    expect(['new patients', 'children', 'Spanish'].map((k) => cell(1, k))).toEqual(['No', '', ''])
+    expect(['new patients', 'children', 'Spanish'].map((k) => cell(2, k))).toEqual(['', '', ''])
+    expect(['new patients', 'children', 'Spanish'].map((k) => cell(3, k))).toEqual(['', 'No', ''])
+    expect(b.unclear).toEqual([{ text: 'N/A', count: 2 }, { text: '0+', count: 1 }, { text: 'Ages 0+', count: 1 },
+      { text: 'Closed Saturdays', count: 1 }, { text: 'Full time', count: 1 }, { text: 'not sure', count: 1 }])
+  })
+
+  it('a lone 0 or 1 is an answer only in a column that holds nothing but 0 and 1', () => {
+    const rows = [['Name', 'Specialty', 'Spanish', 'Medicaid'],
+      ['A Example', 'Cardiology', '1', '1'], ['B Example', 'Allergy', '0', 'yes']]
+    const { b, cell } = sent(rows, { Medicaid: ['insurer', false] })
+    expect([cell(0, 'Spanish'), cell(1, 'Spanish')]).toEqual(['Yes', 'No'])
+    expect([cell(0, 'insurer:Medicaid'), cell(1, 'insurer:Medicaid')]).toEqual(['U', 'Y'])
+    expect(b.unclear).toEqual([{ text: '1', count: 1 }])
+  })
+
+  it('a plan named with a plain no is not taken; one with any other qualifier is unknown with a note; never taken', () => {
+    const rows = [['Name', 'Specialty', 'Insurance'],
+      ['A Example', 'Cardiology', 'Aetna; No Medicaid; BCBS (no HMO)'], ['B Example', 'Allergy', 'All except Medicaid; Cigna - pending']]
+    const { b, cell } = sent(rows)
+    expect(b.columns).toEqual(['name', 'specialty', 'insurer:Aetna', 'insurer:Medicaid', 'insurer:BCBS', 'insurer:Cigna'])
     expect([cell(0, 'insurer:Aetna'), cell(0, 'insurer:Medicaid'), cell(0, 'insurer:BCBS')]).toEqual(['Y', 'N', 'U'])
-    expect(cell(1, 'insurer:Medicaid')).toBe('N')
-    expect(b.notes.find((n) => n.row === 2)?.reason).toMatch(/some BCBS plans are not taken, so BCBS is left unknown/)
+    expect([cell(1, 'insurer:Medicaid'), cell(1, 'insurer:Cigna')]).toEqual(['N', 'U'])
+    expect(b.notes.find((n) => n.row === 2)?.reason).toMatch(/“BCBS \(no HMO\)”, which is not a plain plan name, so BCBS is left unknown/)
+    expect(b.unclear.map((u) => u.text)).toEqual(['BCBS (no HMO)', 'Cigna - pending'])
   })
 
   it('one column says taken and another not taken: unknown, and listed', () => {
     const rows = [['Name', 'Specialty', 'Accepts', 'Ins NOT accepted'], ['A Example', 'Cardiology', 'Medicaid, Aetna', 'Medicaid']]
-    const { b, cell } = sent(rows)
+    const { b, cell } = sent(rows, { 'Ins NOT accepted': ['insuranceList', true] })
     expect(cell(0, 'insurer:Medicaid')).toBe('U')
     expect(cell(0, 'insurer:Aetna')).toBe('Y')
     expect(b.notes[0].reason).toMatch(/Two columns answer Medicaid differently/)
@@ -107,22 +145,25 @@ describe('the Georgia list', () => {
   const rows = readCsv(readFileSync(resolve(__dirname, '../test/sheets/georgia-referral-contacts.csv'), 'utf8'))
   const h = findHeader(rows)
   const cols = readColumns(rows, h, evidence)
-  const b = buildList(rows, h, cols)
-  const cell = (name: string, column: string) => {
+  const cell = (b: ReturnType<typeof buildList>, name: string, column: string) => {
     const r = b.rows.find((x) => x.includes(name))!
     return r[b.columns.indexOf(column)]
   }
 
-  it('reads "Ins NOT accepted" as plans not taken, and "Dr. / Facility" as an office or a doctor', () => {
-    expect(cols.find((c) => c.header === 'Ins NOT accepted')).toMatchObject({ field: 'insuranceList', negated: true, sure: false })
+  it('asks what "Ins NOT accepted" means, with nothing chosen; reads "Dr. / Facility" as an office or a doctor', () => {
+    expect(cols.find((c) => c.header === 'Ins NOT accepted')).toMatchObject({ field: 'skip', sure: false, doubt: true })
     expect(cols.find((c) => c.header === 'Dr. / Facility')?.field).toBe('nameOrDoctor')
     expect(cols.find((c) => c.header === 'Accepts')).toMatchObject({ field: 'insuranceList', sure: true })
+    // Until it is answered, none of its plans is loaded as taken.
+    const b = buildList(rows, h, cols)
+    expect(cell(b, 'Dr. Lee Ames (example)', 'insurer:Medicaid')).not.toBe('Y')
   })
 
-  it('Medicaid is not taken on the first row, Peach State not at Example Womens Health', () => {
-    expect(cell('Dr. Lee Ames (example)', 'insurer:Medicaid')).toBe('N')
-    expect(cell('Example Womens Health', 'insurer:Peach State')).toBe('N')
-    expect(cell('Example Womens Health', 'insurer:Medicaid')).toBe('Y')
-    expect(cell('Example Womens Health', 'new patients')).toBe('N - full until Feb')
+  it('once the person says its plans are not taken: Medicaid not taken on the first row, Peach State not at Example Womens Health', () => {
+    const b = buildList(rows, h, cols.map((c) => (c.header === 'Ins NOT accepted' ? { ...c, field: 'insuranceList' as Field, negated: true } : c)))
+    expect(cell(b, 'Dr. Lee Ames (example)', 'insurer:Medicaid')).toBe('N')
+    expect(cell(b, 'Example Womens Health', 'insurer:Peach State')).toBe('N')
+    expect(cell(b, 'Example Womens Health', 'insurer:Medicaid')).toBe('Y')
+    expect(cell(b, 'Example Womens Health', 'new patients')).toBe('No')
   })
 })
