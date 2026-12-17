@@ -21,6 +21,18 @@ describe('the phrase box', () => {
     expect(onApply.mock.lastCall?.[0]).toEqual({ specialty: 'Cardiology', location: 'town:5507953000', plan: null, taking: false })
   })
 
+  it('selects the old search on the click that enters the box, and leaves the caret alone after that', () => {
+    render(<PhraseBox vocabulary={lists} current={{ ...none, location: 'town:5507953000' }} onApply={() => {}} />)
+    const box = screen.getByRole<HTMLInputElement>('combobox')
+    act(() => { box.focus() })
+    box.setSelectionRange(2, 2)
+    fireEvent.click(box)
+    expect([box.selectionStart, box.selectionEnd]).toEqual([0, box.value.length])
+    box.setSelectionRange(2, 2)
+    fireEvent.click(box)
+    expect([box.selectionStart, box.selectionEnd]).toEqual([2, 2])
+  })
+
   it('waits a moment on words it does not know, then applies the rest and names what it left out', () => {
     vi.useFakeTimers()
     const onApply = vi.fn()
