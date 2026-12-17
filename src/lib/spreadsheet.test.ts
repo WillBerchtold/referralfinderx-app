@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { DecompressionStream, ReadableStream } from 'node:stream/web'
 import {
-  DAMAGED, OLD_XLS, PASSWORD, OTHER_KIND, SpreadsheetError, TOO_WIDE, cellAt, csvWorkbook, decodeText, excelDate,
+  DAMAGED, OLD_XLS, PASSWORD, OTHER_KIND, SpreadsheetError, TOO_BIG, TOO_WIDE, cellAt, csvWorkbook, decodeText, excelDate,
   numberText, readCsv, readWorkbook, guessSeparator,
 } from './spreadsheet'
 import { crc32 } from 'node:zlib'
@@ -162,6 +162,27 @@ describe('a file made to freeze or flood the reader', () => {
       + `<mergeCells count="1"><mergeCell ref="A1:XFD1048576"/></mergeCells></worksheet>`
     const book = await readWorkbook(bookOf(xml), 'merged.xlsx')
     expect(book.sheets[0].rows).toEqual([['Name', 'Town']])
+  })
+
+  it('many merged ranges together fill at most MAX_MERGED_FILL cells, then the file is refused', async () => {
+    // Two ranges of 125,000 cells each (1,000 rows by 250 columns between them): each under the one-range cap,
+    // 250,000 cells together, inside the row and column caps.
+    const xml = `<?xml version="1.0"?><worksheet xmlns="${MAIN}"><sheetData><row r="1">${inline('A1', 'x')}</row>`
+      + `<row r="501">${inline('A501', 'y')}</row></sheetData>`
+      + `<mergeCells count="2"><mergeCell ref="A1:IP500"/><mergeCell ref="A501:IP1000"/></mergeCells></worksheet>`
+    const started = performance.now()
+    expect(await refusal(bookOf(xml), 'merged-many.xlsx')).toBe(TOO_BIG)
+    expect(performance.now() - started).toBeLessThan(2000)
+  })
+
+  it('the row and column caps hold while the cells are built, not after', async () => {
+    // 400 columns in one row: refused at the 301st cell, before the rest are built.
+    const wide = Array.from({ length: 400 }, (_, i) => `<c t="inlineStr"><is><t>v${i}</t></is></c>`).join('')
+    expect(await refusal(bookOf(`<?xml version="1.0"?><worksheet xmlns="${MAIN}"><sheetData><row r="1">${wide}</row></sheetData></worksheet>`), 'wide.xlsx')).toBe(TOO_WIDE)
+    // A merged column of 60,000 rows: more rows than a list may have.
+    const tall = `<?xml version="1.0"?><worksheet xmlns="${MAIN}"><sheetData><row r="1">${inline('A1', 'x')}</row></sheetData>`
+      + `<mergeCells count="1"><mergeCell ref="A1:A60000"/></mergeCells></worksheet>`
+    expect(await refusal(bookOf(tall), 'tall.xlsx')).toBe(TOO_BIG)
   })
 
   it('a part that declares entities is refused before it is parsed', async () => {

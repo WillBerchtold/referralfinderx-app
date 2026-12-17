@@ -1189,9 +1189,11 @@ export function jsonBytes(value: unknown): number {
 
 // ── The CSV files ───────────────────────────────────────────────────────────
 
-/** A cell as CSV: quoted when needed, and a cell a spreadsheet would read as a formula starts with ' so it stays text. */
+/** A cell as CSV: quoted when needed, and a cell a spreadsheet would read as a formula (after any spaces) starts
+ *  with ' so it stays text. */
 export function csvCell(value: string): string {
-  const v = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value
+  // Spaces (or other blank characters) before the sign do not stop a spreadsheet reading a formula.
+  const v = /^[\s\u00a0\u2000-\u200b\u3000\ufeff]*[=+\-@\t\r\uff1d\uff0b\uff0d\uff20]/.test(value) ? `'${value}` : value
   return /[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v
 }
 

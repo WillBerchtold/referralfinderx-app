@@ -124,6 +124,10 @@ describe('patient information, long cells, too many rows', () => {
 })
 
 describe('the files a person downloads', () => {
+  it.each(['=1+1', '  =1+1', ' +SUM(A1)', '\t-2', ' @cmd', '\u00a0=HYPERLINK("x")', '\uff1d1+1'])('a formula after spaces stays text: %j', (cell) => {
+    expect(csvCell(cell).replace(/^"/, '').startsWith("'")).toBe(true)
+  })
+
   it('the rows left out, with the reason first; a formula-like cell stays text', () => {
     const rows = plain('Name,Town\n=1+1,Atlantis\nOk,Providence\n')
     const cols: Column[] = readColumns(rows, 0)

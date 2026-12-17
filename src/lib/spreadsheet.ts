@@ -146,8 +146,16 @@ export function readCsv(text: string, separator = ','): string[][] {
   return out
 }
 
-/** Filled cells by row and column (from 0), as a sheet's grid is built: only cells that hold something. */
-type Cells = Map<number, Map<number, string>>
+/** Filled cells by row and column (from 0), as a sheet's grid is built: only cells that hold something. The
+ *  row and column caps are kept as each cell is put, so a crafted file is refused before its cells are built. */
+class Cells extends Map<number, Map<number, string>> {
+  readonly columns = new Set<number>()
+  /** Cells filled from merged ranges, across the sheet. */
+  merged = 0
+}
+
+/** The most cells merged ranges may fill in one sheet, all ranges together. */
+export const MAX_MERGED_FILL = 200_000
 
 /**
  * The grid of the rows and columns that hold something, each row as long as the widest, with each row's own
@@ -176,13 +184,20 @@ function compact(cells: Cells): { rows: string[][]; rowNumbers: number[]; filled
 function put(cells: Cells, r: number, c: number, text: string) {
   if (text.trim() === '') return
   let row = cells.get(r)
-  if (!row) cells.set(r, (row = new Map()))
+  if (!row) {
+    if (cells.size >= MAX_SHEET_ROWS) throw new SpreadsheetError(TOO_BIG)
+    cells.set(r, (row = new Map()))
+  }
+  if (!cells.columns.has(c)) {
+    if (cells.columns.size >= MAX_SHEET_COLUMNS) throw new SpreadsheetError(TOO_WIDE)
+    cells.columns.add(c)
+  }
   row.set(c, text)
 }
 
 export function csvWorkbook(bytes: Uint8Array, name = 'Sheet'): Workbook {
   const text = decodeText(bytes)
-  const cells: Cells = new Map()
+  const cells = new Cells()
   readCsv(text, guessSeparator(text)).forEach((r, i) => r.forEach((c, j) => put(cells, i, j, c)))
   const { rows, rowNumbers, filled } = compact(cells)
   if (filled === 0) throw new SpreadsheetError(EMPTY)
@@ -380,7 +395,7 @@ async function readSheet(zip: Zip, path: string, shared: string[], styles: Numbe
   const xml = await zip.text(path)
   if (xml === null) throw new SpreadsheetError(DAMAGED)
   const doc = parseXml(xml)
-  const cells: Cells = new Map()
+  const cells = new Cells()
   let last = -1
   for (const row of all(doc, 'row')) {
     const r = row.getAttribute('r') ? Number(row.getAttribute('r')) - 1 : last + 1
@@ -404,7 +419,7 @@ async function readSheet(zip: Zip, path: string, shared: string[], styles: Numbe
       put(cells, r, col, text)
     }
   }
-  // Merged cells: the top-left value fills the range (a range of at most 200,000 cells).
+  // Merged cells: the top-left value fills the range; all ranges together fill at most MAX_MERGED_FILL cells.
   for (const m of all(doc, 'mergeCell')) {
     const [a, b] = (m.getAttribute('ref') ?? '').split(':')
     if (!a || !b) continue
@@ -414,7 +429,12 @@ async function readSheet(zip: Zip, path: string, shared: string[], styles: Numbe
     const value = cells.get(r1)?.get(c1) ?? ''
     if (!value) continue
     for (let r = r1; r <= r2; r += 1) {
-      for (let c = c1; c <= c2; c += 1) if (!cells.get(r)?.get(c)) put(cells, r, c, value)
+      for (let c = c1; c <= c2; c += 1) {
+        if (cells.get(r)?.get(c)) continue
+        cells.merged += 1
+        if (cells.merged > MAX_MERGED_FILL) throw new SpreadsheetError(TOO_BIG)
+        put(cells, r, c, value)
+      }
     }
   }
   return compact(cells)
