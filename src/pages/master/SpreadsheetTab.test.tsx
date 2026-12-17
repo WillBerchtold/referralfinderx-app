@@ -17,6 +17,7 @@ Object.assign(globalThis, { DecompressionStream, ReadableStream })
 
 const h = vi.hoisted(() => ({
   listImportState: vi.fn(), previewList: vi.fn(), applyList: vi.fn(), listInsurancePlans: vi.fn(), listInsurers: vi.fn(),
+  mapPlaces: vi.fn(), mapSwitch: vi.fn(),
 }))
 vi.mock('../../lib/api', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../lib/api')>()
@@ -41,6 +42,8 @@ beforeEach(() => {
   h.listInsurers.mockResolvedValue([])
   h.previewList.mockResolvedValue(result())
   h.applyList.mockResolvedValue(result({ added: 2, applied: true, snapshot_id: 's1' }))
+  h.mapPlaces.mockResolvedValue({ map_on: false, lookups_on: false, lookups_allowed: true, offices: 2, placed: 0,
+    sources: { census: 0, directory: 0, person: 0 }, waiting: 0, cannot_place: 0, reasons: [], problem: null })
 })
 afterEach(() => {
   cleanup()
@@ -134,6 +137,10 @@ describe('Load a spreadsheet', () => {
     expect(screen.getByRole('link', { name: 'Undo history' })).toHaveAttribute('href', '/catalog?tab=history')
     expect(screen.getByRole('link', { name: 'Find an office' })).toHaveAttribute('href', '/')
     expect(screen.getByRole('button', { name: 'Download the 1 row left out' })).toBeInTheDocument()
+    // The done page offers the map's switch, with what is sent and to whom; nothing is switched by the load.
+    expect(await screen.findByRole('switch', { name: 'Show your offices on a map' })).toHaveAttribute('aria-checked', 'false')
+    expect(screen.getByText(/street addresses of your offices are sent to the U\.S\. Census Bureau/)).toBeInTheDocument()
+    expect(h.mapSwitch).not.toHaveBeenCalled()
   })
 
   it('moves keyboard focus to each new step’s heading, never on opening the tab', async () => {

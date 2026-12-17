@@ -1594,6 +1594,38 @@ export interface StandardNameMatch {
   kind: string
 }
 
+/** Why an office could not be placed on the map from its street address (`GET /map/places`). */
+export type MapPlaceReason = 'no_street' | 'po_box' | 'no_state' | 'no_town' | 'no_match' | 'tie' | 'disagrees'
+
+/** `GET /map/places` and `PUT /map/switch` (Master): the map's switch and how many offices are on it. */
+export interface MapPlaces {
+  /** The map is on for the clinic (`/me` `map_view`). */
+  map_on: boolean
+  /** A Master turned the switch on in the app: the offices' street addresses are looked up. */
+  lookups_on: boolean
+  /** False when the server sends no address anywhere (`ADDRESS_LOOKUPS=0`). */
+  lookups_allowed: boolean
+  /** The clinic's open offices. */
+  offices: number
+  /** Open offices with a point. */
+  placed: number
+  sources: { census: number; directory: number; person: number }
+  /** Open offices still to be looked up. */
+  waiting: number
+  /** Open offices that could not be placed, listed below by reason. */
+  cannot_place: number
+  reasons: {
+    reason: MapPlaceReason
+    /** The reason in words. */
+    label: string
+    count: number
+    /** Up to 200 of its offices. */
+    offices: { id: number; name: string; town: string }[]
+  }[]
+  /** Why the last request to the address service did not come back, and when it is tried again. */
+  problem: { kind: string; sentence: string; retry_at: string | null } | null
+}
+
 /** `GET /list-import` (Master): what the spreadsheet screen needs before a file is chosen. */
 export interface ListImportState {
   /** The clinic's open offices. */

@@ -16,6 +16,7 @@ import Panel from '../../ui/Panel'
 import ListRows from '../../ui/ListRows'
 import Skeleton from '../../ui/Skeleton'
 import Checkbox from '../../ui/Checkbox'
+import { MapSwitchSection } from './MapTab'
 
 type Step = 'choose' | 'columns' | 'review' | 'done'
 
@@ -941,6 +942,11 @@ export default function SpreadsheetTab() {
               <Button variant="secondary" onClick={startOver}>Load another spreadsheet</Button>
             </div>
           </div>
+        </Panel>
+      )}
+      {step === 'done' && result && (
+        <Panel title="The map" icon="map-pin">
+          <MapSwitchSection compact />
         </Panel>
       )}
     </div>

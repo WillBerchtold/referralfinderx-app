@@ -42,6 +42,7 @@ export const EVENT_WORDS: Record<string, string> = {
   // Admin
   'phi_review.viewed': 'Ran the patient info check',
   'logs.exported': 'Exported the log',
+  'organization.map_switched': 'Turned the map on or off',
   // Teams and tickets
   'team.created': 'Created a team',
   'team.updated': 'Changed a team',
@@ -130,6 +131,9 @@ const DETAIL_WORDS: Record<string, string> = {
   status: 'Status',
   count: 'How many',
   doc_id: 'Job aid',
+  map_view: 'Map',
+  was: 'Before',
+  lookups: 'Offices placed from their addresses',
 }
 
 export function detailWords(key: string): string {
@@ -164,6 +168,9 @@ const SOURCE_WORDS: Record<string, string> = {
   'ticket_messages.body': 'A ticket message',
   snapshots: 'An earlier version of an office',
   copy: 'A copy of something already cleared',
+  // Where the map's switch was turned (`organization.map_switched`).
+  app: 'Master settings',
+  admin_command: 'The server’s admin command',
 }
 
 /** `phi.swept`'s `field`: the column's own name, in words. */

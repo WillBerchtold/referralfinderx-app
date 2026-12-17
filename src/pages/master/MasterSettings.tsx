@@ -6,9 +6,11 @@ import TeamsTab from './TeamsTab'
 import LogsTab from './LogsTab'
 import PhiReviewTab from './PhiReviewTab'
 import SpreadsheetTab from './SpreadsheetTab'
+import MapTab from './MapTab'
 import { DEMO } from '../../lib/site'
 
-/** The hosted sample (and the local sample build) never offer a spreadsheet load: their offices are invented. */
+/** The hosted sample (and the local sample build) never offer a spreadsheet load or the map's switch: their offices
+ *  are invented, and no invented address is ever sent to the address service. */
 const OFFERS_SPREADSHEET = !DEMO && import.meta.env.MODE !== 'sample'
 
 const ALL_TABS = [
@@ -23,11 +25,13 @@ const ALL_TABS = [
   { key: 'phi', label: 'Patient info check' },
   // The clinic's own spreadsheet of offices, loaded into its directory.
   { key: 'spreadsheet', label: 'Load a spreadsheet' },
+  // The map's switch: offices placed from their street addresses, and the ones that could not be.
+  { key: 'map', label: 'Map' },
 ] as const
 
 type TabKey = (typeof ALL_TABS)[number]['key']
 
-const TABS = ALL_TABS.filter((t) => t.key !== 'spreadsheet' || OFFERS_SPREADSHEET)
+const TABS = ALL_TABS.filter((t) => (t.key !== 'spreadsheet' && t.key !== 'map') || OFFERS_SPREADSHEET)
 
 /** The one "How do I…?" on each tab: Users -> master-people,
  *  Teams -> master-teams, Logs and Patient info check ->
@@ -39,6 +43,7 @@ const HOW_DO_I_IDS: Record<TabKey, string[]> = {
   logs: ['master-records-and-checks'],
   phi: ['master-records-and-checks'],
   spreadsheet: [],
+  map: [],
 }
 
 const ID_BASE = 'master'
@@ -92,7 +97,7 @@ export default function MasterSettings() {
       <div>
         <p className="min-w-0 text-[length:var(--fs-14)] text-pretty text-[var(--muted)]">
           Who can sign in and at what level, the teams they work in, the activity log, the daily
-          check for patient information, and loading your clinic’s own spreadsheet of offices.
+          check for patient information, loading your clinic’s own spreadsheet of offices, and the map.
         </p>
         {/* One placement on the page: its own line under the intro; 44 tall on a
             phone. */}
@@ -118,6 +123,7 @@ export default function MasterSettings() {
         {tab === 'logs' && <LogsTab />}
         {tab === 'phi' && <PhiReviewTab />}
         {tab === 'spreadsheet' && OFFERS_SPREADSHEET && <SpreadsheetTab />}
+        {tab === 'map' && OFFERS_SPREADSHEET && <MapTab />}
       </div>
     </div>
   )

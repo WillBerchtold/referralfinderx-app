@@ -13,6 +13,7 @@ vi.mock('./LogsTab', () => ({ default: () => <p>Logs panel</p> }))
 vi.mock('./PhiReviewTab', () => ({ default: () => <p>PHI panel</p> }))
 vi.mock('./TeamsTab', () => ({ default: () => <p>Teams panel</p> }))
 vi.mock('./SpreadsheetTab', () => ({ default: () => <p>Spreadsheet panel</p> }))
+vi.mock('./MapTab', () => ({ default: () => <p>Map panel</p> }))
 vi.mock('./TicketsTab', () => ({ default: () => <p>Old tickets panel</p> }))
 
 // The link itself is HowDoI's own tests'; here only which aids this screen asks for.
@@ -43,10 +44,10 @@ describe('Master Settings', () => {
     expect(screen.getByText('Teams panel')).toBeInTheDocument()
   })
 
-  it('has exactly the five tabs, in order', () => {
+  it('has exactly the six tabs, in order', () => {
     renderAt('/master')
     expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(
-      ['Users', 'Teams', 'Logs', 'Patient info check', 'Load a spreadsheet'],
+      ['Users', 'Teams', 'Logs', 'Patient info check', 'Load a spreadsheet', 'Map'],
     )
     expect(screen.getByText('Users panel')).toBeInTheDocument()
   })

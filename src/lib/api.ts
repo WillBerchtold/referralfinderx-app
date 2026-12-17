@@ -21,7 +21,7 @@ import type {
 import { clearSearchReadCache } from './searchReadCache'
 import { cachedCatalogRead, clearCatalogCache } from './catalogCache'
 import type { AdditionRequest, InsurerLine, StandardNameMatch, StandardPlan } from './types'
-import type { ListImportState, ListLoadBody, ListLoadResult } from './types'
+import type { ListImportState, ListLoadBody, ListLoadResult, MapPlaces } from './types'
 
 const API_URL = import.meta.env.VITE_API_URL as string
 
@@ -431,6 +431,8 @@ const post = <T,>(path: string, body?: unknown) =>
   request<T>(path, { method: 'POST', body: body !== undefined ? JSON.stringify(body) : undefined })
 const patch = <T,>(path: string, body?: unknown) =>
   request<T>(path, { method: 'PATCH', body: body !== undefined ? JSON.stringify(body) : undefined })
+const put = <T,>(path: string, body?: unknown) =>
+  request<T>(path, { method: 'PUT', body: body !== undefined ? JSON.stringify(body) : undefined })
 const del = <T,>(path: string) => request<T>(path, { method: 'DELETE' })
 
 /** The log filters as the API names them on the wire. The filter key stays
@@ -744,6 +746,10 @@ export const api = {
   listImportState: () => get<ListImportState>('/list-import'),
   previewList: (body: ListLoadBody) => post<ListLoadResult>('/list-import/preview', body),
   applyList: (body: ListLoadBody) => post<ListLoadResult>('/list-import/apply', body),
+
+  // The map's switch in Master settings: how many offices are on the map, and turning it on or off.
+  mapPlaces: () => get<MapPlaces>('/map/places'),
+  mapSwitch: (on: boolean) => put<MapPlaces>('/map/switch', { on }),
 
   // Snapshots
   listSnapshots: () => get<Snapshot[]>('/snapshots'),
