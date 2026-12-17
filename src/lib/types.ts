@@ -1674,6 +1674,8 @@ export interface ListLoadResult {
   /** The doctors the list names, and how many of them are new to the directory. Absent from an older API. */
   doctors?: number
   doctors_added?: number
+  /** Rows that joined an office above them and added its doctor (not repeats). Absent from an older API. */
+  joined?: number
   added: number
   applied: boolean
   snapshot_id: string | null

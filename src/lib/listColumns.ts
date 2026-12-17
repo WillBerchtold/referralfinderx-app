@@ -24,13 +24,14 @@ export const MAX_BODY_BYTES = 1_000_000 - 20_000
 export type Field =
   | 'skip' | 'name' | 'specialty' | 'subspecialty' | 'town' | 'state' | 'townState' | 'address' | 'street'
   | 'street2' | 'postal' | 'phone' | 'fax' | 'phoneFax' | 'website' | 'newPatients' | 'children' | 'spanish'
-  | 'insurer' | 'insuranceList' | 'tags' | 'tagYN' | 'county' | 'doctor' | 'doctorFirst' | 'doctorLast' | 'doctorCredentials'
+  | 'insurer' | 'insuranceList' | 'tags' | 'tagYN' | 'county' | 'doctor' | 'doctorFirst' | 'doctorLast' | 'doctorCredentials' | 'nameOrDoctor'
 
 /** The choices beside each column, in the order the menu lists them. */
 export const FIELD_LABEL: Record<Field, string> = {
   skip: 'Do not load',
   name: 'Office name',
   doctor: 'Doctor (one person who sees patients)',
+  nameOrDoctor: 'Office or doctor, row by row (a doctor loads under the doctor)',
   doctorFirst: 'Doctor’s first name',
   doctorLast: 'Doctor’s last name',
   doctorCredentials: 'Doctor’s credentials (MD, NP)',
@@ -90,6 +91,10 @@ alias('doctor', 'doctor', 'doctors', 'doctor name', 'physician', 'physicians', '
   'specialists', 'specialist name', 'clinician', 'clinicians', 'clinician name', 'rendering provider',
   'rendering provider name', 'attending', 'provider full name', 'md', 'md name', 'dr', 'dr name', 'medico', 'doctor a',
   'provider s name', 'physician full name', 'referring to doctor', 'doctor or provider', 'name of doctor')
+alias('nameOrDoctor', 'dr facility', 'doctor facility', 'doctor or facility', 'dr or facility', 'provider facility',
+  'provider or facility', 'facility doctor', 'facility or doctor', 'doctor practice', 'doctor or practice',
+  'dr practice', 'provider practice', 'provider or practice', 'physician facility', 'physician or facility',
+  'doctor office', 'doctor or office', 'office or doctor', 'practice or doctor', 'name doctor or facility')
 alias('doctorFirst', 'first name', 'first', 'provider first name', 'doctor first name', 'physician first name', 'fname',
   'first nm', 'given name', 'prov first name', 'nombre de pila')
 alias('doctorLast', 'last name', 'last', 'provider last name', 'doctor last name', 'physician last name', 'lname',
@@ -335,6 +340,61 @@ export interface Column {
   sure: boolean
   /** For a column it is not sure of: the fields it could fill, the likeliest first (`field` is the first). */
   likely?: Field[]
+  /** Its heading says the opposite ("Ins NOT accepted", "No kids"): a plan named is not taken, a Y is a no. */
+  negated?: boolean
+}
+
+// ── Headings and cells that say no ──────────────────────────────────────────
+
+/** A negation in a heading, read by its words; "Y/N", "Yes/No", "Phone No." and "No. of" are not one. */
+const NEGATION = /\b(?:not|non|no|doesn t|doesnt|don t|dont|won t|wont|isn t|declined|declines|denied|excluded|excludes|excluding|except|refuses|refused|out of network|oon|never)\b/
+const NOT_NEGATION = /\b(?:yes no|y n|y or n|yes or no|no fault|no of|no number)\b|\bno$/g
+
+/** Whether a heading says the opposite of its field ("Ins NOT accepted", "Not taking new patients", "No kids"). */
+export function negatedHeading(header: string): boolean {
+  const w = words(header.replace(/\bno\.\s*(?=of\b|\d)/gi, 'number ').replace(/\//g, ' '))
+  return NEGATION.test(w.replace(NOT_NEGATION, ' ').replace(/\s+/g, ' ').trim())
+}
+
+/** The heading with its negation taken out, so the field it names can be read ("Ins NOT accepted" is "Ins
+ *  accepted", "Not taking Medicaid" is "taking Medicaid"). */
+export function withoutNegation(header: string): string {
+  return header.replace(/\b(?:not|non|no|doesn['’]?t|don['’]?t|won['’]?t|isn['’]?t|declined|declines|denied|excluded|excludes|excluding|except|refuses|refused|out[\s-]+of[\s-]+network|oon|never)\b[-\s]*/gi, ' ')
+    .replace(/\s+/g, ' ').trim()
+}
+
+/** The plan a Y/N column answers, by its plain words, its negation taken out ("Not taking Medicaid" is Medicaid). */
+export function planOfColumn(c: { header: string; negated?: boolean }): string {
+  const h = c.header.replace(/^insurer\s*:\s*/i, '')
+  return planHeading(c.negated ? withoutNegation(h) : h)
+}
+
+/** A field as a negated heading fills it, in plain words. */
+export const NEGATED_LABEL: Partial<Record<Field, string>> = {
+  insuranceList: 'Insurance plans NOT taken, listed in one cell',
+  insurer: 'Insurance plan NOT taken where Y (a Y is a no)',
+  newPatients: 'Taking new patients, read the other way round (a Y is a no)',
+  children: 'Sees children, read the other way round (a Y is a no)',
+  spanish: 'Spanish spoken, read the other way round (a Y is a no)',
+}
+
+/** The fields a negated heading can be read for: a list of plans, one plan, and the yes/no fields. */
+const NEGATABLE: ReadonlySet<Field> = new Set(['insuranceList', 'insurer', 'newPatients', 'children', 'spanish'])
+
+/** One name in an insurance list cell, with what it says: taken (Y), not taken (N), or unclear (U, with a note).
+ *  "No Medicaid", "not Medicaid", "All except Medicaid", "Aetna - out of network", "Medicaid: no" are not taken;
+ *  "BCBS (no HMO)" leaves BCBS unknown. */
+export function planItem(item: string): { name: string; mark: 'Y' | 'N' | 'U'; note?: string } {
+  const t = item.replace(/\s+/g, ' ').trim()
+  let m = t.match(/^(?:all|all plans|all major|all major plans|any|everything)\s+(?:except|but|excluding|other than)\s+(.+)$/i)
+  if (m) return { name: m[1].trim(), mark: 'N' }
+  m = t.match(/^(?:no|not|non|except|excluding|exclude|but not|not accepting|not taking|does not take|doesn['’]?t take|won['’]?t take)\s+(.+)$/i)
+  if (m && !/^no[-\s]fault\b/i.test(t)) return { name: m[1].trim(), mark: 'N' }
+  m = t.match(/^(.+?)\s*(?:[-–—:]\s*|\(\s*|\s)(?:no|not accepted|not taken|not in network|out of network|oon|declined|not anymore|no longer)\s*\)?\.?$/i)
+  if (m && m[1].trim()) return { name: m[1].trim(), mark: 'N' }
+  m = t.match(/^(.+?)\s*\(\s*(?:no|not|except|excluding|but not)\s+([^)]+)\)$/i)
+  if (m) return { name: m[1].trim(), mark: 'U', note: `The insurance cell says “${t.slice(0, 40)}”: some ${m[1].trim()} plans are not taken, so ${m[1].trim()} is left unknown.` }
+  return { name: t, mark: 'Y' }
 }
 
 const share = (cells: string[], test: (c: string) => boolean) => {
@@ -493,8 +553,19 @@ function withGroups(rows: string[][], headerRow: number): string[] {
 }
 
 /** What one column is read as, and whether the screen is sure: the heading and the cells together. */
-function readOne(header: string, cells: string[], evidence: Evidence, headless: boolean): { field: Field; sure: boolean; likely: Field[] } {
+function readOne(header: string, cells: string[], evidence: Evidence, headless: boolean): { field: Field; sure: boolean; likely: Field[]; negated?: boolean } {
   const filled = cells.map((c) => c.trim()).filter(Boolean)
+  if (!headless && negatedHeading(header)) {
+    // Read with the negation taken out, then never as sure: the screen says it is read the other way round, or
+    // asks. A negation that fits no yes/no field is not loaded until the person says what it holds.
+    const plain = withoutNegation(header)
+    const marks = filled.length > 0 && filled.every((c) => insurerMark(c) !== null)
+    let f: Field = fieldOfHeader(plain) ?? guessField(plain, cells, evidence)
+    if (f === 'insuranceList' && marks) f = 'insurer'
+    if (f === 'skip' && marks && plain && isPlanHeading(plain, evidence.insurers)) f = 'insurer'
+    if (NEGATABLE.has(f)) return { field: f, sure: false, likely: [f, 'skip'], negated: true }
+    return { field: 'skip', sure: false, likely: ['skip', ...(f !== 'skip' ? [f] : [])] }
+  }
   const byName = headless ? null : fieldOfHeader(header)
   const field = headless ? 'skip' : guessField(header, cells, evidence)
   if (!filled.length) return { field: byName ?? field, sure: true, likely: [] }
@@ -511,8 +582,12 @@ function readOne(header: string, cells: string[], evidence: Evidence, headless: 
     return { field: 'skip', sure: false, likely: ['skip', 'insurer', 'tagYN', 'newPatients', 'children', 'spanish'] }
   }
   if (dates >= 0.8 && !byName) return { field: 'skip', sure: true, likely: [] }
+  const offices = share(filled, (c) => !looksLikePerson(c))
+  if (byName === 'nameOrDoctor') return { field: 'nameOrDoctor', sure: true, likely: [] }
   if (byName === 'name' || byName === 'doctor') {
-    // A list kept by doctor: a column of people is the doctor, whatever it is called; one of offices the office.
+    // A list kept by doctor: a column of people is the doctor, whatever it is called; one of offices the office;
+    // one of both, row by row.
+    if (person >= 0.2 && offices >= 0.2 && person < 0.8) return { field: 'nameOrDoctor', sure: false, likely: ['nameOrDoctor', byName, byName === 'name' ? 'doctor' : 'name'] }
     if (person >= 0.5) return { field: 'doctor', sure: byName === 'doctor' || person >= 0.7, likely: ['doctor', 'name'] }
     if (byName === 'doctor' && person < 0.2 && share(filled, (c) => ORGANIZATION.test(c)) >= 0.5) {
       return { field: 'name', sure: false, likely: ['name', 'doctor'] }
@@ -520,13 +595,19 @@ function readOne(header: string, cells: string[], evidence: Evidence, headless: 
     return { field: byName, sure: true, likely: [] }
   }
   if (byName && field !== 'skip') return { field, sure: true, likely: [] }
+  // "Accepts" over cells of insurer names: the cells and an acceptance word agree.
+  if (field === 'insuranceList' && /\b(?:accepts?|accepted|takes?|taken|in network|participates?)\b/.test(words(header))
+    && evidence.insurers && mostlyKnown(filled, (i) => isInsurer(planItem(i).name, evidence.insurers!)) >= 0.6) {
+    return { field, sure: true, likely: [] }
+  }
   // No heading it knows (or none at all): the cells decide, and the screen asks.
   const guesses: Field[] = []
   if (share(filled, (c) => URL_CELL.test(c)) >= 0.6) guesses.push('website')
   if (phones >= 0.6) guesses.push('phone', 'fax', 'phoneFax')
   if (places >= 0.6) guesses.push(share(filled, (c) => !!splitPlace(c)?.street) >= 0.5 ? 'address' : 'townState')
   if (share(filled, (c) => ZIP_ONLY.test(c)) >= 0.8) guesses.push('postal')
-  if (person >= 0.5) guesses.push('doctor')
+  if (person >= 0.8 || (person >= 0.5 && offices < 0.2)) guesses.push('doctor')
+  else if (person >= 0.2 && distinct >= 0.6) guesses.push('nameOrDoctor')
   if (specialty >= 0.5) guesses.push('specialty')
   if (evidence.insurers && mostlyKnown(filled, (i) => isInsurer(i, evidence.insurers!)) >= 0.6) guesses.push('insuranceList')
   if (evidence.tags && mostlyKnown(filled, (i) => evidence.tags!.has(words(i))) >= 0.6) guesses.push('tags')
@@ -557,7 +638,8 @@ export function readColumns(rows: string[][], headerRow: number, known?: Readonl
     const title = h.trim() || `Column ${index + 1}`
     if (h.trim() && isNotesColumn(h)) return { index, header: title, samples, field: 'skip' as Field, locked: NOTES_REASON, sure: true }
     const read = readOne(h, cells, evidence, headless || !h.trim())
-    return { index, header: title, samples, field: read.field, sure: read.sure, ...(read.sure ? {} : { likely: read.likely }) }
+    return { index, header: title, samples, field: read.field, sure: read.sure, ...(read.sure ? {} : { likely: read.likely }),
+      ...(read.negated ? { negated: true } : {}) }
   })
   // A Y/N column beside a plan column its heading names is a plan too: a run of insurer columns ("Medicare,
   // Tarn Example, Medicaid"). Only beside one known by its heading, so a run never creeps on; a question
@@ -586,21 +668,46 @@ export function readColumns(rows: string[][], headerRow: number, known?: Readonl
       cols[at] = score(c).person >= 0.3 ? { ...c, field: 'doctor' as Field, sure: true } : { ...c, field: 'skip' as Field, sure: false, likely: ['skip', 'name', 'doctor'] as Field[] }
     }
   }
+  // Beside an office column, a column of doctors and offices is the doctor column (the office is named there).
+  if (cols.some((c) => c.field === 'name')) {
+    cols.forEach((c, i) => {
+      if (c.field === 'nameOrDoctor') cols[i] = { ...c, field: 'doctor', likely: c.sure ? undefined : ['doctor', 'skip', 'nameOrDoctor'] }
+    })
+  }
   // One field, one column: a second column read as the same field is asked about.
   const used = new Set<Field>()
-  return cols.map((c) => {
+  const out = cols.map((c) => {
     if (c.locked || MANY.has(c.field)) return c
     if (used.has(c.field)) return { ...c, field: 'skip' as Field, sure: false, likely: ['skip', c.field] as Field[] }
     used.add(c.field)
     return c
   }).filter((c) => c.header || c.samples.length)
+  // No office name and no doctor: the likeliest column of names is chosen, for the person to confirm.
+  const NAMES: Field[] = ['nameOrDoctor', 'name', 'doctor']
+  if (missingColumns(out).includes('name')) {
+    const texts = (c: Column) => data.map((r) => (r[c.index] ?? '').trim()).filter(Boolean)
+    const best = out.filter((c) => !c.locked && c.field === 'skip' && texts(c).length > 0
+      && share(texts(c), (v) => /[a-z]/i.test(v) && !DATE.test(v) && phoneNumbers(v).length === 0) >= 0.8)
+      .map((c) => {
+        const t = texts(c)
+        const person = share(t, looksLikePerson)
+        const pick: Field = c.likely?.find((f) => NAMES.includes(f)) ?? (person >= 0.8 ? 'doctor' : person >= 0.2 ? 'nameOrDoctor' : 'name')
+        return { c, pick, score: new Set(t.map(words)).size / Math.max(1, data.length) + (c.likely?.[0] && NAMES.includes(c.likely[0]) ? 1 : 0) }
+      })
+      .sort((a, b) => b.score - a.score)[0]
+    if (best) {
+      const i = out.indexOf(best.c)
+      out[i] = { ...best.c, field: best.pick, sure: false, likely: [best.pick, ...NAMES.filter((f) => f !== best.pick), 'skip'] }
+    }
+  }
+  return out
 }
 
 /** The columns a list must have before its review: an office name (or a doctor), and a specialty. Those missing. */
 export function missingColumns(columns: Column[]): ('name' | 'specialty')[] {
   const has = (f: Field) => columns.some((c) => c.field === f && !c.locked)
   const out: ('name' | 'specialty')[] = []
-  if (!has('name') && !has('doctor') && !has('doctorLast')) out.push('name')
+  if (!has('name') && !has('doctor') && !has('doctorLast') && !has('nameOrDoctor')) out.push('name')
   if (!has('specialty')) out.push('specialty')
   return out
 }
@@ -801,7 +908,8 @@ export function buildList(rows: string[][], headerRow: number, columns: Column[]
   const out: string[] = []
   const want = (name: string, when: boolean) => when && out.push(name)
   want('name', has('name'))
-  want('doctor', has('doctor') || has('doctorFirst') || has('doctorLast'))
+  want('name', !has('name') && has('nameOrDoctor'))
+  want('doctor', has('doctor') || has('doctorFirst') || has('doctorLast') || has('nameOrDoctor'))
   want('specialty', has('specialty'))
   want('subspecialty', has('subspecialty'))
   want('tags', has('tags') || has('tagYN'))
@@ -824,7 +932,7 @@ export function buildList(rows: string[][], headerRow: number, columns: Column[]
   const insurerNames: string[] = []
   for (const c of insurers) {
     // A heading asked as a question is sent by its plain words ("Takes Medicaid?" is Medicaid).
-    const name = planHeading(c.header.trim().replace(/^insurer\s*:\s*/i, '')).slice(0, MAX_INSURER_NAME)
+    const name = planHeading(withoutNegation(c.header.trim().replace(/^insurer\s*:\s*/i, ''))).slice(0, MAX_INSURER_NAME)
     const key = planOf(name)
     if (!sentName.has(key)) {
       sentName.set(key, name)
@@ -837,7 +945,7 @@ export function buildList(rows: string[][], headerRow: number, columns: Column[]
   const listed = new Map<string, string>()
   for (const c of lists) {
     for (const r of rows.slice(headerRow + 1)) {
-      for (const n of insuranceNames(r[c.index] ?? '')) {
+      for (const n of insuranceNames(r[c.index] ?? '').map((x) => planItem(x).name)) {
         const name = n.slice(0, MAX_INSURER_NAME)
         const key = planOf(name)
         if (!key || NOT_A_PLAN.test(words(name))) continue
@@ -880,7 +988,7 @@ export function buildList(rows: string[][], headerRow: number, columns: Column[]
     return built
   }
   for (const n of insurerNames) if (looksLikePatientInformation(n)) built.patientColumns.push(n)
-  if (!has('name') && !has('doctor') && !has('doctorLast')) {
+  if (!has('name') && !has('doctor') && !has('doctorLast') && !has('nameOrDoctor')) {
     built.problem = 'Choose the column that holds the office name, or the doctor.'
     return built
   }
@@ -931,9 +1039,17 @@ export function buildList(rows: string[][], headerRow: number, columns: Column[]
         case 'tagYN': if (insurerMark(v) === 'Y') tags.push(c.header.replace(/\s+/g, ' ').trim()); break
         case 'state': tidy('state', v, stateCode(v)); set('state', stateCode(v) || v); break
         case 'website': set('website', v); break
-        case 'newPatients': set('new patients', v); break
-        case 'children': set('children', v); break
-        case 'spanish': set('Spanish', v); break
+        case 'newPatients':
+        case 'children':
+        case 'spanish': {
+          const to = c.field === 'newPatients' ? 'new patients' : c.field === 'children' ? 'children' : 'Spanish'
+          if (!c.negated) { set(to, v); break }
+          // Under "Not taking new patients" or "No kids" a yes is a no and a no a yes; anything else is unknown.
+          const flipped = /^\s*(?:y|yes|x|true|1|s[ií]?)\b/i.test(v) ? 'No' : /^\s*(?:n|no|not|false|0|none)\b/i.test(v) ? 'Yes' : ''
+          if (!flipped) notes.push(`The cell “${v.slice(0, 40)}” under “${c.header.slice(0, 40)}” could not be read the other way round; it was left unknown.`)
+          set(to, flipped)
+          break
+        }
         case 'postal': tidy('postal', v, zipText(v)); set('postal code', zipText(v)); break
         case 'street2': {
           const k = at('street')
@@ -987,21 +1103,32 @@ export function buildList(rows: string[][], headerRow: number, columns: Column[]
           break
         }
         case 'insuranceList': {
-          for (const n of insuranceNames(v)) {
+          for (const item of insuranceNames(v)) {
+            const { name: n, mark: said, note } = planItem(item)
             if (NOT_A_PLAN.test(words(n)) || !planOf(n)) {
-              notes.push(`The insurance cell says “${n.slice(0, 40)}”, which names no plan; it was left out.`)
+              notes.push(`The insurance cell says “${item.slice(0, 40)}”, which names no plan; it was left out.`)
               continue
             }
-            mark(insurerAt(n.slice(0, MAX_INSURER_NAME)), 'Y')
+            if (note) notes.push(note)
+            // A column of plans NOT taken: a plan named there is not taken; one named with a no of its own there
+            // ("No Medicaid" under "Not accepted") is unclear.
+            const answer = c.negated ? (said === 'Y' ? 'N' : 'U') : said
+            if (c.negated && said !== 'Y') notes.push(`The cell “${item.slice(0, 40)}” says no in a column of plans not taken, so ${n} is left unknown.`)
+            mark(insurerAt(n.slice(0, MAX_INSURER_NAME)), answer)
           }
           break
         }
         case 'insurer': {
           const m = insurerMark(v)
           if (m === null) notes.push(`An insurance cell says something other than yes or no; it was kept as unknown.`)
-          mark(insurerAt(planHeading(c.header.trim().replace(/^insurer\s*:\s*/i, '')).slice(0, MAX_INSURER_NAME)), m ?? 'U')
+          const flipped = c.negated && (m === 'Y' || m === 'N') ? (m === 'Y' ? 'N' : 'Y') : m
+          mark(insurerAt(planHeading(withoutNegation(c.header.trim().replace(/^insurer\s*:\s*/i, ''))).slice(0, MAX_INSURER_NAME)), flipped ?? 'U')
           break
         }
+        case 'nameOrDoctor':
+          if (looksLikePerson(v)) set('doctor', v)
+          else set('name', v)
+          break
       }
     }
     for (const [k, set_] of marks) {

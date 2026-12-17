@@ -1,0 +1,12 @@
+Peachtree Family Health Example - Referral Contacts,,,,,,,,,,,
+updated by front desk 10/2026,,,,,,,,,,,
+,,,,,,,,,,,
+Dr. / Facility,Specialty/Service,Address,City,ST,Zip,Phone (main),Fax for referrals,Ins NOT accepted,Accepts,New patients? (Y/N),Best contact
+Dr. Lee Ames (example),Cardiology - EP,1 Sample St NE #300,Atlanta,GA,30303,(404) 555-0131,(404) 555-0132,Medicaid,"BCBS, Aetna, Cigna, UHC",Y,ask for Pat x204
+Dr. Kim Ray (example),Cardiology,1 Sample St NE #300,Atlanta,GA,30303,(404) 555-0131,(404) 555-0132,,"BCBS, Medicare",Y,
+Sample Imaging Center,Radiology / MRI,22 Example Pkwy,Marietta,GA,30060,770-555-0133,770-555-0134,,All plans,Y,
+Example Womens Health,OB/GYN,4 Sample Rd,Decatur,GA,30030,404-555-0135,,Peach State,"Amerigroup, CareSource, Medicaid",N - full until Feb,
+Sample Pain Mgmt,Pain Management,77 Example Hwy,Macon,GA,31201,478-555-0136,478-555-0137,,"Medicare, BCBS of GA, Ambetter",Y,
+Example Peds Neuro,Peds Neurology,9 Sample Cir,Atlanta,GA,30322,404-555-0138,404-555-0139,,"Medicaid, Peach State, Amerigroup",y,
+Dr. Ola Finn (example),Endo,15 Example Ave,Athens,GA,30601,706-555-0140,706-555-0141,,"BCBS, Humana Medicare",Y,
+Example Counseling LLC,Therapy / LCSW,3 Sample Ln,Savannah,GA,31401,912-555-0142,n/a,,Self-pay & BCBS,Y,

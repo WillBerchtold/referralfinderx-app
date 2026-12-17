@@ -428,6 +428,30 @@ describe('Load a spreadsheet', () => {
     expect(h.previewList.mock.calls[1][0].plans).toEqual([{ column: 'Aetna', ref_ids: ['aetna.medicare'] }])
   })
 
+  it('a heading that says NOT is read that way, said plainly, and asked; never among the matched columns', async () => {
+    await chooseFile(`Name,Specialty,Town,State,Ins NOT accepted\nHarbor Example,Cardiology,Warwick,RI,"Medicaid, Tarn Mutual"\n`, 'offices.csv')
+    const asked = await screen.findByRole('list', { name: 'Columns to check' })
+    const card = within(asked).getByRole('listitem')
+    expect(card.querySelector('p')?.textContent).toBe('“Ins NOT accepted”: is this insurance plans NOT taken, listed in one cell?')
+    expect(within(card).getByText(/each plan named here is loaded as not taken/)).toBeInTheDocument()
+    expect(shown(within(card).getByRole('combobox', { name: /fills$/ }))).toBe('Insurance plans NOT taken, listed in one cell')
+    expect(within(screen.getByRole('list', { name: 'Your columns' })).queryByText('Ins NOT accepted')).toBeNull()
+    await review()
+    await waitFor(() => expect(h.previewList).toHaveBeenCalled())
+    const sent: ListLoadBody = h.previewList.mock.calls[0][0]
+    expect(sent.columns.slice(-2)).toEqual(['insurer:Medicaid', 'insurer:Tarn Mutual'])
+    expect(sent.rows[0].slice(-2)).toEqual(['N', 'N'])
+  })
+
+  it('a row that added a doctor to an office above is said as joined, not as a repeat', async () => {
+    h.previewList.mockResolvedValue(result({ joined: 1, look: [], already: [
+      { row: 2, name: 'Bay Example Eye', reason: 'Same office as row 1, with another doctor: Sam Bowen is added to it.' }] }))
+    await chooseFile(CSV, 'offices.csv')
+    await review()
+    expect((await screen.findByText(/joined an office above/)).textContent).toBe('1 row joined an office above it and added its doctor.')
+    expect(screen.queryByText(/repeats an office above/)).toBeNull()
+  })
+
   it('on a later load, offices already in the directory are one small line', async () => {
     h.listImportState.mockResolvedValue({ offices: 40, can_load: true, towns_loaded: true, states: ['RI'] })
     h.previewList.mockResolvedValue(result({ already_there: 4, already: [

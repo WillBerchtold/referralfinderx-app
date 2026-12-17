@@ -5,7 +5,7 @@ import type { ListImportState, ListLoadBody, ListLoadName, ListLoadResult, Stand
 import { SpreadsheetError, readWorkbook, type Workbook } from '../../lib/spreadsheet'
 import {
   FIELD_LABEL, FIELD_ORDER, FORMAT_LABEL, MANY, MAX_BODY_BYTES, STATE_NAMES, allSheets, buildList, findHeader, insurerWords,
-  jsonBytes, leftOutCsv, looksLikePatientInformation, missingColumns, planHeading, readColumns, tagWords, rowWords, sampleCsv, type Column, type Evidence,
+  jsonBytes, leftOutCsv, looksLikePatientInformation, missingColumns, NEGATED_LABEL, planOfColumn, readColumns, tagWords, rowWords, sampleCsv, type Column, type Evidence,
   type Field, type Note,
 } from '../../lib/listColumns'
 import Button from '../../ui/Button'
@@ -58,7 +58,7 @@ const KIND_LABEL: Record<ListLoadName['kind'], string> = {
 const KEEP = 'keep'
 /** A field in a question: "Type of Doctor: is this the specialty?" */
 const FIELD_QUESTION: Record<Field, string> = {
-  skip: 'something not to load', name: 'the office name', doctor: 'a doctor', doctorFirst: 'the doctor’s first name',
+  skip: 'something not to load', name: 'the office name', doctor: 'a doctor', nameOrDoctor: 'an office or a doctor, row by row', doctorFirst: 'the doctor’s first name',
   doctorLast: 'the doctor’s last name', doctorCredentials: 'the doctor’s credentials', specialty: 'the specialty', subspecialty: 'the subspecialty', tags: 'a list of tags',
   tagYN: 'a tag (Y or N)', address: 'the full address', street: 'the street', street2: 'the suite', townState: 'the town and state',
   town: 'the town', state: 'the state', county: 'the county', postal: 'the ZIP code', phone: 'the phone', fax: 'the fax',
@@ -370,7 +370,7 @@ export default function SpreadsheetTab() {
     setSheetAt(at)
     setHeaderRow(h)
     setColumns(cols)
-    setPlanChoice(Object.fromEntries(cols.filter((c) => c.field === 'insurer').map((c) => [c.index, planFor(planHeading(c.header.replace(/^insurer\s*:\s*/i, '')), plans)])))
+    setPlanChoice(Object.fromEntries(cols.filter((c) => c.field === 'insurer').map((c) => [c.index, planFor(planOfColumn(c), plans)])))
     setAnswers(new Map())
     setLineChoice(new Map())
     setLineRefs(new Map())
@@ -433,7 +433,7 @@ export default function SpreadsheetTab() {
   // A heading the review read as a line of the insurance list, or as an insurer whose lines it asks, is not asked here.
   const readAsList = new Set((preview?.names ?? []).filter((n) => n.kind === 'insurance' && n.outcome !== 'own').map((n) => words(n.typed)))
   /** The Y/N column a plan sent comes from (by its plain heading), if any. */
-  const columnOf = (name: string) => insurerCols.find((c) => words(planHeading(c.header)) === words(name))
+  const columnOf = (name: string) => insurerCols.find((c) => words(planOfColumn(c)) === words(name))
   const askLines = insurerNames.filter((n) => {
     const col = columnOf(n)
     return !LINE_WORDS.test(n) && !(col && planChoice[col.index]) && !readAsList.has(words(n))
@@ -549,6 +549,8 @@ export default function SpreadsheetTab() {
 
   /** Rows the server set aside as the same office as an earlier row of this spreadsheet, not as one already here. */
   const repeats = (r: ListLoadResult) => r.already.filter((a) => /^Same office as row \d+/.test(a.reason ?? '')).length
+  /** Rows that joined an office above them and added its doctor: not lost, not a repeat. */
+  const joined = (r: ListLoadResult) => r.joined ?? r.already.filter((a) => /^Same office as row \d+, with another doctor/.test(a.reason ?? '')).length
 
   const startOver = () => {
     setStep('choose')
@@ -572,7 +574,10 @@ export default function SpreadsheetTab() {
   const columnCard = (c: Column, asking: boolean) => {
     const order = asking && c.likely ? [...c.likely, ...FIELD_ORDER.filter((f) => !c.likely!.includes(f))] : FIELD_ORDER
     const first = c.likely?.[0] ?? 'skip'
-    const question = first === 'skip' ? `What does “${c.header}” hold?` : `“${c.header}”: is this ${FIELD_QUESTION[first]}?`
+    const label = (f: Field) => (c.negated && NEGATED_LABEL[f]) || FIELD_LABEL[f]
+    const question = first === 'skip' ? `What does “${c.header}” hold?`
+      : c.negated && NEGATED_LABEL[first] ? `“${c.header}”: is this ${NEGATED_LABEL[first]!.charAt(0).toLowerCase()}${NEGATED_LABEL[first]!.slice(1)}?`
+      : `“${c.header}”: is this ${FIELD_QUESTION[first]}?`
     return (
       <div role="listitem" key={c.index} className={CARD}>
         <div className="min-w-0">
@@ -580,6 +585,11 @@ export default function SpreadsheetTab() {
           {c.locked
             ? <p className="byline">{c.locked}</p>
             : <p className="byline truncate" title={sampleWords(c.samples)}>{sampleWords(c.samples)}</p>}
+          {c.negated && !c.locked && c.field !== 'skip' && (
+            <p className="byline">{c.field === 'insuranceList'
+              ? 'The heading says NOT: each plan named here is loaded as not taken.'
+              : 'The heading says NOT: it is read the other way round, so a Y is loaded as a no.'}</p>
+          )}
         </div>
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
           <Select
@@ -590,11 +600,11 @@ export default function SpreadsheetTab() {
               const field = e.target.value as Field
               setColumns((all) => all.map((x) => (x.index === c.index ? { ...x, field } : x)))
               if (field === 'insurer' && !planChoice[c.index]) {
-                setPlanChoice((p) => ({ ...p, [c.index]: planFor(planHeading(c.header), plans) }))
+                setPlanChoice((p) => ({ ...p, [c.index]: planFor(planOfColumn(c), plans) }))
               }
             }}
           >
-            {order.map((f) => <option key={f} value={f}>{FIELD_LABEL[f]}</option>)}
+            {order.map((f) => <option key={f} value={f}>{label(f)}</option>)}
           </Select>
           {c.field === 'insurer' && (
             <Select
@@ -603,7 +613,7 @@ export default function SpreadsheetTab() {
               onChange={(e) => setPlanChoice((p) => ({ ...p, [c.index]: e.target.value }))}
             >
               {/* The default: the clinic's own plan by this heading, added if it is not there yet. */}
-              {!plans.some((p) => words(p.name) === words(planHeading(c.header))) && <option value="">{`Your plan “${planHeading(c.header)}”`}</option>}
+              {!plans.some((p) => words(p.name) === words(planOfColumn(c))) && <option value="">{`Your plan “${planOfColumn(c)}”`}</option>}
               {plans.length > 0 && (
                 <optgroup label="Your plans">
                   {plans.map((p) => <option key={p.id} value={`plan:${p.id}`}>{p.name}</option>)}
@@ -800,8 +810,11 @@ export default function SpreadsheetTab() {
               {preview.towns_added > 0 && <li>{`${plural(preview.towns_added, 'town', 'towns')} will be added to your town list.`}</li>}
               {preview.insurance_answers > 0 && <li>{`${plural(preview.insurance_answers, 'insurance answer', 'insurance answers')} will be kept${preview.plans_added ? `, with ${plural(preview.plans_added, 'new plan', 'new plans')}` : ''}.`}</li>}
               {preview.no_town.length > 0 && <li>{`${plural(preview.no_town.length, 'office has', 'offices have')} no town and will be added without one.`}</li>}
-              {repeats(preview) > 0 && (
-                <li className="text-[var(--muted)]">{`${plural(repeats(preview), 'row repeats', 'rows repeat')} an office above it in the spreadsheet; each office is added once.`}</li>
+              {joined(preview) > 0 && (
+                <li className="text-[var(--muted)]">{`${plural(joined(preview), 'row joined an office above it and added its doctor', 'rows joined an office above them and added their doctors')}.`}</li>
+              )}
+              {repeats(preview) - joined(preview) > 0 && (
+                <li className="text-[var(--muted)]">{`${plural(repeats(preview) - joined(preview), 'row repeats', 'rows repeat')} an office above it in the spreadsheet; each office is added once.`}</li>
               )}
               {/* Only when the directory already had offices: a load again, or after offices added by hand. */}
               {startOffices > 0 && preview.already_there - repeats(preview) > 0 && (
