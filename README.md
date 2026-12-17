@@ -33,7 +33,7 @@ For an organization with the map turned on, the search page becomes a map page: 
 
 Sample mode opens on the map of Milwaukee, Wisconsin. Its streets come from `sample-map/milwaukee.pmtiles` (15 MB): OpenStreetMap data under the Open Database License, kept in its own folder apart from the code, with its own `LICENSE` and `NOTICE`. The development server serves it; a production build does not contain it. The file has the whole country zoomed out and street detail around Milwaukee; in the other sample towns the markers draw on plain ground and the map says how to add the rest.
 
-To see streets around every sample town, cut the full sample map from a current OpenStreetMap build. It needs `curl` and the [`pmtiles`](https://github.com/protomaps/go-pmtiles) command, and downloads about 410 MB (`--small` stops one zoom level earlier, about 165 MB; `--only columbus,milwaukee-southeast-wisconsin` cuts just those two areas, about 105 MB):
+To see streets around every sample town, cut the full sample map from a current OpenStreetMap build. It needs `curl` and the [`pmtiles`](https://github.com/protomaps/go-pmtiles) command, and downloads roughly 750 MB, an estimate from the areas (`--small` stops one zoom level earlier, roughly 300 MB; `--only columbus,milwaukee-southeast-wisconsin` cuts just those two areas, about 105 MB):
 
 ```sh
 npm run map:sample -- --into-repo
