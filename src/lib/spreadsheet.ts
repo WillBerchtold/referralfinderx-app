@@ -150,12 +150,14 @@ export function readCsv(text: string, separator = ','): string[][] {
  *  row and column caps are kept as each cell is put, so a crafted file is refused before its cells are built. */
 class Cells extends Map<number, Map<number, string>> {
   readonly columns = new Set<number>()
-  /** Cells filled from merged ranges, across the sheet. */
+  /** Cells the merged ranges have visited, filled or not, across the sheet: the work of the merge loop. */
   merged = 0
 }
 
-/** The most cells merged ranges may fill in one sheet, all ranges together. */
+/** The most cells the merged ranges of one sheet may visit, all ranges together (the same range repeated counts
+ *  each time), and the most merged ranges a sheet may have. */
 export const MAX_MERGED_FILL = 200_000
+export const MAX_MERGED_RANGES = 5_000
 
 /**
  * The grid of the rows and columns that hold something, each row as long as the widest, with each row's own
@@ -419,8 +421,11 @@ async function readSheet(zip: Zip, path: string, shared: string[], styles: Numbe
       put(cells, r, col, text)
     }
   }
-  // Merged cells: the top-left value fills the range; all ranges together fill at most MAX_MERGED_FILL cells.
-  for (const m of all(doc, 'mergeCell')) {
+  // Merged cells: the top-left value fills the range. All ranges together visit at most MAX_MERGED_FILL cells, and
+  // a sheet has at most MAX_MERGED_RANGES of them, so a crafted file stops early.
+  const ranges = all(doc, 'mergeCell')
+  if (ranges.length > MAX_MERGED_RANGES) throw new SpreadsheetError(TOO_BIG)
+  for (const m of ranges) {
     const [a, b] = (m.getAttribute('ref') ?? '').split(':')
     if (!a || !b) continue
     const [r1, c1] = cellAt(a)
@@ -430,10 +435,9 @@ async function readSheet(zip: Zip, path: string, shared: string[], styles: Numbe
     if (!value) continue
     for (let r = r1; r <= r2; r += 1) {
       for (let c = c1; c <= c2; c += 1) {
-        if (cells.get(r)?.get(c)) continue
         cells.merged += 1
         if (cells.merged > MAX_MERGED_FILL) throw new SpreadsheetError(TOO_BIG)
-        put(cells, r, c, value)
+        if (!cells.get(r)?.get(c)) put(cells, r, c, value)
       }
     }
   }

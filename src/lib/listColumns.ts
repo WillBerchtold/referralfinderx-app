@@ -180,6 +180,13 @@ export function stateCode(text: string): string {
 /** An insurance cell as the list keeps it, by the closed yes or no rule (plainAnswers.ts): Y, N, U (a cell that
  *  says plainly it is not known: "U", "N/A", "?"), or '' (blank); `null` for anything else. `binary`: the column
  *  holds nothing but 0 and 1. */
+/** Whether a column's cells are yes/no marks: most (four in five) are a plain answer or a plain unknown, one at
+ *  least a yes or no. Only which field the column is; each cell is still read alone. */
+function markColumn(filled: string[], binary: boolean): boolean {
+  const marks = filled.map((c) => insurerMark(c, binary))
+  return marks.some((m) => m === 'Y' || m === 'N') && marks.filter((m) => m !== null).length >= 0.8 * filled.length
+}
+
 export function insurerMark(cell: string, binary = false): string | null {
   const a = plainAnswer(cell, 'insurer', binary)
   if (a === 'Y' || a === 'N' || a === '') return a
@@ -395,8 +402,6 @@ const PLAIN_HEADINGS: Partial<Record<Field, ReadonlySet<string>>> = {
   spanish: new Set(['spanish', 'spanish spoken', 'speaks spanish', 'habla espanol', 'se habla espanol', 'espanol',
     'spanish speaking']),
 }
-/** Words that give a yes or no heading a negative or doubtful sense, beyond a negation. */
-const DOUBT_WORDS = /\b(?:closed|full|exclusion|exclusions|adults?|restricted|restrictions?|limited|waitlist)\b/
 
 const share = (cells: string[], test: (c: string) => boolean) => {
   const filled = cells.filter((c) => c.trim())
@@ -465,7 +470,7 @@ export function insurerWords(names: readonly string[]): Set<string> {
   return new Set([...names.map(words), ...COMMON_INSURERS].filter(Boolean))
 }
 
-function isInsurer(item: string, known: ReadonlySet<string>): boolean {
+export function isInsurer(item: string, known: ReadonlySet<string>): boolean {
   let w = words(item)
   for (let i = 0; i < 3 && w; i += 1) {
     if (known.has(w)) return true
@@ -496,8 +501,7 @@ export function guessField(header: string, cells: string[], known?: ReadonlySet<
   const byName = fieldOfHeader(header)
   if (header.trim() && isNotesColumn(header)) return 'skip'
   const filled = cells.filter((c) => c.trim())
-  const binary = isBinary(filled)
-  const marks = filled.length > 0 && filled.every((c) => { const m = insurerMark(c, binary); return m !== null && m !== '' })
+  const marks = filled.length > 0 && markColumn(filled, isBinary(filled))
   if (byName === 'street' || byName === 'address' || byName === 'town' || byName === 'townState') {
     const placed = filled.map((c) => splitPlace(c)).filter((x): x is Place => x !== null)
     const streets = placed.filter((x) => x.street && x.town).length
@@ -518,7 +522,7 @@ export function guessField(header: string, cells: string[], known?: ReadonlySet<
   if (marks) {
     // A Y/N column headed by a standard tag ("Sleep Study") marks the offices with that tag; one headed by an
     // insurer, a program or a word of insurance is a plan. Anything else ("Referral needed?") is never a plan by
-    // itself: `readColumns` asks about it, or reads it as a plan when it stands in a run of plan columns.
+    // itself: `readColumns` asks about it. A plan is sure only by a heading the standard list knows whole.
     if (evidence.tags?.has(words(header))) return 'tagYN'
     if (header.trim() && header.trim().length <= MAX_INSURER_NAME && isPlanHeading(header, evidence.insurers)) return 'insurer'
     return 'skip'
@@ -542,27 +546,34 @@ const LINE_ONLY = /^(?:commercial|medicaid|medicare|medicare advantage|advantage
  *  name below that is only a line takes its group's name in front ("Aetna Commercial"); a name of its own
  *  ("Neighborhood Health" under "Medicaid plans") stays as it is. A row above that is one title across the sheet
  *  is not a group. */
-function withGroups(rows: string[][], headerRow: number): string[] {
+function withGroups(rows: string[][], headerRow: number): { names: string[]; groups: string[] } {
   const header = (rows[headerRow] ?? []).map((h) => h.replace(/\s+/g, ' ').trim())
   const above = headerRow > 0 ? (rows[headerRow - 1] ?? []).map((h) => h.replace(/\s+/g, ' ').trim()) : []
   const distinct = new Set(above.filter(Boolean))
-  if (distinct.size < 2) return header
-  return header.map((h, i) => {
+  if (distinct.size < 2) return { names: header, groups: [] }
+  const names = header.map((h, i) => {
     const group = above[i] ?? ''
     if (!group || !h || words(group) === words(h)) return h || group
     return LINE_ONLY.test(words(h)) ? `${group} ${h}` : h
   })
+  return { names, groups: header.map((h, i) => (h && above[i] && words(above[i]) !== words(h) ? above[i] : '')) }
+}
+
+/** Whether a heading, as a whole, is a plan or program the standard list knows ("Medicaid", "Takes Aetna?",
+ *  "Aetna Medicare"); a known name with more words ("Medicaid termed", "Aetna 2024") is not. */
+export function knownPlan(header: string, insurers?: ReadonlySet<string>): boolean {
+  return !!insurers && isInsurer(planHeading(header.replace(/^insurer\s*:\s*/i, '')), insurers)
 }
 
 /** What one column is read as, and whether the screen is sure: the heading and the cells together. */
-function readOne(header: string, cells: string[], evidence: Evidence, headless: boolean): { field: Field; sure: boolean; likely: Field[]; doubt?: boolean } {
+function readOne(header: string, cells: string[], evidence: Evidence, headless: boolean, group = ''): { field: Field; sure: boolean; likely: Field[]; doubt?: boolean } {
   const filled = cells.map((c) => c.trim()).filter(Boolean)
   const binary = isBinary(filled)
   if (!headless && negatedHeading(header)) {
     // A heading with a negation: the field it points to, read with the negation taken out, and asked about with
     // nothing chosen. The person says what a Y (or a plan named) means; it is never turned round by guessing.
     const plain = withoutNegation(header)
-    const marks = filled.length > 0 && filled.every((c) => insurerMark(c, binary) !== null)
+    const marks = filled.length > 0 && markColumn(filled, binary)
     let f: Field = fieldOfHeader(plain) ?? guessField(plain, cells, evidence)
     if (f === 'insuranceList' && marks) f = 'insurer'
     if (f === 'skip' && marks && plain && isPlanHeading(plain, evidence.insurers)) f = 'insurer'
@@ -575,11 +586,10 @@ function readOne(header: string, cells: string[], evidence: Evidence, headless: 
     // asked, its plain sense chosen first, or nothing chosen when the heading has a doubtful sense.
     const w = words(header.replace(/\//g, ' '))
     if (PLAIN_HEADINGS[byName]!.has(w) || PLAIN_HEADINGS[byName]!.has(w.replace(TAIL_WORDS, ''))) return { field: byName, sure: true, likely: [] }
-    if (DOUBT_WORDS.test(w)) return { field: 'skip', sure: false, likely: ['skip', byName], doubt: true }
-    return { field: byName, sure: false, likely: [byName, 'skip'] }
+    return { field: 'skip', sure: false, likely: ['skip', byName], doubt: true }
   }
   if (!filled.length) return { field: byName ?? field, sure: true, likely: [] }
-  const marks = filled.every((c) => { const m = insurerMark(c, binary); return m !== null && m !== '' })
+  const marks = markColumn(filled, binary)
   const person = share(filled, looksLikePerson)
   const specialty = evidence.specialties ? share(filled, (c) => isSpecialty(c, evidence.specialties!)) : 0
   const phones = share(filled, (c) => phoneNumbers(c).length > 0)
@@ -588,7 +598,15 @@ function readOne(header: string, cells: string[], evidence: Evidence, headless: 
   const dates = share(filled, (c) => DATE.test(c))
   const distinct = new Set(filled.map(words)).size / filled.length
   if (marks && (!byName || byName === 'insuranceList' || byName === 'insurer')) {
-    if (field === 'insurer' || field === 'tagYN') return { field, sure: true, likely: [] }
+    if (field === 'tagYN') return { field, sure: true, likely: [] }
+    // A single plan is sure only when its whole heading is a plan the standard list knows, or it sits under an
+    // insurer group heading ("Aetna" over "Commercial"); any other heading is asked, nothing chosen.
+    const inGroup = !!group && (knownPlan(group, evidence.insurers) || isPlanHeading(group, evidence.insurers))
+    if (inGroup) return { field: 'insurer', sure: true, likely: [] }
+    if (field === 'insurer') {
+      if (knownPlan(header, evidence.insurers)) return { field, sure: true, likely: [] }
+      return { field: 'skip', sure: false, likely: ['skip', 'insurer', 'tagYN'], doubt: true }
+    }
     return { field: 'skip', sure: false, likely: ['skip', 'insurer', 'tagYN', 'newPatients', 'children', 'spanish'] }
   }
   if (dates >= 0.8 && !byName) return { field: 'skip', sure: true, likely: [] }
@@ -607,7 +625,7 @@ function readOne(header: string, cells: string[], evidence: Evidence, headless: 
   if (byName && field !== 'skip') return { field, sure: true, likely: [] }
   // "Accepts" over cells of insurer names: the cells and an acceptance word agree.
   if (field === 'insuranceList' && /\b(?:accepts?|accepted|takes?|taken|in network|participates?)\b/.test(words(header))
-    && evidence.insurers && mostlyKnown(filled, (i) => isInsurer(planEntry(i).name, evidence.insurers!)) >= 0.6) {
+    && evidence.insurers && mostlyKnown(filled, (i) => isInsurer(planEntry(i, (n) => isInsurer(n, evidence.insurers!)).name, evidence.insurers!)) >= 0.6) {
     return { field, sure: true, likely: [] }
   }
   // No heading it knows (or none at all): the cells decide, and the screen asks.
@@ -632,13 +650,13 @@ function readOne(header: string, cells: string[], evidence: Evidence, headless: 
 /** The columns of a sheet under its header row (`-1`: the sheet has no column names, every row is an office), each
  *  with its guess, whether the screen is sure of it, and samples. `known` (from `tagWords`, `insurerWords` and the
  *  specialty names) lets the cells be read as evidence: a column of people is the doctor, of insurer names a list
- *  of plans, of specialties the specialty. A Y/N column is a plan only when its heading says so or it stands in a
- *  run of plan columns; otherwise it is asked about. */
+ *  of plans, of specialties the specialty. A Y/N column is sure to be a plan only when its whole heading is a plan
+ *  the standard list knows, or it sits under an insurer group heading; otherwise it is asked, nothing chosen. */
 export function readColumns(rows: string[][], headerRow: number, known?: ReadonlySet<string> | Evidence): Column[] {
   const evidence: Evidence = known instanceof Set ? { tags: known } : ((known as Evidence | undefined) ?? {})
   const headless = headerRow < 0
   const width = rows.reduce((w, r) => Math.max(w, r.length), 0)
-  const named = withGroups(rows, headerRow)
+  const { names: named, groups } = withGroups(rows, headerRow)
   const header = Array.from({ length: Math.max(width, named.length) }, (_, i) => named[i] ?? '')
   const data = rows.slice(headerRow + 1)
   const cols: Column[] = header.map((h, index) => {
@@ -647,19 +665,9 @@ export function readColumns(rows: string[][], headerRow: number, known?: Readonl
     const samples = [...new Set(cells.map((c) => c.trim()).filter(Boolean))].slice(0, 3)
     const title = h.trim() || `Column ${index + 1}`
     if (h.trim() && isNotesColumn(h)) return { index, header: title, samples, field: 'skip' as Field, locked: NOTES_REASON, sure: true }
-    const read = readOne(h, cells, evidence, headless || !h.trim())
+    const read = readOne(h, cells, evidence, headless || !h.trim(), groups[index] ?? '')
     return { index, header: title, samples, field: read.field, sure: read.sure, ...(read.sure ? {} : { likely: read.likely }),
       ...(read.doubt ? { doubt: true } : {}) }
-  })
-  // A Y/N column beside a plan column its heading names is a plan too: a run of insurer columns ("Medicare,
-  // Tarn Example, Medicaid"). Only beside one known by its heading, so a run never creeps on; a question
-  // ("Referral needed?") never joins.
-  const anchored = cols.map((c) => c.sure && c.field === 'insurer')
-  cols.forEach((c, i) => {
-    if (c.sure || c.locked || !c.likely?.includes('insurer') || c.likely[0] !== 'skip') return
-    if (!(anchored[i - 1] || anchored[i + 1]) || c.header.includes('?') || /^column \d+$/i.test(c.header)) return
-    if (c.header.length > MAX_INSURER_NAME) return
-    cols[i] = { ...c, field: 'insurer', sure: true, likely: undefined }
   })
   // Two columns of offices: the one whose names repeat (a group with several doctors) is the office; the other is
   // the doctor when its cells are people, else it is asked about.
@@ -863,9 +871,35 @@ export interface BuiltList {
   /** Insurance columns that answer one plan ("Medicaid" listed in one column and a "Takes Medicaid?" column): sent
    *  as one, combined where they agree. */
   combined: { plan: string; columns: string[] }[]
-  /** Yes or no cells (and insurance list entries) that were not a plain answer and are left unknown, by their
-   *  text, most often first. */
-  unclear: { text: string; count: number }[]
+  /** Values that were not a plain answer (yes or no cells, plan cells, insurance list entries), each once per column,
+   *  most offices first: left unknown unless the person answers it in the review (`decided`). */
+  doubtful: Doubtful[]
+}
+
+/** One value that was not a plain answer, in one column: the review asks it once, Yes / No / Leave unknown. */
+export interface Doubtful {
+  /** Its key in `decided`: the column and the value. */
+  key: string
+  column: string
+  /** What a Yes means: the field the column fills, and the plan for a plan column or a list entry. */
+  field: Field
+  plan?: string
+  text: string
+  /** The offices (rows) with this value. */
+  count: number
+}
+
+/** The key of a value in a column, as `decided` holds it. */
+export const doubtKey = (column: number, text: string) => `${column}\u0000${text}`
+
+/** What a Yes to a doubtful value means, in plain words. */
+export function yesMeans(d: Pick<Doubtful, 'field' | 'plan'>): string {
+  switch (d.field) {
+    case 'newPatients': return 'taking new patients'
+    case 'children': return 'sees children'
+    case 'spanish': return 'Spanish spoken'
+    default: return `${d.plan ?? 'the plan'} taken`
+  }
 }
 
 export type FormatKind = 'state' | 'phone' | 'fax' | 'postal'
@@ -903,17 +937,6 @@ export function rowWords(rows: number[]): string {
 const NOT_A_PLAN = /^(?:all|all major|all major plans|all major insurances?|all plans|most|most major|most major plans|most plans|any|self pay|self pay only|selfpay|cash|cash only|cash pay|private pay|private pay only|none|no insurance|n a|na|varies|call|call to verify|call office|ask|unknown|tbd|see notes|see website|other|various)$/
 
 /** A row that is not an office. */
-/** "14 answers were not a plain yes or no and are left unknown: ‘N/A’, ‘Not sure’ and 3 more." A cell that looks
- *  like patient information is never shown. */
-export function unclearWords(unclear: { text: string; count: number }[]): string {
-  const total = unclear.reduce((n, u) => n + u.count, 0)
-  const shown = unclear.filter((u) => !looksLikePatientInformation(u.text)).slice(0, 5)
-    .map((u) => `‘${u.text.length > 30 ? `${u.text.slice(0, 29)}…` : u.text}’`)
-  const more = unclear.length - shown.length
-  const said = total === 1 ? '1 answer was not a plain yes or no and is left unknown' : `${total.toLocaleString('en-US')} answers were not a plain yes or no and are left unknown`
-  return `${said}${shown.length ? `: ${shown.join(', ')}${more > 0 ? ` and ${more} more` : ''}` : ''}.`
-}
-
 export const TOTALS_ROW = 'A totals row, not an office.'
 export const HEADER_ROW = 'The column names again, not an office.'
 export const NAME_ONLY = 'Only a name: nothing else (town, phone, specialty, street) to add the office by.'
@@ -924,7 +947,12 @@ const TOTALS = /^\s*(?:grand\s+)?(?:sub\s*)?(?:totals?|sum|count)(?:\s+(?:record
  * The list as it is sent, from the sheet's rows, its header row and the person's choices. `rowNumbers[i]` is the
  * row in the file of `rows[i]` (without it, row i is row i + 1 of the sheet).
  */
-export function buildList(rows: string[][], headerRow: number, columns: Column[], rowNumbers?: number[]): BuiltList {
+export function buildList(rows: string[][], headerRow: number, columns: Column[], rowNumbers?: number[],
+  given: { decided?: ReadonlyMap<string, 'Y' | 'N'>; insurers?: ReadonlySet<string> } = {}): BuiltList {
+  const decided = given.decided ?? new Map<string, 'Y' | 'N'>()
+  const known = given.insurers
+  // A name that is no plan ("Self-pay", a program of the standard list) is never the insurer an entry is asked about.
+  const entry = (item: string) => planEntry(item, known ? (n) => !NOT_A_PLAN.test(words(n)) && isInsurer(n, known) : undefined)
   const chosen = columns.filter((c) => c.field !== 'skip' && !c.locked)
   const has = (f: Field) => chosen.some((c) => c.field === f)
   const place = (f: Field) => f === 'town' || f === 'townState' || f === 'address'
@@ -969,7 +997,7 @@ export function buildList(rows: string[][], headerRow: number, columns: Column[]
   const listed = new Map<string, string>()
   for (const c of lists) {
     for (const r of rows.slice(headerRow + 1)) {
-      for (const n of insuranceNames(r[c.index] ?? '').map((x) => planEntry(x).name)) {
+      for (const n of insuranceNames(r[c.index] ?? '').map((x) => entry(x).name)) {
         const name = n.slice(0, MAX_INSURER_NAME)
         const key = planOf(name)
         if (!key || NOT_A_PLAN.test(words(name))) continue
@@ -996,7 +1024,7 @@ export function buildList(rows: string[][], headerRow: number, columns: Column[]
 
   const built: BuiltList = {
     columns: out, rows: [], fileRows: [], skipped: [], notes: [], patientRows: [], patientColumns: [],
-    hasState: false, noState: [], commonState: '', problem: null, formats: {}, unclear: [],
+    hasState: false, noState: [], commonState: '', problem: null, formats: {}, doubtful: [],
     combined: [...columnsOf.entries()].filter(([, cols]) => cols.length > 1)
       .map(([key, cols]) => ({ plan: sentName.get(key) ?? key, columns: cols })),
   }
@@ -1020,14 +1048,21 @@ export function buildList(rows: string[][], headerRow: number, columns: Column[]
   const states = new Map<string, number>()
   // A lone 0 or 1 is an answer only in a column that holds nothing but 0 and 1.
   const binary = new Set(chosen.filter((c) => isBinary(rows.slice(headerRow + 1).map((r) => r[c.index] ?? ''))).map((c) => c.index))
-  const unclear = new Map<string, number>()
-  const unsure = (text: string) => unclear.set(text, (unclear.get(text) ?? 0) + 1)
-  /** A yes or no cell by the closed rule, turned round where the person chose to read it the other way. */
-  const answerOf = (c: Column, v: string, kind: AnswerKind): 'Y' | 'N' | 'U' => {
+  const doubts = new Map<string, Doubtful>()
+  /** A value that is not a plain answer: counted once per row, and the person's answer to it if any. */
+  const doubt = (c: Column, text: string, plan?: string): 'Y' | 'N' | 'U' => {
+    const key = doubtKey(c.index, text)
+    const d = doubts.get(key)
+    if (d) d.count += 1
+    else doubts.set(key, { key, column: c.header, field: c.field, ...(plan ? { plan } : {}), text, count: 1 })
+    return decided.get(key) ?? 'U'
+  }
+  /** A yes or no cell by the closed rule, turned round where the person chose to read it the other way; a value that
+   *  is not plain is asked in the review, its answer read as it is said ("Yes: taking new patients"). */
+  const answerOf = (c: Column, v: string, kind: AnswerKind, plan?: string): 'Y' | 'N' | 'U' => {
     const said = plainAnswer(v, kind, binary.has(c.index))
-    if (notPlain(v, kind, binary.has(c.index))) unsure(v)
-    if (said !== 'Y' && said !== 'N') return 'U'
-    return c.negated ? (said === 'Y' ? 'N' : 'Y') : said
+    if (said === 'Y' || said === 'N') return c.negated ? (said === 'Y' ? 'N' : 'Y') : said
+    return notPlain(v, kind, binary.has(c.index)) ? doubt(c, v, plan) : 'U'
   }
   const insurerSlots = out.map((c) => c.startsWith('insurer:'))
 
@@ -1138,23 +1173,23 @@ export function buildList(rows: string[][], headerRow: number, columns: Column[]
         }
         case 'insuranceList': {
           for (const item of insuranceNames(v)) {
-            const { name: n, mark: said, note } = planEntry(item)
+            const { name: n, mark: said, note } = entry(item)
             if (NOT_A_PLAN.test(words(n)) || !planOf(n)) {
               notes.push(`The insurance cell says “${item.slice(0, 40)}”, which names no plan; it was left out.`)
               continue
             }
             if (note) notes.push(note)
-            if (said === 'U') unsure(item)
-            // A column the person chose to read as plans NOT taken: a plain name there is not taken; one with a
-            // qualifier of its own ("No Medicaid" under "Not accepted") is unknown.
-            const answer = c.negated ? (said === 'Y' ? 'N' : 'U') : said
-            if (c.negated && said !== 'Y') notes.push(`The cell “${item.slice(0, 40)}” says no in a column of plans not taken, so ${n} is left unknown.`)
+            // A column the person chose to read as plans NOT taken: a plain name there is not taken. An entry that is
+            // not a plain name ("Aetna inactive", "No Medicaid" under "Not accepted") is asked in the review.
+            const plain = c.negated ? (said === 'Y' ? 'N' : 'U') : said
+            const answer = plain === 'U' ? doubt(c, item, n.slice(0, MAX_INSURER_NAME)) : plain
             mark(insurerAt(n.slice(0, MAX_INSURER_NAME)), answer)
           }
           break
         }
         case 'insurer': {
-          mark(insurerAt(planHeading(withoutNegation(c.header.trim().replace(/^insurer\s*:\s*/i, ''))).slice(0, MAX_INSURER_NAME)), answerOf(c, v, 'insurer'))
+          const plan = planHeading(withoutNegation(c.header.trim().replace(/^insurer\s*:\s*/i, ''))).slice(0, MAX_INSURER_NAME)
+          mark(insurerAt(plan), answerOf(c, v, 'insurer', plan))
           break
         }
         case 'nameOrDoctor':
@@ -1198,7 +1233,7 @@ export function buildList(rows: string[][], headerRow: number, columns: Column[]
     built.fileRows.push(fileRow)
     for (const reason of new Set(notes)) built.notes.push({ row: fileRow, reason })
   })
-  built.unclear = [...unclear.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([text, count]) => ({ text, count }))
+  built.doubtful = [...doubts.values()].sort((a, b) => b.count - a.count || a.column.localeCompare(b.column) || a.text.localeCompare(b.text))
   built.hasState = states.size > 0
   built.commonState = [...states.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? ''
   // A field a split column could fill but never did (no fax in any phone cell) is not sent. Insurance columns stay:
@@ -1255,7 +1290,7 @@ export function leftOutCsv(rows: string[][], columns: Column[], leftOut: Note[],
 /** The sample spreadsheet: invented offices, 555 numbers, laid out the way clinics keep theirs. */
 export const SAMPLE_ROWS: string[][] = [
   ['Office Name', 'Specialty', 'Address', 'City', 'State', 'ZIP', 'Phone', 'Fax', 'Accepting New Patients',
-    'Sees Children', 'Spanish Spoken', 'Website', 'Example Health Plan'],
+    'Sees Children', 'Spanish Spoken', 'Website', 'Medicaid'],
   ['Harborview Cardiology Example', 'Cardiology', '100 Example Way, Suite 2', 'Providence', 'RI', '02903',
     '401-555-0101', '401-555-0102', 'Yes', 'No', 'Yes', 'harborview-cardiology.example', 'Y'],
   ['Bayside Dermatology Example', 'Dermatology', '22 Sample Street', 'Warwick', 'RI', '02886', '(401) 555-0103',

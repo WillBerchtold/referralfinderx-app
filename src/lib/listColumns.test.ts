@@ -4,7 +4,7 @@ import { resolve } from 'node:path'
 import { DecompressionStream, ReadableStream } from 'node:stream/web'
 import { readWorkbook } from './spreadsheet'
 import {
-  MAX_LISTED_PLANS, MAX_ROWS, NOTES_REASON, buildList, csvCell, findHeader, guessField, insuranceNames, insurerMark, leftOutCsv, phoneNumbers,
+  MAX_LISTED_PLANS, MAX_ROWS, NOTES_REASON, buildList, csvCell, findHeader, guessField, insuranceNames, insurerMark, insurerWords, leftOutCsv, phoneNumbers,
   readColumns, rowWords, sampleCsv, splitAddress, splitTownState, zipText, type Column,
 } from './listColumns'
 import { readCsv } from './spreadsheet'
@@ -27,9 +27,11 @@ describe('the columns of a messy spreadsheet', () => {
     expect(Object.fromEntries(cols.map((c) => [c.header, c.field]))).toEqual({
       'Practice Name': 'name', Specialty: 'specialty', 'Street Address': 'street', Suite: 'street2',
       'City, State': 'townState', Zip: 'postal', 'Phone / Fax': 'phoneFax', 'Accepting New Pts?': 'newPatients',
-      'Peds?': 'children', Spanish: 'spanish', Website: 'website', 'Example Health Plan': 'insurer',
-      'Harbor Example Plan': 'insurer', Notes: 'skip',
+      'Peds?': 'children', Spanish: 'spanish', Website: 'website', 'Example Health Plan': 'skip',
+      'Harbor Example Plan': 'skip', Notes: 'skip',
     })
+    // Plans of the clinic's own, by headings the standard list does not know: asked, nothing chosen.
+    expect(cols.filter((c) => c.doubt).map((c) => c.header)).toEqual(['Example Health Plan', 'Harbor Example Plan'])
     const notes = cols.find((c) => c.header === 'Notes')!
     expect(notes.locked).toBe(NOTES_REASON)
     expect(cols[0].samples).toEqual(['Harborview Cardiology Example', 'Bayside Dermatology Example', 'Mill River Eye Example'])
@@ -39,7 +41,9 @@ describe('the columns of a messy spreadsheet', () => {
     const sheet = await messySheet()
     const rows = sheet.rows
     const header = findHeader(rows)
-    const list = buildList(rows, header, readColumns(rows, header), sheet.rowNumbers)
+    // The person answers the two plan columns: a Y is that plan taken.
+    const cols = readColumns(rows, header).map((c) => (c.doubt ? { ...c, field: 'insurer' as const } : c))
+    const list = buildList(rows, header, cols, sheet.rowNumbers)
     expect(list.columns).toEqual(['name', 'specialty', 'street', 'town', 'state', 'postal code', 'phone', 'fax',
       'website', 'new patients', 'children', 'Spanish', 'insurer:Example Health Plan', 'insurer:Harbor Example Plan'])
     expect(list.fileRows).toEqual([5, 6, 7, 9, 10, 11, 12, 13, 14, 15])
@@ -137,8 +141,8 @@ describe('the files a person downloads', () => {
 
   it('the sample spreadsheet loads as it is: every column recognized, invented 555 numbers only', () => {
     const rows = readCsv(sampleCsv().slice(1))
-    const cols = readColumns(rows, findHeader(rows))
-    expect(cols.filter((c) => c.field === 'skip')).toEqual([])
+    const cols = readColumns(rows, findHeader(rows), { insurers: insurerWords([]) })
+    expect(cols.filter((c) => c.field === 'skip' || !c.sure)).toEqual([])
     const list = buildList(rows, 0, cols)
     expect(list.problem).toBeNull()
     expect(list.rows.every((r) => r[list.columns.indexOf('phone')].includes('-555-'))).toBe(true)
@@ -159,7 +163,7 @@ describe('An insurance column that lists plans by name', () => {
 
   it('becomes one Y column per plan named, yes on each row that names it, blank elsewhere', () => {
     const rows = [['Name', 'Insurance', 'Tufts'], ['Harbor Example', 'Aetna; medicaid', 'N'], ['Bay Example', 'Medicaid, tufts', '']]
-    const list = buildList(rows, 0, readColumns(rows, 0))
+    const list = buildList(rows, 0, readColumns(rows, 0, { insurers: insurerWords(['Tufts']) }))
     expect(list.columns).toEqual(['name', 'insurer:Tufts', 'insurer:Aetna', 'insurer:Medicaid'])
     // A name a Y/N column already has is that column: the list's yes is added to it.
     expect(list.rows).toEqual([['Harbor Example', 'N', 'Y', 'Y'], ['Bay Example', 'Y', '', 'Y']])
@@ -194,11 +198,11 @@ describe('Tags and county', () => {
 
   it('reads a Tags column, a County column, and Y/N columns headed by a known tag', () => {
     const cols = readColumns(sheet, 0, KNOWN)
-    expect(cols.map((c) => c.field)).toEqual(['name', 'town', 'state', 'county', 'tags', 'tagYN', 'tagYN', 'insurer'])
-    // Without the standard list, a Y/N column is a plan only beside one its heading names ("Harbor Example Plan");
-    // the one further along is asked about, not loaded until answered.
+    // "Harbor Example Plan" is no plan the standard list knows: asked, nothing chosen.
+    expect(cols.map((c) => c.field)).toEqual(['name', 'town', 'state', 'county', 'tags', 'tagYN', 'tagYN', 'skip'])
+    // Without the standard tags, each Y/N column is asked about, not loaded until answered.
     const bare = readColumns(sheet, 0)
-    expect(bare.map((c) => c.field).slice(5)).toEqual(['skip', 'insurer', 'insurer'])
+    expect(bare.map((c) => c.field).slice(5)).toEqual(['skip', 'skip', 'skip'])
     expect(bare[5].sure).toBe(false)
     expect(guessField('Procedures offered', ['Vasectomy; Mohs surgery'])).toBe('tags')
     expect(guessField('Keywords', ['EMG'])).toBe('tags')
@@ -206,7 +210,7 @@ describe('Tags and county', () => {
   })
 
   it('sends one tags cell per row: the Tags cell, then each Y/N heading marked yes', () => {
-    const built = buildList(sheet, 0, readColumns(sheet, 0, KNOWN))
+    const built = buildList(sheet, 0, readColumns(sheet, 0, KNOWN).map((c) => (c.doubt ? { ...c, field: 'insurer' as const } : c)))
     const at = (name: string) => built.columns.indexOf(name)
     expect(built.columns).toContain('tags')
     expect(built.columns).toContain('county')

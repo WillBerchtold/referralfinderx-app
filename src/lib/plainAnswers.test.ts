@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { insurerWords, isInsurer } from './listColumns'
 import { isBinary, notPlain, planEntry, plainAnswer, type AnswerKind } from './plainAnswers'
 
 // The cases both suites read: the server's copy is tests/data/plain-answers.json, and the same hash is in its test
 // (tests/test_list_load_negation.py). Change both copies together.
 const FIXTURE = resolve(__dirname, '../test/plain-answers.json')
-const FIXTURE_SHA256 = '3f4a87dbde57220f99253955d5d4b3fad29d5447f708760e71ba42adc3759803'
+const FIXTURE_SHA256 = '06a5535f5dfbe545c2359b69320b3dce6d3561ef4934114404174f8f3d351015'
 interface Cases {
   cells: { cell: string; kind: AnswerKind; expect: 'Y' | 'N' | 'U' | ''; binary?: boolean }[]
   headings: { heading: string; field: string | null; read: string; preselect: string }[]
@@ -30,11 +31,42 @@ describe('the closed yes or no rule', () => {
     expect(got).toBe(c.expect)
   })
 
+  // The standard list's insurers, as the screen has them.
+  const known = insurerWords(['Aetna', 'Cigna', 'Medicaid', 'BCBS', 'Tufts'])
+  const isKnown = (n: string) => isInsurer(n, known)
+
   it.each(CASES.insurance_entries.map((e) => [e.entry, e] as const))('the insurance entry %j', (_e, e) => {
-    const got = planEntry(e.entry)
+    const got = planEntry(e.entry, isKnown)
     expect(got.mark).not.toBe(OPPOSITE[e.expect] ?? '-')
     expect(got).toMatchObject({ name: e.name, mark: e.expect })
     if (e.expect === 'U') expect(got.note).toBeTruthy()
+  })
+
+  it('a plain answer with anything after it is never stored: thousands of combinations', () => {
+    const PLAIN = ['Y', 'y', 'Yes', 'YES', 'N', 'no', 'No', 'x', 'X', 'true', 'False', 'Sí', 'si', 'S', 'accepting', 'Open',
+      'closed', 'Full', 'taken', 'Not taken', 'accepted', 'declined', 'In network', 'termed', 'Kids only', 'Adults only',
+      'Spanish', '1', '0', '✓']
+    const SEPARATORS = [' - ', '-', ' – ', ' — ', ': ', ':', ', ', ',', '; ', ' (', '(', ' / ', '/', ' [', ' + ', ' & ', '. ',
+      '! ', ' -- ', '\n']
+    const WORDS = ['3 month wait', '18 and up', 'dropped 2025', 'existing patients only', 'solo ingles', 'not', 'no', 'yes',
+      'accepting', 'taken', 'kids', 'adults', 'full', 'until Feb', 'HMO', 'except Medicaid', 'N', 'Y', 'open', 'closed',
+      'pending', 'call', 'in network', '0', '1', 'only', 'ok', 'x', '18+', 'si', '?', ')']
+    let seed = 20261217
+    const next = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648 }
+    const pick = <T,>(xs: T[]) => xs[Math.floor(next() * xs.length)]
+    let tried = 0
+    for (let i = 0; i < 4000; i += 1) {
+      const n = 1 + Math.floor(next() * 3)
+      let cell = pick(PLAIN) + pick(SEPARATORS) + Array.from({ length: n }, () => pick(WORDS)).join(' ')
+      if (next() < 0.3) cell += pick([')', ']', '.', ''])
+      for (const kind of ['insurer', 'new_patients', 'pedi', 'spanish'] as AnswerKind[]) {
+        for (const binary of [false, true]) {
+          expect([cell, kind, plainAnswer(cell, kind, binary)]).toEqual([cell, kind, 'U'])
+          tried += 1
+        }
+      }
+    }
+    expect(tried).toBeGreaterThanOrEqual(4000)
   })
 
   it('a lone 0 or 1 is an answer only in a column of 0 and 1', () => {

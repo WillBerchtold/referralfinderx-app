@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { buildList, findHeader, insurerWords, readColumns, tagWords, type Column, type Field } from './listColumns'
+import { buildList, doubtKey, findHeader, insurerWords, readColumns, tagWords, type Column, type Field } from './listColumns'
 import { readCsv } from './spreadsheet'
 
 /**
@@ -21,8 +21,8 @@ const col = (rows: string[][], header: string) => readColumns(rows, 0, evidence)
 /** The columns as read, with the person's choices for some of them: a field, read the other way round or not. */
 const chose = (rows: string[][], picks: Record<string, [Field, boolean]> = {}): Column[] =>
   readColumns(rows, 0, evidence).map((c) => (picks[c.header] ? { ...c, field: picks[c.header][0], negated: picks[c.header][1] } : c))
-const sent = (rows: string[][], picks: Record<string, [Field, boolean]> = {}) => {
-  const b = buildList(rows, 0, chose(rows, picks))
+const sent = (rows: string[][], picks: Record<string, [Field, boolean]> = {}, decided = new Map<string, 'Y' | 'N'>()) => {
+  const b = buildList(rows, 0, chose(rows, picks), undefined, { decided, insurers: evidence.insurers })
   return { b, cell: (row: number, column: string) => b.rows[row][b.columns.indexOf(column)] }
 }
 
@@ -42,8 +42,7 @@ describe('the shared headings', () => {
     else if (h.read === 'not yes/no') {
       expect(YES_NO_FIELDS).not.toContain(c.field)
       expect(c.likely?.[0] && ['newPatients', 'children', 'spanish'].includes(c.likely[0])).toBeFalsy()
-    } else if (h.preselect === 'plain') expect([c.field, c.sure]).toEqual([h.field, false])
-    else {
+    } else {
       // Asked, nothing chosen: not loaded until the person says what a Y (or a plan named) means.
       expect([c.field, c.sure, c.doubt]).toEqual(['skip', false, true])
       expect(c.likely).toContain(h.field)
@@ -77,7 +76,7 @@ describe('a column read the other way round, as the person chose', () => {
     expect([cell(1, 'new patients'), cell(1, 'children')]).toEqual(['Yes', 'No'])
     expect([cell(2, 'new patients'), cell(2, 'children')]).toEqual(['', ''])
     expect([cell(3, 'new patients'), cell(3, 'children')]).toEqual(['', ''])
-    expect(b.unclear).toEqual([{ text: 'maybe', count: 1 }, { text: 'N/A', count: 1 }])
+    expect(b.doubtful.map((d) => [d.text, d.count])).toEqual([['maybe', 1], ['N/A', 1]])
   })
 })
 
@@ -87,14 +86,42 @@ describe('cells by the closed rule', () => {
       ['A Example', 'Cardiology', 'Y - 3 month wait', 'Kids only', 'Sí'],
       ['B Example', 'Allergy', 'N - full until Feb', 'Ages 0+', 'not sure'],
       ['C Example', 'Allergy', 'Closed Saturdays', '0+', 'N/A'],
-      ['D Example', 'Allergy', 'Full time', 'Adults only', 'N/A']]
+      ['D Example', 'Allergy', 'No', 'Adults only', 'N/A']]
     const { b, cell } = sent(rows)
-    expect(['new patients', 'children', 'Spanish'].map((k) => cell(0, k))).toEqual(['Yes', 'Yes', 'Yes'])
-    expect(['new patients', 'children', 'Spanish'].map((k) => cell(1, k))).toEqual(['No', '', ''])
+    expect(['new patients', 'children', 'Spanish'].map((k) => cell(0, k))).toEqual(['', 'Yes', 'Yes'])
+    expect(['new patients', 'children', 'Spanish'].map((k) => cell(1, k))).toEqual(['', '', ''])
     expect(['new patients', 'children', 'Spanish'].map((k) => cell(2, k))).toEqual(['', '', ''])
-    expect(['new patients', 'children', 'Spanish'].map((k) => cell(3, k))).toEqual(['', 'No', ''])
-    expect(b.unclear).toEqual([{ text: 'N/A', count: 2 }, { text: '0+', count: 1 }, { text: 'Ages 0+', count: 1 },
-      { text: 'Closed Saturdays', count: 1 }, { text: 'Full time', count: 1 }, { text: 'not sure', count: 1 }])
+    expect(['new patients', 'children', 'Spanish'].map((k) => cell(3, k))).toEqual(['No', 'No', ''])
+    // Each value once per column, most offices first, to be asked in the review.
+    expect(b.doubtful.map((d) => [d.column, d.text, d.count])).toEqual([['Spanish', 'N/A', 2], ['Children', '0+', 1],
+      ['Children', 'Ages 0+', 1], ['New patients', 'Closed Saturdays', 1], ['New patients', 'N - full until Feb', 1],
+      ['New patients', 'Y - 3 month wait', 1], ['Spanish', 'not sure', 1]])
+  })
+
+  it('an entry naming a known plan beside self-pay is asked as that plan, never left out as self-pay', () => {
+    const rows = [['Name', 'Specialty', 'Insurance'], ['A Example', 'Therapy', 'Self-pay & Aetna'], ['B Example', 'Therapy', 'Self-pay']]
+    const b = buildList(rows, 0, chose(rows, {}), undefined, { insurers: insurerWords(['Aetna', 'Self-pay']) })
+    expect(b.doubtful.map((d) => [d.text, d.plan])).toEqual([['Self-pay & Aetna', 'Aetna']])
+    expect(b.notes.map((n) => n.reason)).toContainEqual('The insurance cell says “Self-pay”, which names no plan; it was left out.')
+  })
+
+  it('the person answers a doubtful value once; it is sent as a plain yes or no on every row with it', () => {
+    const rows = [['Name', 'Specialty', 'New patients', 'Medicaid', 'Insurance'],
+      ['A Example', 'Cardiology', 'Y - 3 month wait', 'Y - dropped 2025', 'Aetna inactive'],
+      ['B Example', 'Allergy', 'Y - 3 month wait', 'Y', 'Aetna']]
+    const decided = new Map<string, 'Y' | 'N'>([[doubtKey(2, 'Y - 3 month wait'), 'Y'], [doubtKey(3, 'Y - dropped 2025'), 'N'],
+      [doubtKey(4, 'Aetna inactive'), 'N']])
+    const before = sent(rows, { Medicaid: ['insurer', false] })
+    expect(before.b.doubtful.map((d) => [d.text, d.field, d.plan])).toEqual([['Y - 3 month wait', 'newPatients', undefined],
+      ['Aetna inactive', 'insuranceList', 'Aetna'], ['Y - dropped 2025', 'insurer', 'Medicaid']])
+    // No new patients answer is plain yet, so the column is not sent at all.
+    expect(before.b.columns).not.toContain('new patients')
+    expect([before.cell(0, 'insurer:Medicaid'), before.cell(0, 'insurer:Aetna')]).toEqual(['U', 'U'])
+    // "Aetna inactive" is Aetna, asked: not a new plan of the clinic's own.
+    expect(before.b.columns.filter((c) => c.startsWith('insurer:'))).toEqual(['insurer:Medicaid', 'insurer:Aetna'])
+    const { cell } = sent(rows, { Medicaid: ['insurer', false] }, decided)
+    expect([cell(0, 'new patients'), cell(1, 'new patients')]).toEqual(['Yes', 'Yes'])
+    expect([cell(0, 'insurer:Medicaid'), cell(0, 'insurer:Aetna'), cell(1, 'insurer:Aetna')]).toEqual(['N', 'N', 'Y'])
   })
 
   it('a lone 0 or 1 is an answer only in a column that holds nothing but 0 and 1', () => {
@@ -103,7 +130,7 @@ describe('cells by the closed rule', () => {
     const { b, cell } = sent(rows, { Medicaid: ['insurer', false] })
     expect([cell(0, 'Spanish'), cell(1, 'Spanish')]).toEqual(['Yes', 'No'])
     expect([cell(0, 'insurer:Medicaid'), cell(1, 'insurer:Medicaid')]).toEqual(['U', 'Y'])
-    expect(b.unclear).toEqual([{ text: '1', count: 1 }])
+    expect(b.doubtful.map((d) => d.text)).toEqual(['1'])
   })
 
   it('a plan named with a plain no is not taken; one with any other qualifier is unknown with a note; never taken', () => {
@@ -114,7 +141,7 @@ describe('cells by the closed rule', () => {
     expect([cell(0, 'insurer:Aetna'), cell(0, 'insurer:Medicaid'), cell(0, 'insurer:BCBS')]).toEqual(['Y', 'N', 'U'])
     expect([cell(1, 'insurer:Medicaid'), cell(1, 'insurer:Cigna')]).toEqual(['N', 'U'])
     expect(b.notes.find((n) => n.row === 2)?.reason).toMatch(/“BCBS \(no HMO\)”, which is not a plain plan name, so BCBS is left unknown/)
-    expect(b.unclear.map((u) => u.text)).toEqual(['BCBS (no HMO)', 'Cigna - pending'])
+    expect(b.doubtful.map((u) => u.text)).toEqual(['BCBS (no HMO)', 'Cigna - pending'])
   })
 
   it('one column says taken and another not taken: unknown, and listed', () => {
@@ -164,6 +191,8 @@ describe('the Georgia list', () => {
     expect(cell(b, 'Dr. Lee Ames (example)', 'insurer:Medicaid')).toBe('N')
     expect(cell(b, 'Example Womens Health', 'insurer:Peach State')).toBe('N')
     expect(cell(b, 'Example Womens Health', 'insurer:Medicaid')).toBe('Y')
-    expect(cell(b, 'Example Womens Health', 'new patients')).toBe('No')
+    // "N - full until Feb" is not a plain no: asked in the review, unknown until answered.
+    expect(cell(b, 'Example Womens Health', 'new patients')).toBe('')
+    expect(b.doubtful.some((d) => d.text === 'N - full until Feb' && d.field === 'newPatients')).toBe(true)
   })
 })
