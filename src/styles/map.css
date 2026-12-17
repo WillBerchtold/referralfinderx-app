@@ -663,6 +663,7 @@ main:has(> .mx) > [data-notice-holder] {
 .mx.full .mx-head { display: block; padding: 19px 20px 14px; border: 0; background: none; position: relative; }
 .mx.full .mx-brand { position: relative; display: flex; align-items: center; gap: 8px; margin-bottom: 18px; font-size: 19px; font-weight: 700; letter-spacing: -.02em; }
 .mx.full .mx-brand .word { flex: 1; min-width: 0; }
+.mx.full .mx-brand .home { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; color: inherit; text-decoration: none; }
 .mx.full .mx-brand .icon { width: 32px; height: 32px; color: var(--sub); }
 .mx.full .mx-search { max-width: none; }
 .mx.full .mx-phrase { display: flex; align-items: center; gap: 9px; height: 49px; padding: 0 6px 0 13px; border-radius: 13px; border: 1px solid var(--edge); background: var(--paper); box-shadow: 0 1px 4px rgb(0 0 0 / .04); }

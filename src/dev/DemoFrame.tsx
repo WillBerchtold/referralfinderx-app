@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import './demo.css'
 import { BASE, EMBED, sitePath } from '../lib/site'
 import { useSettings } from '../lib/SettingsProvider'
+import { leavingFrame, useBackToSearch } from '../lib/backToSearch'
 import { SOURCE_URL } from '../map/MapDirectory'
 import { Icon } from '../map/Icon'
 
@@ -31,6 +32,7 @@ dropEmbedFlag()
  */
 export function DemoStrip() {
   const { pathname } = useLocation()
+  const back = useBackToSearch()
   const [open, setOpen] = useState(false)
   const strip = useRef<HTMLDivElement>(null)
   const box = useRef<HTMLDivElement>(null)
@@ -65,7 +67,7 @@ export function DemoStrip() {
       <p className="demo-warning"><strong>{DEMO_WARNING}</strong></p>
       <span className="demo-links">
         <button type="button" ref={button} aria-expanded={open} aria-controls="demo-about" onClick={() => setOpen(!open)}>About this map</button>
-        {pathname !== '/' && <Link to="/">Back to the map</Link>}
+        {pathname !== '/' && <Link to="/" onClick={back}>Back to the map</Link>}
       </span>
       {open && <div className="demo-about" id="demo-about" role="dialog" aria-label="About this map">
         <p>Every office, phone and fax number here is invented. The streets and places are real, from OpenStreetMap.</p>
@@ -99,6 +101,7 @@ export function EmbedOnlyMap() {
       lastMap.current = pathname + search + hash
       return
     }
+    leavingFrame(sitePath(pathname))
     try {
       window.top!.location.assign(sitePath(pathname) + search + hash)
     } catch {

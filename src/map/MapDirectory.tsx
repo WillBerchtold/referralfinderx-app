@@ -18,6 +18,7 @@ import { Icon } from './Icon'
 import MapStage from './MapStage'
 import { CAPPED_RINGS, MIDDLE_NOTE, NOT_ON_MAP, WIDE_NOTE, cappedLine, unplacedLine } from './words'
 import { OfficeCard, Status, SuitePicker, Telephone } from './OfficeCard'
+import { BASE, DEMO } from '../lib/site'
 import type { Scene } from './Overlay'
 import type { MapPins } from './useMapPins'
 import type { ViewBounds } from './view'
@@ -57,14 +58,16 @@ const CHIP_ICON = { specialty: 'heart', location: 'pin', insurance: 'shield', ra
 
 /**
  * The full map page's brand line: the mark and name and the theme switch.
+ * Under a path of a larger site, the mark and name lead to that site's home.
  * What the data is, is said by the demo's strip above every page
  * (src/dev/DemoFrame.tsx).
  */
 function Brand({ theme }: { theme: ThemeKey }) {
   const { update } = useSettings()
   return <div className="mx-brand">
-    <RfxMark size={30} />
-    <span className="word">{APP_NAME}</span>
+    {DEMO && BASE
+      ? <a className="home" href="/"><RfxMark size={30} /><span className="word">{APP_NAME}</span></a>
+      : <><RfxMark size={30} /><span className="word">{APP_NAME}</span></>}
     <button className="icon" aria-label={theme === 'dark' ? 'Light mode' : 'Dark mode'} title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
       onClick={() => update({ appearance: theme === 'dark' ? 'light' : 'dark' })}><Icon name={theme === 'dark' ? 'sun' : 'moon'} /></button>
   </div>

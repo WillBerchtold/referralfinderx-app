@@ -4,6 +4,7 @@ import { stalenessOf } from '../lib/staleness'
 import { type Candidate, formatted, intake, street, taking } from './directory'
 import { Icon } from './Icon'
 import { telHref } from '../lib/site'
+import { FROM_SEARCH } from '../lib/backToSearch'
 
 export function Telephone({ number, tabIndex }: { number: string; tabIndex?: number }) {
   if (!number.replace(/\D/g, '')) return <>Unknown</>
@@ -59,7 +60,7 @@ export function OfficeCard({ row, from, onStreet, zoomed }: {
     <div className="fact"><span>New patients</span><Status row={row} /></div>
     <div className="fact"><span>Plans</span>{plans.join(' · ') || 'None confirmed'}</div>
     <p className="checked">{check.intent === 'accepted' && <Icon name="check" size={15} />}Office record · {check.label}</p>
-    <Link className="mx-record" to={'/offices/' + office.id}>Open office <Icon name="right" size={15} /></Link>
+    <Link className="mx-record" to={'/offices/' + office.id} state={FROM_SEARCH}>Open office <Icon name="right" size={15} /></Link>
   </div>
 }
 

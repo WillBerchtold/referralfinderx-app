@@ -33,8 +33,10 @@ export function telHref(phone: string | null | undefined): string {
 }
 
 /**
- * The demo inside another page of the same site (`?embed=1` when it opens):
+ * The demo inside another page of the same site (in a frame, or `?embed=1` when it opens; a browser going back may
+ * reopen the frame at its last address, without the flag):
  * the map page alone, scrolled past with the page (cooperative gestures), in
  * the page's own look. Read once, when the app starts.
  */
-export const EMBED = DEMO && typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('embed') === '1'
+export const EMBED = DEMO && typeof window !== 'undefined'
+  && (window.self !== window.top || new URLSearchParams(window.location.search).get('embed') === '1')

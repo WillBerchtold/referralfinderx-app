@@ -2,6 +2,7 @@ import { Link, useParams } from 'react-router-dom'
 import Icon from '../ui/Icon'
 import EmptyState from '../ui/EmptyState'
 import OfficeDetailPanel from './OfficeDetailPanel'
+import { useBackToSearch } from '../lib/backToSearch'
 
 /**
  * An office on its own page (`/offices/:id`): the shipped `.page` column, a
@@ -16,6 +17,7 @@ import OfficeDetailPanel from './OfficeDetailPanel'
 export default function OfficeDetail() {
   const { id } = useParams<{ id: string }>()
   const officeId = Number(id)
+  const back = useBackToSearch()
   // `Number(id)` is NaN for a non-numeric param, which used to be passed
   // straight to the panel and became a request for /offices/NaN.
   const valid = Number.isInteger(officeId) && officeId > 0
@@ -24,6 +26,7 @@ export default function OfficeDetail() {
     <div className="page">
       <Link
         to="/"
+        onClick={back}
         className="focus-inset -ml-1 inline-flex w-fit items-center gap-1.5 rounded-[var(--ds-radius-s)] px-1
           text-[length:var(--fs-14)] font-semibold text-[var(--ds-color-accent)]
           max-[47.5rem]:-my-3 max-[47.5rem]:min-h-[var(--ds-size-touch)]"
