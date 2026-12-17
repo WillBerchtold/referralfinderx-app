@@ -4,6 +4,8 @@ ReferralFinderX is a directory of medical offices for the referral teams at clin
 
 This repository is the web app: the screens people use in the browser.
 
+**To set ReferralFinderX up for your clinic, start with [Set up ReferralFinderX for your clinic](https://github.com/WillBerchtold/referralfinderx-server/blob/main/docs/set-up-your-clinic.md)** in the server's repository: one page and one command, `./setup install`, that builds this app and the server together on a Linux server with Docker.
+
 ![The office search, showing invented sample offices](docs/screens/directory.png)
 
 *Every office, person, phone number and address in the screenshot and the sample data is invented.*
@@ -80,7 +82,8 @@ This code is shared as it is, as an example that a team can pick up and run on i
 
 ## More
 
-- [docs/hosting.md](docs/hosting.md): running it for your own team, every build setting, and what your organization must decide
+- [Set up ReferralFinderX for your clinic](https://github.com/WillBerchtold/referralfinderx-server/blob/main/docs/set-up-your-clinic.md): the one-command setup, in the server's repository
+- [docs/hosting.md](docs/hosting.md): running it for your own team by hand, every build setting, and what your organization must decide
 - [docs/architecture.md](docs/architecture.md): how the code is laid out
 - [docs/security-headers.md](docs/security-headers.md): the security headers the build writes
 - [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)

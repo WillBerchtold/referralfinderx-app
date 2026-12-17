@@ -1,6 +1,6 @@
 # Security headers
 
-`npm run build` ends by writing `dist/_headers`, the security headers for the built app. Cloudflare Pages, Cloudflare Workers static assets and Netlify read this file as it is. On another host, copy the same headers into its config.
+`npm run build` ends by writing `dist/_headers`, the security headers for the built app. Cloudflare Pages, Cloudflare Workers static assets and Netlify read this file as it is. On another host, copy the same headers into its config. The Docker image (`deploy/docker/Dockerfile`) does that for Caddy: `scripts/headers-to-caddy.mjs` turns the file into a Caddy snippet at build time, so the served headers are the ones the build wrote.
 
 The script is `scripts/security-headers.mjs`. It reads the hosts from the variables the app is built with, so the policy always matches the bundle.
 

@@ -1,6 +1,8 @@
 # Running ReferralFinderX for your own team
 
-This page is for a team that wants to run the app itself. Nobody runs a hosted copy for you, and there is no support contract. Read the whole page before you put real users on it.
+This page is for a team that wants to run the app itself and put the pieces together by hand. Nobody runs a hosted copy for you, and there is no support contract. Read the whole page before you put real users on it.
+
+The one-command setup in the server's repository ([Set up ReferralFinderX for your clinic](https://github.com/WillBerchtold/referralfinderx-server/blob/main/docs/set-up-your-clinic.md)) builds this app with `deploy/docker/Dockerfile`, serves it with the server behind one web server that gets its own HTTPS certificate, and makes the settings below for you.
 
 ## The pieces
 
