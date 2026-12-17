@@ -62,9 +62,8 @@ describe('layout', () => {
       .markers.map(m => [m.key, m.kind]).sort()
     // List order: A keeps its badge.
     expect(kinds({})).toEqual([[1, 'badge'], [2, 'dot']])
-    // Hovered or focused beats list order; the open office beats both.
-    expect(kinds({ hot: 2 })).toEqual([[1, 'dot'], [2, 'badge']])
-    expect(kinds({ hot: 1, selected: 2 })).toEqual([[1, 'dot'], [2, 'badge']])
+    // The open office beats list order. Pointing at one changes nothing (Overlay.test.tsx).
+    expect(kinds({ selected: 2 })).toEqual([[1, 'dot'], [2, 'badge']])
   })
 
   it('lets badges overlap a little before one becomes a dot, the nearer one on top (rule 4)', () => {

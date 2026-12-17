@@ -429,7 +429,28 @@ main:has(> .mx) > [data-notice-holder] {
   white-space: normal;
   animation: mx-fade 140ms ease-out;
 }
-.mx .mx-pop[data-below] { transform: translate(-50%, 0); }
+.mx .mx-pop[data-below], .mx .mx-peek[data-below] { transform: translate(-50%, 0); }
+/* The card beside the marker the mouse is on. The mouse passes through it, so it can never take the mouse off its marker. */
+.mx .mx-peek {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  display: grid;
+  gap: 3px;
+  width: max-content;
+  min-width: 200px;
+  max-width: min(300px, calc(100% - 20px));
+  padding: 11px 13px;
+  pointer-events: none;
+  white-space: normal;
+  font-size: var(--fs-13);
+  line-height: 1.35;
+  color: var(--sub);
+}
+.mx .mx-peek b { font-size: var(--fs-15); line-height: 1.25; color: var(--ink); }
+.mx .mx-peek .line { display: flex; justify-content: space-between; gap: 16px; margin-top: 4px; }
+.mx .mx-peek em { font-style: normal; font-weight: 600; }
+.mx .mx-peek em[data-taking] { color: var(--strong); }
+.mx .mx-peek strong { color: var(--ink); }
 .mx .mx-pop p { padding: 4px 8px 6px; font-size: var(--fs-12); color: var(--sub); }
 .mx .mx-pop button { width: 100%; justify-content: flex-start; text-align: left; gap: 9px; padding: 7px 8px; border-radius: var(--ds-radius-m); }
 .mx .mx-pop button:hover { background: var(--faint); }
