@@ -17,7 +17,6 @@ Object.assign(globalThis, { DecompressionStream, ReadableStream })
 
 const h = vi.hoisted(() => ({
   listImportState: vi.fn(), previewList: vi.fn(), applyList: vi.fn(), listInsurancePlans: vi.fn(), listInsurers: vi.fn(),
-  listStandardList: vi.fn(),
 }))
 vi.mock('../../lib/api', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../lib/api')>()
@@ -37,13 +36,9 @@ const result = (over: Partial<ListLoadResult> = {}): ListLoadResult => ({
 })
 
 beforeEach(() => {
-  h.listImportState.mockResolvedValue({ offices: 0, can_load: true, towns_loaded: true, states: ['RI'] })
+  h.listImportState.mockResolvedValue({ offices: 0, can_load: true, towns_loaded: true, states: ['RI'], tags: ['Sleep Study', 'Mohs Surgery'] })
   h.listInsurancePlans.mockResolvedValue([{ id: 7, name: 'Example Health Plan', sort_order: 0, insurer: 'Example Health', line: 'commercial', ref_id: null, hidden: false, from_list: false }])
   h.listInsurers.mockResolvedValue([])
-  h.listStandardList.mockResolvedValue([
-    { key: 'cardiology', name: 'Cardiology', kind: 'specialty', abbreviation: '', on_list: false },
-    { key: 'sleep-study', name: 'Sleep Study', kind: 'test', abbreviation: '', on_list: false },
-  ])
   h.previewList.mockResolvedValue(result())
   h.applyList.mockResolvedValue(result({ added: 2, applied: true, snapshot_id: 's1' }))
 })
@@ -72,7 +67,6 @@ async function chooseFile(content: BlobPart, name: string) {
   render(<MemoryRouter><SpreadsheetTab /></MemoryRouter>)
   const button = await screen.findByRole('button', { name: 'Choose a spreadsheet' })
   // The standard tags arrive with the screen, before a person picks a file.
-  await waitFor(() => expect(h.listStandardList).toHaveBeenCalled())
   await act(async () => { await Promise.resolve() })
   const input = document.querySelector('input[type="file"]') as HTMLInputElement
   expect(button).toBeInTheDocument()

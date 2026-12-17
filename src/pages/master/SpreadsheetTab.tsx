@@ -207,14 +207,11 @@ export default function SpreadsheetTab() {
         setInfo(got)
         // A clinic whose towns are all in one state: that state is the likely answer for a sheet with none.
         if (got.states.length === 1) setStateChoice((s) => s || got.states[0])
+        // The standard tags, so a Y/N column headed by one ("Sleep Study") is read as that tag, not as a plan.
+        setKnownTags(tagWords(got.tags ?? []))
       })
       .catch((e) => setInfoError(e instanceof Error ? e.message : 'Could not load. Try again.'))
     api.listInsurancePlans().then((p) => setPlans(p as StandardPlan[])).catch(() => setPlans([]))
-    // The standard tags, so a Y/N column headed by one ("Sleep Study") is read as that tag, not as a plan.
-    Promise.resolve().then(() => api.listStandardList())
-      .then((rows) => setKnownTags(tagWords(rows.filter((r) => r.kind !== 'specialty')
-        .flatMap((r) => [r.name, ...(r.abbreviation ? [r.abbreviation] : []), ...(r.also ?? [])]))))
-      .catch(() => setKnownTags(new Set()))
   }, [])
 
   // Each step's heading takes focus, so a keyboard or screen-reader user starts at the top of the new step.

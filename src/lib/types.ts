@@ -1604,6 +1604,8 @@ export interface ListImportState {
   towns_loaded: boolean
   /** The states of the clinic's towns, two letters each. */
   states: string[]
+  /** The standard tag names, so a yes/no column headed by one is read as that tag. Absent from an older API. */
+  tags?: string[]
 }
 
 /** What is sent to preview or load a spreadsheet: only the chosen columns, under the list's own names. */
