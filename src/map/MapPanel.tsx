@@ -82,7 +82,8 @@ export default function MapPanel(props: MapPanelProps) {
         touchPitch: false,
         maxPitch: 0,
         maxZoom: 18,
-        renderWorldCopies: false,
+        // The world goes round, so Alaska can stand in the middle of the map.
+        renderWorldCopies: true,
       })
       shownTheme.current = now.theme
       fitted.current = first ? now.fitKey : ''

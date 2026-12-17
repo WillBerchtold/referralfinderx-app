@@ -130,6 +130,17 @@ describe('directory interactions', () => {
     expect(screen.queryByRole('heading', { name: list[1].provider_name })).toBeNull()
   })
 
+  it('a new answer keeps the card of an office it holds, and closes one it does not', async () => {
+    const at = (key: string, held: typeof list) => <MemoryRouter initialEntries={['/#card=' + list[1].id]}>
+      <MapDirectory {...model} offices={held} pins={{ ...model.pins, key }} /><Where /></MemoryRouter>
+    const { rerender } = render(at('one', list))
+    await screen.findByText('Origin')
+    rerender(at('two', list.slice(1)))
+    expect(screen.getByRole('heading', { name: list[1].provider_name })).toBeVisible()
+    rerender(at('three', list.slice(0, 1)))
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent(/^$/))
+  })
+
   it('keeps letters through a sort, area filter and removal', async () => {
     await mount()
     const initial = letters()

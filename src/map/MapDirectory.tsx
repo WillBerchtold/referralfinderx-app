@@ -212,12 +212,13 @@ export default function MapDirectory(props: Props) {
     setLastKey(pins.key)
     setZoomed(false)
   }
-  // A new answer closes the card, except the first one: a reload with a card
-  // in the address opens it once its office arrives.
+  // A new answer without the card's office closes the card, except the first
+  // one: a reload with a card in the address opens it once its office arrives.
+  // An office picked by name opens with its own town's answer, and stays open.
   const answered = useRef('')
   useEffect(() => {
     if (!lastKey) return
-    if (answered.current && answered.current !== lastKey && selection.length) setSelection([])
+    if (answered.current && answered.current !== lastKey && selection.length && !selection.every(id => offices.some(o => o.id === id))) setSelection([])
     answered.current = lastKey
   })
   if (lastTown !== town) {
