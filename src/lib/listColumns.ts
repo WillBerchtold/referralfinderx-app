@@ -14,8 +14,9 @@ import { detectSensitive } from './sensitiveData'
 
 export const MAX_ROWS = 5000
 export const MAX_CELL = 200
-/** A tags cell holds several names. */
-export const MAX_TAGS_CELL = 1000
+/** A tags cell holds several names. They are kept with the subspecialty in one text, the one the office editor
+ *  saves, so the cap is the editor's. */
+export const MAX_TAGS_CELL = 400
 export const MAX_INSURER_NAME = 120
 /** The API's request limit, less room for the rest of the body. */
 export const MAX_BODY_BYTES = 1_000_000 - 20_000
@@ -54,7 +55,7 @@ export const FIELD_LABEL: Record<Field, string> = {
 export const FIELD_ORDER = Object.keys(FIELD_LABEL) as Field[]
 
 /** Fields a spreadsheet can fill once; `skip` and `insurer` can be chosen for any number of columns. */
-export const MANY: ReadonlySet<Field> = new Set(['skip', 'insurer', 'tagYN'])
+export const MANY: ReadonlySet<Field> = new Set(['skip', 'insurer', 'tagYN', 'insuranceList'])
 
 export const NOTES_REASON = 'Notes are never loaded: they can hold patient information.'
 
@@ -66,42 +67,72 @@ export function isNotesColumn(header: string): boolean {
   return NOTES_WORDS.test((header ?? '').replace(NOT_NOTES, ' '))
 }
 
-const words = (s: string) => (s.toLowerCase().normalize('NFKD').match(/[a-z0-9]+/g) ?? []).join(' ')
+/** A text's plain words: lower case, accents set aside ("Español" is "espanol"), punctuation and underscores as
+ *  spaces ("ADDR_LINE_1" is "addr line 1"). */
+export const words = (s: string) =>
+  (s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').match(/[a-z0-9]+/g) ?? []).join(' ')
 
-/** Header spellings, by their words (case, spacing and punctuation do not matter). */
-const ALIASES: Record<string, Field> = {}
-const alias = (field: Field, ...names: string[]) => names.forEach((n) => (ALIASES[words(n)] = field))
+/** Header spellings, by their words (case, spacing and punctuation do not matter). A Map, so a heading such as
+ *  "constructor" or "__proto__" is only ever a heading. */
+const ALIASES = new Map<string, Field>()
+const alias = (field: Field, ...names: string[]) => names.forEach((n) => ALIASES.set(words(n), field))
 alias('name', 'name', 'office', 'office name', 'practice', 'practice name', 'provider', 'provider name', 'clinic',
   'clinic name', 'facility', 'facility name', 'organization', 'organization name', 'group', 'group name',
   'referral office', 'specialist', 'specialist name', 'doctor', 'physician', 'site', 'site name', 'location name',
-  'business name', 'vendor', 'agency')
+  'business name', 'vendor', 'agency', 'referral to', 'refer to', 'referring to', 'practice nm', 'prov name',
+  'office nm', 'name of practice', 'name of office', 'specialist office', 'referral provider', 'referral site',
+  'nombre', 'nombre de la oficina', 'consultorio', 'dept name', 'department name', 'clinic site', 'practice location')
 alias('specialty', 'specialty', 'speciality', 'specialties', 'specialty type', 'department', 'dept', 'service',
-  'services', 'type', 'provider type', 'office type', 'category', 'specialty area')
-alias('subspecialty', 'subspecialty', 'sub specialty', 'subspecialties', 'focus', 'sub type', 'subtype')
+  'type', 'provider type', 'office type', 'category', 'specialty area', 'spec', 'spclty', 'specialty desc',
+  'specialty description', 'dept specialty', 'type of practice', 'practice type', 'kind of doctor', 'field',
+  'especialidad', 'service line', 'referral type', 'specialty name')
+alias('subspecialty', 'subspecialty', 'sub specialty', 'subspecialties', 'focus', 'sub type', 'subtype',
+  'secondary specialty', 'area of focus', 'clinical focus')
 alias('tags', 'tags', 'tag', 'keywords', 'key words', 'procedures', 'procedures offered', 'conditions',
-  'conditions treated', 'tests', 'tests offered', 'services offered', 'special services', 'other services')
-alias('county', 'county', 'county name', 'parish', 'borough')
-alias('town', 'town', 'city', 'municipality', 'city town', 'town city', 'locality')
-alias('state', 'state', 'st', 'state code', 'province', 'state province')
-alias('townState', 'city state', 'town state', 'city st', 'city and state', 'town and state', 'location')
-alias('address', 'full address', 'complete address', 'mailing address', 'office address', 'physical address')
+  'conditions treated', 'tests', 'tests offered', 'services offered', 'special services', 'other services',
+  'services', 'services provided', 'what they do', 'treats', 'offers', 'procedures done', 'servicios')
+alias('county', 'county', 'county name', 'parish', 'borough', 'cnty', 'county nm')
+alias('town', 'town', 'city', 'municipality', 'city town', 'town city', 'locality', 'city name', 'town name',
+  'ciudad', 'pueblo', 'village')
+alias('state', 'state', 'st', 'state code', 'province', 'state province', 'state abbr', 'state abbreviation',
+  'state c', 'estado', 'st abbr')
+alias('townState', 'city state', 'town state', 'city st', 'city and state', 'town and state', 'location', 'locations',
+  'office location', 'where', 'area', 'city state zip', 'town state zip', 'city st zip', 'csz')
+alias('address', 'full address', 'complete address', 'mailing address', 'office address', 'physical address',
+  'location address', 'practice address', 'full addr', 'direccion')
 alias('street', 'address', 'street', 'street address', 'address 1', 'address1', 'address line 1', 'addr',
-  'street 1', 'street1', 'address line1')
+  'street 1', 'street1', 'address line1', 'addr line 1', 'addr1', 'addr 1', 'add1', 'add 1', 'street addr',
+  'address line one', 'address 1st line')
 alias('street2', 'address 2', 'address2', 'address line 2', 'suite', 'unit', 'ste', 'street 2', 'floor',
-  'suite unit', 'address line2')
-alias('postal', 'zip', 'zip code', 'zipcode', 'postal code', 'postcode', 'zip 4', 'postal')
+  'suite unit', 'address line2', 'addr line 2', 'addr2', 'addr 2', 'add2', 'suite number', 'suite no', 'room',
+  'building', 'bldg')
+alias('postal', 'zip', 'zip code', 'zipcode', 'postal code', 'postcode', 'zip 4', 'postal', 'zip cd', 'zip5',
+  'zip 5', 'codigo postal')
 alias('phone', 'phone', 'phone number', 'telephone', 'telephone number', 'tel', 'main phone', 'office phone',
-  'phone no', 'ph', 'contact number', 'main number', 'number', 'scheduling phone', 'appointment phone', 'phone 1')
-alias('fax', 'fax', 'fax number', 'fax no', 'referral fax', 'office fax', 'fax 1', 'main fax')
+  'phone no', 'ph', 'contact number', 'main number', 'number', 'scheduling phone', 'appointment phone', 'phone 1',
+  'phone num', 'phone nbr', 'tel no', 'tel number', 'phone 1st', 'scheduling', 'appt line', 'appointment line',
+  'referral phone', 'office number', 'telefono', 'phone num 1', 'primary phone', 'work phone', 'call')
+alias('fax', 'fax', 'fax number', 'fax no', 'referral fax', 'office fax', 'fax 1', 'main fax', 'fax num', 'fax nbr',
+  'fax line', 'referrals fax', 'fax for referrals', 'fax referrals to', 'fx')
 alias('phoneFax', 'phone fax', 'phone and fax', 'phone fax number', 'phone fax numbers', 'contact', 'contact info',
-  'phone numbers', 'numbers', 'tel fax')
-alias('website', 'website', 'web site', 'url', 'web', 'homepage', 'home page', 'web address', 'site url')
+  'phone numbers', 'numbers', 'tel fax', 'telephone fax', 'ph fax', 'phone fx', 'contact numbers', 'contact information')
+alias('website', 'website', 'web site', 'url', 'web', 'homepage', 'home page', 'web address', 'site url', 'www',
+  'web page', 'webpage', 'link', 'online', 'pagina web', 'sitio web')
 alias('newPatients', 'new patients', 'accepting new patients', 'taking new patients', 'accepting', 'new pts',
-  'accepts new patients', 'new patient', 'accepting patients', 'open to new patients', 'np')
+  'accepts new patients', 'new patient', 'accepting patients', 'open to new patients', 'np', 'accepting new pts',
+  'new pts y n', 'accepting new pt yn', 'accepting new pt', 'open panel', 'panel open', 'panel status',
+  'taking new', 'new pt', 'nuevos pacientes', 'accepting np')
 alias('children', 'children', 'pediatric', 'pediatrics', 'pedi', 'peds', 'sees children', 'kids', 'treats children',
-  'sees kids', 'children seen', 'accepts children')
+  'sees kids', 'children seen', 'accepts children', 'pediatric patients', 'sees peds', 'peds ok', 'ninos',
+  'age range', 'ages', 'ages seen', 'pedi yn')
 alias('spanish', 'spanish', 'spanish spoken', 'speaks spanish', 'habla espanol', 'spanish speaking',
-  'spanish speaker', 'se habla espanol')
+  'spanish speaker', 'se habla espanol', 'espanol', 'spanish staff', 'spanish yn', 'bilingual spanish',
+  'spanish interpreter', 'interpreter spanish')
+alias('insuranceList', 'insurance', 'insurances', 'insurance accepted', 'insurances accepted', 'ins accepted',
+  'ins', 'insurance taken', 'insurances taken', 'plans', 'plans accepted', 'accepted plans', 'payers',
+  'payers accepted', 'accepted insurance', 'carriers', 'insurance plans', 'ins plans', 'networks', 'in network',
+  'in network with', 'participating plans', 'seguros', 'aseguranzas', 'insurance list', 'payer list',
+  'health plans', 'health plans accepted', 'contracted plans', 'ins taken')
 
 const STATE_CODES = new Set(('AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV ' +
   'NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY').split(' '))
@@ -126,8 +157,10 @@ export function stateCode(text: string): string {
 
 const YN = new Map<string, string>([
   ['y', 'Y'], ['yes', 'Y'], ['x', 'Y'], ['true', 'Y'], ['accepted', 'Y'], ['accepts', 'Y'], ['in network', 'Y'],
+  ['si', 'Y'], ['1', 'Y'],
   ['n', 'N'], ['no', 'N'], ['false', 'N'], ['declined', 'N'], ['not accepted', 'N'], ['out of network', 'N'],
-  ['u', 'U'], ['unknown', 'U'], ['?', 'U'],
+  ['0', 'N'],
+  ['u', 'U'], ['unknown', 'U'], ['?', 'U'], ['not sure', 'U'], ['pending', 'U'],
 ])
 
 /** An insurance cell as the list keeps it: Y, N, U, or '' (blank); `null` for anything else. */
@@ -140,30 +173,54 @@ export function insurerMark(cell: string): string | null {
 
 // ── The header row ──────────────────────────────────────────────────────────
 
+/** Words around a heading's subject that say nothing about it: "Takes Medicaid?", "Kids? (Y/N)", "Office Name:". */
+const QUESTION_WORDS = /^(?:(?:do|does) (?:you|we|they|it|the office) )?(?:takes?|taking|accepts?|accepting|accepted|participates? in|participating in|contracted with|in network (?:with|for)|in network|credentialed (?:with|for)|aceptan?|aceptamos) /
+const TAIL_WORDS = /\s+(?:y n|yes no|y or n|yn|accepted|in network|taken|ok|flag|ind|indicator)$/
+
+/** An insurance heading without the words around the plan's name ("Takes Medicaid?" is "Medicaid"); the heading
+ *  itself when nothing is left. The server reads a heading the same way. */
+export function planHeading(header: string): string {
+  const text = header.replace(/\s+/g, ' ').trim()
+  const plain = text
+    .replace(/^[¿¡]?\s*(?:(?:do|does)\s+(?:you|we|they|it|the\s+office)\s+)?(?:takes?|taking|accepts?|accepting|accepted|participates?\s+in|participating\s+in|contracted\s+with|in[\s-]+network\s+(?:with|for)|in[\s-]+network|credentialed\s+(?:with|for)|aceptan?|aceptamos)\s+/i, '')
+    .replace(/(?:\s+(?:accepted|in[\s-]+network|taken)|\s*\(?\s*(?:y\s*\/\s*n|yes\s*\/\s*no)\s*\)?)?\s*[?:]*\s*$/i, '')
+    .replace(/^[\s?¿:-]+|[\s?¿:-]+$/g, '')
+  return plain || text
+}
+
 /** The field a header names by itself, or null. */
 export function fieldOfHeader(header: string): Field | null {
-  const h = header.trim()
+  const h = header.replace(/\s+/g, ' ').trim()
   if (!h || isNotesColumn(h)) return null
   if (/^insurer\s*:/i.test(h)) return 'insurer'
-  const w = words(h.replace(/#/g, ' number '))
-  return ALIASES[w] ?? ALIASES[w.replace(/ number$/, '')] ?? CONTAINS.find(([re]) => re.test(w))?.[1] ?? null
+  const w = words(h.replace(/#/g, ' number ').replace(/\//g, ' '))
+  if (!w) return null
+  const tail = w.replace(TAIL_WORDS, '')
+  return ALIASES.get(w) ?? ALIASES.get(tail) ?? ALIASES.get(w.replace(/ number$/, ''))
+    ?? ALIASES.get(w.replace(QUESTION_WORDS, '')) ?? CONTAINS.find(([re]) => re.test(w))?.[1] ?? null
 }
 
 /** A header no spelling above names, read by the words it holds ("Accepting New Pts?", "Main Office Fax"). */
 const CONTAINS: [RegExp, Field][] = [
-  [/\bnew (?:patients?|pts?)\b|\baccepting\b/, 'newPatients'],
+  [/\bnew (?:patients?|pts?|pt)\b|\baccepting (?:new|np)\b|\bopen panel\b|\bpanel (?:open|status)\b/, 'newPatients'],
   [/\bspanish\b|\bespanol\b/, 'spanish'],
-  [/\bpedi|\bchild|\bkids?\b/, 'children'],
-  [/\bphone\b.*\bfax\b|\bfax\b.*\bphone\b/, 'phoneFax'],
+  [/\bpedi|\bchild|\bkids?\b|\bninos\b/, 'children'],
+  [/\b(?:phone|tel|ph)\b.*\b(?:fax|fx)\b|\bfax\b.*\b(?:phone|tel)\b/, 'phoneFax'],
   [/\bfax\b/, 'fax'],
-  [/\bphone\b|\btelephone\b/, 'phone'],
+  [/\bphone\b|\btelephone\b|\btel\b/, 'phone'],
   [/\bzip\b|\bpostal\b/, 'postal'],
-  [/\bwebsite\b|\burl\b/, 'website'],
+  [/\bwebsite\b|\burl\b|\bweb\b/, 'website'],
+  [/\bins(?:urances?)?\b.*\b(?:accepted|taken|list)\b|\b(?:plans?|payers?|carriers?) (?:accepted|taken)\b/, 'insuranceList'],
   [/\bsub ?specialt/, 'subspecialty'],
-  [/\bspecialt/, 'specialty'],
+  [/\bspecialt|\bspclty\b/, 'specialty'],
+  [/\bservices?\b|\bprocedures?\b|\bconditions?\b/, 'tags'],
+  [/\bcity\b.*\bstate\b|\btown\b.*\bstate\b/, 'townState'],
   [/\bcity\b|\btown\b/, 'town'],
-  [/\bstreet\b|\baddress\b/, 'street'],
-  [/\b(?:practice|office|clinic|provider|facility) name\b/, 'name'],
+  [/\b(?:street|address|addr)\b.*\b(?:2|two|second)\b|\bsuite\b/, 'street2'],
+  [/\bstreet\b|\baddress\b|\baddr\b/, 'street'],
+  [/\bcounty\b/, 'county'],
+  [/\bstate\b/, 'state'],
+  [/\b(?:practice|office|clinic|provider|facility|prov|dept|department|organization|group|specialist|business|site) (?:name|nm)\b/, 'name'],
 ]
 
 /** The row (from 0) that names the columns: the one with the most recognized names among the first 20, else the
@@ -185,6 +242,65 @@ export function findHeader(rows: string[][]): number {
   return full >= 0 ? full : 0
 }
 
+/** The column a workbook of one sheet per specialty gets when no sheet has a specialty column: each row's sheet. */
+export const SHEET_SPECIALTY = 'Specialty (the sheet\'s name)'
+
+/**
+ * The shown sheets of a workbook that are lists, read as one, when they are the same kind of list (each has a name
+ * column and at least two of the first one's fields): one sheet per specialty, per region, per year. A sheet that
+ * is not a list ("Read me") is left out. Columns are joined
+ * by their names; when no sheet has a specialty column, each row's sheet name fills one. Each row keeps the sheet
+ * and row it came from. Null when the sheets are not one kind of list.
+ */
+export function allSheets(sheets: { name: string; rows: string[][]; rowNumbers?: number[]; filled: number; hidden: boolean }[]):
+  { name: string; rows: string[][]; rowNumbers: number[]; origin: { sheet: string; row: number }[]; filled: number; hidden: boolean } | null {
+  const fieldsOf = (names: string[]) => new Set(names.map(fieldOfHeader).filter((f): f is Field => f !== null))
+  const all = sheets.filter((s) => !s.hidden && s.filled > 0).map((s) => {
+    const h = findHeader(s.rows)
+    return { s, h, names: (s.rows[h] ?? []).map((x) => x.replace(/\s+/g, ' ').trim()) }
+  })
+  // A sheet of notes ("Read me") is not a list and is left out; the lists must share their fields.
+  const lists = all.filter((x) => fieldsOf(x.names).has('name') && fieldsOf(x.names).size >= 2)
+  if (lists.length < 2) return null
+  const first = fieldsOf(lists[0].names)
+  if (lists.some((x) => [...fieldsOf(x.names)].filter((k) => first.has(k)).length < 2)) return null
+  const heads = lists
+  const bySheet = !heads.some((x) => fieldsOf(x.names).has('specialty'))
+  const keys: string[] = []
+  const label = new Map<string, string>()
+  for (const x of heads) {
+    for (const h of x.names) {
+      const k = words(h)
+      if (!k || label.has(k)) continue
+      label.set(k, h)
+      keys.push(k)
+    }
+  }
+  const header = keys.map((k) => label.get(k)!)
+  if (bySheet) header.push(SHEET_SPECIALTY)
+  const rows: string[][] = [header]
+  const origin = [{ sheet: '', row: 0 }]
+  let filled = header.length
+  for (const x of heads) {
+    const to = x.names.map((h) => keys.indexOf(words(h)))
+    for (let i = x.h + 1; i < x.s.rows.length; i += 1) {
+      const r = x.s.rows[i]
+      if (!r.some((c) => c.trim())) continue
+      const out = header.map(() => '')
+      r.forEach((c, j) => {
+        if ((to[j] ?? -1) >= 0 && c.trim()) {
+          out[to[j]] = c
+          filled += 1
+        }
+      })
+      if (bySheet) out[header.length - 1] = x.s.name
+      rows.push(out)
+      origin.push({ sheet: x.s.name, row: x.s.rowNumbers?.[i] ?? i + 1 })
+    }
+  }
+  return { name: `All ${heads.length} sheets`, rows, rowNumbers: rows.map((_, i) => i + 1), origin, filled, hidden: false }
+}
+
 // ── The columns ─────────────────────────────────────────────────────────────
 
 export interface Column {
@@ -197,36 +313,90 @@ export interface Column {
   locked?: string
 }
 
-const ADDRESS = /,\s*([A-Za-z .]+?)[\s,]+([A-Za-z]{2}|[A-Za-z]+(?: [A-Za-z]+)?)\.?[\s,]+(\d{5}(?:-\d{4})?)\s*$/
-
 const share = (cells: string[], test: (c: string) => boolean) => {
   const filled = cells.filter((c) => c.trim())
   return filled.length ? filled.filter(test).length / filled.length : 0
 }
 
-/** The field a column fills: its header, then its cells for a column that holds more than its name says (an
- *  address column holding whole addresses, a town column holding "City, ST"), or an unnamed Y/N column. */
-export function guessField(header: string, cells: string[], knownTags?: ReadonlySet<string>): Field {
+/** What a column's cells show, beside its heading: the names the server knows (insurers, standard tags). */
+export interface Evidence {
+  /** The standard tag names (`tagWords`). */
+  tags?: ReadonlySet<string>
+  /** The insurer names the insurance list knows, folded (`insurerWords`). */
+  insurers?: ReadonlySet<string>
+}
+
+/** Insurer names people write that a list of plans holds, beyond the insurance list's own names. */
+const COMMON_INSURERS = ['bcbs', 'blue cross', 'blue shield', 'blue cross blue shield', 'bluecross blueshield', 'uhc',
+  'united', 'united healthcare', 'unitedhealthcare', 'tricare', 'champva', 'medicaid', 'medicare', 'medicare advantage',
+  'aetna', 'cigna', 'humana', 'anthem', 'kaiser', 'ambetter', 'molina', 'wellcare', 'caresource', 'centene',
+  'oscar', 'hmo', 'ppo', 'chip', 'va', 'workers comp', 'workers compensation', 'commercial']
+const LINE_TAIL = /\s(?:medicaid|medicare|commercial|advantage|duals?|hmo|ppo|epo|pos|plans?|choice|community plan|marketplace|exchange)$/
+
+/** The insurer names a list column's cells are compared with: the server's, and the common short forms. */
+export function insurerWords(names: readonly string[]): Set<string> {
+  return new Set([...names.map(words), ...COMMON_INSURERS].filter(Boolean))
+}
+
+function isInsurer(item: string, known: ReadonlySet<string>): boolean {
+  let w = words(item)
+  for (let i = 0; i < 3 && w; i += 1) {
+    if (known.has(w)) return true
+    const shorter = w.replace(LINE_TAIL, '')
+    if (shorter === w) break
+    w = shorter
+  }
+  return false
+}
+
+/** Cells that are lists ("EKG; stress test", "CT, MRI, Ultrasound"): their items. */
+const items = (cell: string) => cell.split(/\s*[;,|\n]\s*|\s+\/\s+/).map((x) => x.trim()).filter(Boolean)
+
+/** The share of filled cells whose items are mostly names in `known` (by `test`). */
+function mostlyKnown(cells: string[], test: (item: string) => boolean): number {
+  return share(cells, (c) => {
+    const list = items(c)
+    return list.length > 0 && list.filter(test).length / list.length >= 0.5
+  })
+}
+
+/** The field a column fills: its heading, then its cells as evidence. A list of names that are mostly insurers is a
+ *  list of insurance plans, mostly standard tags a tags list, whatever the column is called; a column of Y and N is
+ *  a plan (or a tag, when headed by one); a place column is a town, a town and state, or a whole address by what
+ *  its cells hold (each cell is split on its own either way). */
+export function guessField(header: string, cells: string[], known?: ReadonlySet<string> | Evidence): Field {
+  const evidence: Evidence = known instanceof Set ? { tags: known } : ((known as Evidence | undefined) ?? {})
   const byName = fieldOfHeader(header)
   if (header.trim() && isNotesColumn(header)) return 'skip'
-  if (byName === 'street' || byName === 'address') {
-    return share(cells, (c) => splitAddress(c) !== null) >= 0.5 ? 'address' : byName === 'address' ? 'address' : 'street'
-  }
-  if (byName === 'town' || byName === 'townState') {
-    return share(cells, (c) => splitTownState(c)?.state !== undefined && /[, ]/.test(c.trim())) >= 0.5 ? 'townState' : 'town'
+  const filled = cells.filter((c) => c.trim())
+  const marks = filled.length > 0 && filled.every((c) => { const m = insurerMark(c); return m !== null && m !== '' })
+  if (byName === 'street' || byName === 'address' || byName === 'town' || byName === 'townState') {
+    const placed = filled.map((c) => splitPlace(c)).filter((x): x is Place => x !== null)
+    const streets = placed.filter((x) => x.street && x.town).length
+    const states = placed.filter((x) => x.state).length
+    if (byName === 'street' || byName === 'address') return streets >= placed.length / 2 && placed.length ? 'address' : byName
+    return streets >= placed.length / 2 && placed.length ? 'address' : states > 0 ? 'townState' : 'town'
   }
   if (byName === 'phone') {
     return share(cells, (c) => phoneNumbers(c).length > 1 && /fax|\bf\b/i.test(c)) >= 0.3 ? 'phoneFax' : 'phone'
   }
+  if (byName === 'insuranceList' && marks) return 'insurer'
+  const insurers = evidence.insurers ? mostlyKnown(filled, (i) => isInsurer(i, evidence.insurers!)) : 0
+  const tags = evidence.tags ? mostlyKnown(filled, (i) => evidence.tags!.has(words(i))) : 0
+  const listy = share(filled, (c) => items(c).length > 1)
+  if (byName === 'specialty' && filled.length && (tags >= 0.5 && listy >= 0.3)) return 'tags'
+  if (byName === 'tags' && filled.length && insurers >= 0.6) return 'insuranceList'
   if (byName) return byName
-  const filled = cells.filter((c) => c.trim())
-  // "Insurance", "Plans accepted": a list of names in each cell ("Aetna; Medicaid"), unless it holds Y and N.
-  if (/\b(insurances?|plans?|payers?|carriers?)\b/i.test(header) && filled.length > 0
-      && !filled.every((c) => { const m = insurerMark(c); return m !== null && m !== '' })) return 'insuranceList'
-  const yesNo = filled.length > 0 && filled.every((c) => { const m = insurerMark(c); return m !== null && m !== '' })
-  // A Y/N column headed by a standard tag ("Sleep Study") marks the offices with that tag.
-  if (yesNo && knownTags?.has(words(header))) return 'tagYN'
-  if (header.trim() && header.trim().length <= MAX_INSURER_NAME && yesNo) return 'insurer'
+  if (marks) {
+    // A Y/N column headed by a standard tag ("Sleep Study") marks the offices with that tag.
+    if (evidence.tags?.has(words(header))) return 'tagYN'
+    if (header.trim() && header.trim().length <= MAX_INSURER_NAME) return 'insurer'
+    return 'skip'
+  }
+  if (filled.length && insurers >= 0.6) return 'insuranceList'
+  // "Insurance", "Plans accepted": a list of names in each cell ("Aetna; Medicaid").
+  if (/\b(insurances?|plans?|payers?|carriers?|seguros?)\b/i.test(header) && filled.length > 0) return 'insuranceList'
+  if (filled.length && tags >= 0.6) return 'tags'
   return 'skip'
 }
 
@@ -235,10 +405,30 @@ export function tagWords(names: readonly string[]): Set<string> {
   return new Set(names.map(words).filter(Boolean))
 }
 
-/** The columns of a sheet under its header row, each with its guess and samples. `knownTags` (from `tagWords`) lets
- *  a Y/N column headed by a standard tag be read as that tag. */
-export function readColumns(rows: string[][], headerRow: number, knownTags?: ReadonlySet<string>): Column[] {
-  const header = rows[headerRow] ?? []
+/** A heading that is only a line of insurance: under its insurer's group heading it takes the insurer's name. */
+const LINE_ONLY = /^(?:commercial|medicaid|medicare|medicare advantage|advantage|duals?|dual eligible|hmo|ppo|epo|pos|marketplace|exchange|chip|individual|employer|group|y n|yes no|accepted|in network|taken)$/
+
+/** Two header rows: a group above ("Aetna" over "Commercial" and "Medicare", often merged) and the names below. A
+ *  name below that is only a line takes its group's name in front ("Aetna Commercial"); a name of its own
+ *  ("Neighborhood Health" under "Medicaid plans") stays as it is. A row above that is one title across the sheet
+ *  is not a group. */
+function withGroups(rows: string[][], headerRow: number): string[] {
+  const header = (rows[headerRow] ?? []).map((h) => h.replace(/\s+/g, ' ').trim())
+  const above = headerRow > 0 ? (rows[headerRow - 1] ?? []).map((h) => h.replace(/\s+/g, ' ').trim()) : []
+  const distinct = new Set(above.filter(Boolean))
+  if (distinct.size < 2) return header
+  return header.map((h, i) => {
+    const group = above[i] ?? ''
+    if (!group || !h || words(group) === words(h)) return h || group
+    return LINE_ONLY.test(words(h)) ? `${group} ${h}` : h
+  })
+}
+
+/** The columns of a sheet under its header row, each with its guess and samples. `known` (from `tagWords` and
+ *  `insurerWords`) lets the cells be read as evidence: a Y/N column headed by a standard tag is that tag, a column
+ *  of insurer names a list of plans. */
+export function readColumns(rows: string[][], headerRow: number, known?: ReadonlySet<string> | Evidence): Column[] {
+  const header = withGroups(rows, headerRow)
   const data = rows.slice(headerRow + 1)
   const used = new Set<Field>()
   return header.map((h, index) => {
@@ -246,7 +436,7 @@ export function readColumns(rows: string[][], headerRow: number, knownTags?: Rea
     // Three different values, so a column of one town repeated still shows what else it holds.
     const samples = [...new Set(cells.map((c) => c.trim()).filter(Boolean))].slice(0, 3)
     if (h.trim() && isNotesColumn(h)) return { index, header: h.trim(), samples, field: 'skip' as Field, locked: NOTES_REASON }
-    let field = guessField(h, cells, knownTags)
+    let field = guessField(h, cells, known)
     if (!MANY.has(field) && used.has(field)) field = 'skip'
     used.add(field)
     return { index, header: h.trim() || `Column ${index + 1}`, samples, field }
@@ -255,38 +445,79 @@ export function readColumns(rows: string[][], headerRow: number, knownTags?: Rea
 
 // ── Splitting cells ─────────────────────────────────────────────────────────
 
-/** "12 Main St, Suite 4, Providence, RI 02903" -> street, town, state, ZIP; null when it cannot be split. */
-export function splitAddress(cell: string): { street: string; town: string; state: string; postal: string } | null {
+/** A place cell split: what of street, town, state and ZIP it holds ('' for each it does not). */
+export interface Place {
+  street: string
+  town: string
+  state: string
+  postal: string
+}
+
+/** A street, a suite or a box: never a town. */
+const STREETY = /^\s*(?:#?\d+[a-z]?\b|one\b|p\.?\s*o\.?\s*box\b|box\b)|\b(?:suite|ste|unit|apt|floor|bldg|building|room|rm)\b\.?\s*#?\s*\w|#\s*\d|\d/i
+
+/**
+ * One place cell, whatever its column is called, split on its own: "Miami", "Key West FL", "St Pete, FL",
+ * "Jacksonville Beach, FL 32250", "Ft. Lauderdale, Florida", "100 Sample St, Suite 4, Tampa, FL 33602". A part with a
+ * street number or a suite is never a town: "100 Sample St Tampa FL" has a street and a state but no town it can
+ * tell apart. Null for a blank cell.
+ */
+export function splitPlace(cell: string): Place | null {
   const text = cell.replace(/\s*\n\s*/g, ', ').replace(/\s+/g, ' ').trim()
-  const m = ADDRESS.exec(text)
-  if (!m) return null
-  const state = stateCode(m[2])
-  if (!state) return null
-  const head = text.slice(0, m.index).trim()
-  const parts = head.split(/\s*,\s*/)
-  const town = (m[1] ?? '').trim()
-  if (!town || !parts.length) return null
-  return { street: parts.join(', '), town, state, postal: m[3] }
+  if (!text) return null
+  const parts = text.split(/\s*,\s*/).filter(Boolean)
+  const out: Place = { street: '', town: '', state: '', postal: '' }
+  const zip = /^(.*?)[\s,]*\b(\d{5}(?:-\d{4})?)$/.exec(parts[parts.length - 1] ?? '')
+  if (zip && (parts.length > 1 || zip[1].trim())) {
+    out.postal = zip[2]
+    if (zip[1].trim()) parts[parts.length - 1] = zip[1].trim()
+    else parts.pop()
+  }
+  const last = parts[parts.length - 1] ?? ''
+  const whole = stateCode(last)
+  if (whole && (parts.length > 1 || /^[A-Z]{2}\.?$/.test(last) || out.postal)) {
+    out.state = whole
+    parts.pop()
+  } else if (last) {
+    // "Key West FL", "Fort Lauderdale Florida": a state at the end of the last part.
+    const code = /^(.*\S)\s+([A-Z]{2}|[A-Za-z]\.[A-Za-z]\.)$/.exec(last)
+    if (code && stateCode(code[2]) && (/^[A-Z]{2}$/.test(code[2]) || parts.length > 1 || out.postal)) {
+      out.state = stateCode(code[2])
+      parts[parts.length - 1] = code[1]
+    } else {
+      const lower = last.toLowerCase()
+      for (const [st, name] of Object.entries(STATE_NAMES)) {
+        const n = name.toLowerCase()
+        if (lower.endsWith(` ${n}`) && lower.length > n.length + 1) {
+          out.state = st
+          parts[parts.length - 1] = last.slice(0, last.length - n.length).trim()
+          break
+        }
+      }
+    }
+  }
+  const town = parts[parts.length - 1]
+  if (town && !STREETY.test(town)) {
+    out.town = town.replace(/[.,]+$/, '').trim()
+    parts.pop()
+  }
+  out.street = parts.join(', ')
+  return out
+}
+
+/** "12 Main St, Suite 4, Providence, RI 02903" -> street, town, state, ZIP; null when it cannot be split into all
+ *  four (`splitPlace` gives what it holds). */
+export function splitAddress(cell: string): { street: string; town: string; state: string; postal: string } | null {
+  const p = splitPlace(cell)
+  return p && p.street && p.town && p.state && p.postal ? p : null
 }
 
 /** "Providence, RI" (or "Providence RI 02903", "Providence, Rhode Island") -> town, state and ZIP; the cell as the
- *  town when it names no state. */
+ *  town when it names no state. Null when the cell is blank or holds no town (a street, a suite). */
 export function splitTownState(cell: string): { town: string; state?: string; postal?: string } | null {
-  const text = cell.replace(/\s+/g, ' ').trim()
-  if (!text) return null
-  const zip = /[\s,]+(\d{5}(?:-\d{4})?)$/.exec(text)
-  const rest = zip ? text.slice(0, zip.index) : text
-  const code = /^(.+?)[\s,]+([A-Za-z]{2})\.?$/.exec(rest)
-  if (code && stateCode(code[2])) return { town: code[1].replace(/,$/, '').trim(), state: stateCode(code[2]), postal: zip?.[1] }
-  const lower = rest.toLowerCase()
-  for (const [st, name] of Object.entries(STATE_NAMES)) {
-    const n = name.toLowerCase()
-    if (lower.endsWith(n) && /[\s,]$/.test(rest.slice(0, rest.length - n.length))) {
-      const town = rest.slice(0, rest.length - n.length).replace(/[\s,]+$/, '').trim()
-      if (town) return { town, state: st, postal: zip?.[1] }
-    }
-  }
-  return { town: text }
+  const p = splitPlace(cell)
+  if (!p || !p.town) return null
+  return { town: p.town, ...(p.state ? { state: p.state } : {}), ...(p.postal ? { postal: p.postal } : {}) }
 }
 
 const PHONE = /(?:\+?1[\s.-]*)?\(?(\d{3})\)?[\s.-]*(\d{3})[\s.-]*(\d{4})(?:\s*(?:x|ext\.?|extension)\s*(\d{1,6}))?/gi
@@ -341,12 +572,18 @@ export interface BuiltList {
   patientRows: number[]
   /** A column name that looks like it holds patient information. */
   patientColumns: string[]
-  /** Whether any chosen column gives a row its state. */
+  /** Whether any row has a state (a state column, or a place cell that names one). */
   hasState: boolean
+  /** The file rows of sent rows with a name and no state; and the state most rows give (their likely state). */
+  noState: number[]
+  commonState: string
   /** One plain sentence when the list cannot be sent at all, else null. */
   problem: string | null
   /** Cells written another way and sent in one standard form, per kind: how many, and the first as an example. */
   formats: Partial<Record<FormatKind, { count: number; from: string; to: string }>>
+  /** Insurance columns that answer one plan ("Medicaid" listed in one column and a "Takes Medicaid?" column): sent
+   *  as one, combined where they agree. */
+  combined: { plan: string; columns: string[] }[]
 }
 
 export type FormatKind = 'state' | 'phone' | 'fax' | 'postal'
@@ -380,13 +617,24 @@ export function rowWords(rows: number[]): string {
   return `rows ${shown.slice(0, -1).join(', ')} and ${shown[shown.length - 1]}`
 }
 
+/** An insurance list cell that names no plan: "All major", "Self pay only", "Varies", "?". */
+const NOT_A_PLAN = /^(?:all|all major|all major plans|all major insurances?|all plans|most|most major|most major plans|most plans|any|self pay|self pay only|selfpay|cash|cash only|cash pay|private pay|private pay only|none|no insurance|n a|na|varies|call|call to verify|call office|ask|unknown|tbd|see notes|see website|other|various)$/
+
+/** A row that is not an office. */
+export const TOTALS_ROW = 'A totals row, not an office.'
+export const HEADER_ROW = 'The column names again, not an office.'
+export const NAME_ONLY = 'Only a name: nothing else (town, phone, specialty, street) to add the office by.'
+export const PLACE_UNSPLIT = 'The location could not be split into street, town, state and ZIP.'
+const TOTALS = /^\s*(?:grand\s+)?(?:sub\s*)?(?:totals?|sum|count)(?:\s+(?:records?|rows?|offices?|providers?|practices?|count|number))?\s*:?\s*\d*\s*$/i
+
 /**
- * The list as it is sent, from the sheet's rows, its header row and the person's choices. `fileRowOf(i)` is the
- * row in the file of `rows[i]` (row 1 is the sheet's first).
+ * The list as it is sent, from the sheet's rows, its header row and the person's choices. `rowNumbers[i]` is the
+ * row in the file of `rows[i]` (without it, row i is row i + 1 of the sheet).
  */
-export function buildList(rows: string[][], headerRow: number, columns: Column[]): BuiltList {
+export function buildList(rows: string[][], headerRow: number, columns: Column[], rowNumbers?: number[]): BuiltList {
   const chosen = columns.filter((c) => c.field !== 'skip' && !c.locked)
   const has = (f: Field) => chosen.some((c) => c.field === f)
+  const place = (f: Field) => f === 'town' || f === 'townState' || f === 'address'
   const insurers = chosen.filter((c) => c.field === 'insurer')
   const out: string[] = []
   const want = (name: string, when: boolean) => when && out.push(name)
@@ -395,18 +643,32 @@ export function buildList(rows: string[][], headerRow: number, columns: Column[]
   want('subspecialty', has('subspecialty'))
   want('tags', has('tags') || has('tagYN'))
   want('county', has('county'))
-  want('street', has('street') || has('street2') || has('address'))
-  want('town', has('town') || has('townState') || has('address'))
-  want('state', has('state') || has('townState') || has('address'))
-  want('postal code', has('postal') || has('address') || has('townState'))
+  want('street', has('street') || has('street2') || has('address') || has('townState') || has('town'))
+  want('town', has('town') || has('townState') || has('address') || has('street'))
+  want('state', has('state') || has('townState') || has('address') || has('town') || has('street'))
+  want('postal code', has('postal') || has('address') || has('townState') || has('town') || has('street'))
   want('phone', has('phone') || has('phoneFax'))
   want('fax', has('fax') || has('phoneFax') || has('phone'))
   want('website', has('website'))
   want('new patients', has('newPatients'))
   want('children', has('children'))
   want('Spanish', has('spanish'))
-  const insurerNames = insurers.map((c) => c.header.trim().replace(/^insurer\s*:\s*/i, '').replace(/\s+/g, ' ').slice(0, MAX_INSURER_NAME))
-  insurerNames.forEach((n) => out.push(`insurer:${n}`))
+  // Insurance columns by the plan they answer: a heading's plain words ("Takes Medicaid?" is Medicaid). Two
+  // columns that answer one plan are sent as one, combined row by row where they agree.
+  const sentName = new Map<string, string>()
+  const planOf = (name: string) => words(planHeading(name))
+  const columnsOf = new Map<string, string[]>()
+  const insurerNames: string[] = []
+  for (const c of insurers) {
+    // A heading asked as a question is sent by its plain words ("Takes Medicaid?" is Medicaid).
+    const name = planHeading(c.header.trim().replace(/^insurer\s*:\s*/i, '')).slice(0, MAX_INSURER_NAME)
+    const key = planOf(name)
+    if (!sentName.has(key)) {
+      sentName.set(key, name)
+      insurerNames.push(name)
+    }
+    columnsOf.set(key, [...(columnsOf.get(key) ?? []), c.header])
+  }
   // A column that lists plans by name: each name it holds is a plan of its own, yes where a row names it.
   const lists = chosen.filter((c) => c.field === 'insuranceList')
   const listed = new Map<string, string>()
@@ -414,21 +676,34 @@ export function buildList(rows: string[][], headerRow: number, columns: Column[]
     for (const r of rows.slice(headerRow + 1)) {
       for (const n of insuranceNames(r[c.index] ?? '')) {
         const name = n.slice(0, MAX_INSURER_NAME)
-        const key = name.toLowerCase()
-        if (insurerNames.some((x) => x.toLowerCase() === key)) continue
+        const key = planOf(name)
+        if (!key || NOT_A_PLAN.test(words(name))) continue
+        const cols = columnsOf.get(key) ?? []
+        if (!cols.includes(c.header)) columnsOf.set(key, [...cols, c.header])
+        // A plan a Y/N column answers too is sent once, as that column (said in the columns step).
+        if (sentName.has(key)) continue
         // One plan per name whatever its case; a capitalized spelling is the one kept ("Medicaid" over "medicaid").
         const had = listed.get(key)
         if (!had || (had === had.toLowerCase() && name !== name.toLowerCase())) listed.set(key, name)
       }
     }
   }
-  for (const name of listed.values()) out.push(`insurer:${name}`)
-  const insurerAt = (name: string) => out.findIndex((c) => c.toLowerCase() === `insurer:${name.toLowerCase()}`)
+  insurerNames.forEach((n) => out.push(`insurer:${n}`))
+  for (const [key, name] of listed) {
+    sentName.set(key, name)
+    out.push(`insurer:${name}`)
+  }
+  const insurerAt = (name: string) => {
+    const sent = sentName.get(planOf(name))
+    return sent === undefined ? -1 : out.indexOf(`insurer:${sent}`)
+  }
   const at = (name: string) => out.indexOf(name)
 
   const built: BuiltList = {
     columns: out, rows: [], fileRows: [], skipped: [], notes: [], patientRows: [], patientColumns: [],
-    hasState: has('state') || has('townState') || has('address'), problem: null, formats: {},
+    hasState: false, noState: [], commonState: '', problem: null, formats: {},
+    combined: [...columnsOf.entries()].filter(([, cols]) => cols.length > 1)
+      .map(([key, cols]) => ({ plan: sentName.get(key) ?? key, columns: cols })),
   }
   const tidy = (kind: FormatKind, from: string, to: string) => {
     if (!to || from === to) return
@@ -446,18 +721,18 @@ export function buildList(rows: string[][], headerRow: number, columns: Column[]
     built.problem = 'Choose the column that holds the office name.'
     return built
   }
-  const seenInsurer = new Set<string>()
-  for (const n of insurerNames) {
-    if (seenInsurer.has(n.toLowerCase())) {
-      built.problem = 'Two insurance columns have the same name. Rename one in your spreadsheet, or set it to Do not load.'
-      return built
-    }
-    seenInsurer.add(n.toLowerCase())
-  }
+  const headerWords = new Set((rows[headerRow] ?? []).map(words).filter(Boolean))
+  const states = new Map<string, number>()
+  const insurerSlots = out.map((c) => c.startsWith('insurer:'))
 
   rows.slice(headerRow + 1).forEach((r, i) => {
-    const fileRow = headerRow + 2 + i
+    const fileRow = rowNumbers ? rowNumbers[headerRow + 1 + i] : headerRow + 2 + i
     if (!r.some((c) => (c ?? '').trim())) return
+    const filledCells = r.filter((c) => (c ?? '').trim())
+    if (filledCells.length >= 2 && filledCells.filter((c) => headerWords.has(words(c))).length >= Math.max(2, filledCells.length / 2)) {
+      built.skipped.push({ row: fileRow, reason: HEADER_ROW })
+      return
+    }
     const cell = (c: Column) => (r[c.index] ?? '').replace(/\s+/g, ' ').trim()
     const row = out.map(() => '')
     const set = (name: string, value: string) => {
@@ -466,7 +741,14 @@ export function buildList(rows: string[][], headerRow: number, columns: Column[]
     }
     const notes: string[] = []
     const tags: string[] = []
+    // Each insurance slot's answers from every column that fills it, combined once the row is read.
+    const marks = new Map<number, Set<string>>()
+    const mark = (k: number, m: string) => {
+      if (k < 0) return
+      marks.set(k, (marks.get(k) ?? new Set<string>()).add(m))
+    }
     let skip = ''
+    let unsplit = false
     for (const c of chosen) {
       const v = cell(c)
       if (!v) continue
@@ -477,44 +759,38 @@ export function buildList(rows: string[][], headerRow: number, columns: Column[]
         case 'county': set('county', v); break
         case 'tags': tags.push(v); break
         case 'tagYN': if (insurerMark(v) === 'Y') tags.push(c.header.replace(/\s+/g, ' ').trim()); break
-        case 'town': set('town', v); break
         case 'state': tidy('state', v, stateCode(v)); set('state', stateCode(v) || v); break
         case 'website': set('website', v); break
         case 'newPatients': set('new patients', v); break
         case 'children': set('children', v); break
         case 'spanish': set('Spanish', v); break
         case 'postal': tidy('postal', v, zipText(v)); set('postal code', zipText(v)); break
-        case 'street': {
-          const k = at('street')
-          row[k] = row[k] ? `${v}, ${row[k]}` : v
-          break
-        }
         case 'street2': {
           const k = at('street')
           row[k] = row[k] ? `${row[k]}, ${v}` : v
           break
         }
-        case 'townState': {
-          const s = splitTownState(v)
-          if (s) {
-            set('town', s.town)
-            if (s.state) set('state', s.state)
-            if (s.postal) set('postal code', s.postal)
-          }
-          break
-        }
+        case 'street':
+        case 'town':
+        case 'townState':
         case 'address': {
-          const s = splitAddress(r[c.index] ?? '')
-          if (s) {
+          // Each cell split on its own, whatever its column is called.
+          const p = splitPlace(r[c.index] ?? '')
+          if (!p) break
+          if (c.field === 'street' && !(p.town && (p.state || p.postal))) {
+            // A street cell that is only a street ("100 Sample St, Suite 4").
             const k = at('street')
-            row[k] = row[k] ? `${s.street}, ${row[k]}` : s.street
-            set('town', s.town)
-            set('state', s.state)
-            set('postal code', s.postal)
-          } else {
-            set('street', v)
-            notes.push('The address could not be split into street, town, state and ZIP.')
+            row[k] = row[k] ? `${v}, ${row[k]}` : v
+            break
           }
+          if (p.street) {
+            const k = at('street')
+            row[k] = row[k] ? `${p.street}, ${row[k]}` : p.street
+          }
+          if (p.town) set('town', p.town)
+          if (p.state) set('state', p.state)
+          if (p.postal) set('postal code', p.postal)
+          if (place(c.field) && !p.town) unsplit = true
           break
         }
         case 'phone':
@@ -542,19 +818,28 @@ export function buildList(rows: string[][], headerRow: number, columns: Column[]
         }
         case 'insuranceList': {
           for (const n of insuranceNames(v)) {
-            const k = insurerAt(n.slice(0, MAX_INSURER_NAME))
-            if (k >= 0) row[k] = 'Y'
+            if (NOT_A_PLAN.test(words(n)) || !planOf(n)) {
+              notes.push(`The insurance cell says “${n.slice(0, 40)}”, which names no plan; it was left out.`)
+              continue
+            }
+            mark(insurerAt(n.slice(0, MAX_INSURER_NAME)), 'Y')
           }
           break
         }
         case 'insurer': {
-          const mark = insurerMark(v)
-          const k = insurerAt(insurerNames[insurers.indexOf(c)])
-          if (mark === null) notes.push(`An insurance cell says something other than yes or no; it was kept as unknown.`)
-          row[k] = mark ?? 'U'
+          const m = insurerMark(v)
+          if (m === null) notes.push(`An insurance cell says something other than yes or no; it was kept as unknown.`)
+          mark(insurerAt(planHeading(c.header.trim().replace(/^insurer\s*:\s*/i, '')).slice(0, MAX_INSURER_NAME)), m ?? 'U')
           break
         }
       }
+    }
+    for (const [k, set_] of marks) {
+      const answers = [...set_].filter((m) => m === 'Y' || m === 'N')
+      if (answers.length > 1) {
+        row[k] = 'U'
+        notes.push(`Two columns answer ${out[k].slice(8)} differently on this row, so it is left unknown.`)
+      } else row[k] = answers[0] ?? [...set_][0] ?? ''
     }
     if (tags.length) row[at('tags')] = tags.join('; ')
     row.forEach((v, k) => {
@@ -562,14 +847,24 @@ export function buildList(rows: string[][], headerRow: number, columns: Column[]
       if (v.length > cap) skip = `A cell is longer than ${cap.toLocaleString('en-US')} characters.`
     })
     if (row.some(looksLikePatientInformation)) built.patientRows.push(fileRow)
+    const name = row[at('name')] ?? ''
+    if (!skip && name && TOTALS.test(name)) skip = TOTALS_ROW
+    if (!skip && name && !row.some((v, k) => k !== at('name') && (insurerSlots[k] ? v === 'Y' || v === 'N'
+        : /[A-Za-z]/.test(v) || (v.replace(/\D/g, '').length >= 7)))) skip = NAME_ONLY
+    if (!skip && unsplit && !row[at('town')]) skip = PLACE_UNSPLIT
     if (skip) {
       built.skipped.push({ row: fileRow, reason: skip })
       return
     }
+    const st = row[at('state')] ?? ''
+    if (st) states.set(st, (states.get(st) ?? 0) + 1)
+    else if (name) built.noState.push(fileRow)
     built.rows.push(row)
     built.fileRows.push(fileRow)
     for (const reason of new Set(notes)) built.notes.push({ row: fileRow, reason })
   })
+  built.hasState = states.size > 0
+  built.commonState = [...states.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? ''
   // A field a split column could fill but never did (no fax in any phone cell) is not sent. Insurance columns stay:
   // each was matched to a plan.
   const used = built.columns.map((c, i) => c === 'name' || c.startsWith('insurer:') || built.rows.some((r) => r[i] !== ''))
@@ -605,14 +900,16 @@ export function toCsv(rows: string[][]): string {
  * The rows that were not added, as the file had them (the chosen columns, under their own names), with the row in
  * the file and the reason first: fix them and load the file again.
  */
-export function leftOutCsv(rows: string[][], columns: Column[], leftOut: Note[]): string {
+export function leftOutCsv(rows: string[][], columns: Column[], leftOut: Note[], rowNumbers?: number[],
+  label: (row: number) => string = String): string {
   const kept = columns.filter((c) => c.field !== 'skip' && !c.locked)
   const byRow = new Map<number, string[]>()
   for (const n of leftOut) byRow.set(n.row, [...(byRow.get(n.row) ?? []), n.reason])
   const out = [['Row in your file', 'Why it was left out', ...kept.map((c) => c.header)]]
+  const index = new Map((rowNumbers ?? []).map((n, i) => [n, i]))
   for (const row of [...byRow.keys()].sort((a, b) => a - b)) {
-    const r = rows[row - 1] ?? []
-    out.push([String(row), byRow.get(row)!.join(' '), ...kept.map((c) => r[c.index] ?? '')])
+    const r = rows[rowNumbers ? index.get(row) ?? -1 : row - 1] ?? []
+    out.push([label(row), byRow.get(row)!.join(' '), ...kept.map((c) => r[c.index] ?? '')])
   }
   return toCsv(out)
 }

@@ -11,16 +11,18 @@ import { readCsv } from './spreadsheet'
 
 Object.assign(globalThis, { DecompressionStream, ReadableStream })
 
-const messy = async () => {
+const messySheet = async () => {
   const book = await readWorkbook(new Uint8Array(readFileSync(resolve(__dirname, '../test/sheets/messy-referral-list.xlsx'))), 'x.xlsx')
-  return book.sheets[0].rows
+  return book.sheets[0]
 }
 
 describe('the columns of a messy spreadsheet', () => {
   it('finds the header under the title rows and reads each column as its field', async () => {
-    const rows = await messy()
+    const sheet = await messySheet()
+    const rows = sheet.rows
     const header = findHeader(rows)
-    expect(header).toBe(3)
+    // Row 4 of the file (a blank row above it is not kept).
+    expect(sheet.rowNumbers![header]).toBe(4)
     const cols = readColumns(rows, header)
     expect(Object.fromEntries(cols.map((c) => [c.header, c.field]))).toEqual({
       'Practice Name': 'name', Specialty: 'specialty', 'Street Address': 'street', Suite: 'street2',
@@ -34,8 +36,10 @@ describe('the columns of a messy spreadsheet', () => {
   })
 
   it('sends only the chosen columns, split and cleaned, numbered by their row in the file', async () => {
-    const rows = await messy()
-    const list = buildList(rows, 3, readColumns(rows, 3))
+    const sheet = await messySheet()
+    const rows = sheet.rows
+    const header = findHeader(rows)
+    const list = buildList(rows, header, readColumns(rows, header), sheet.rowNumbers)
     expect(list.columns).toEqual(['name', 'specialty', 'street', 'town', 'state', 'postal code', 'phone', 'fax',
       'website', 'new patients', 'children', 'Spanish', 'insurer:Example Health Plan', 'insurer:Harbor Example Plan'])
     expect(list.fileRows).toEqual([5, 6, 7, 9, 10, 11, 12, 13, 14, 15])
@@ -204,11 +208,12 @@ describe('Tags and county', () => {
     expect(built.rows.map((r) => r[at('county')])).toEqual(['Mercer County', 'Atlantic', ''])
   })
 
-  it('a tags cell may hold up to 1,000 characters', () => {
-    const long = Array.from({ length: 40 }, (_, i) => `Example tag ${i}`).join('; ')
+  it('a tags cell may hold up to 400 characters, the office editor\'s cap', () => {
+    const long = Array.from({ length: 25 }, (_, i) => `Example tag ${i}`).join('; ')
+    expect(long.length).toBeGreaterThan(200)
     const ok = buildList([['Office', 'Tags'], ['Bay Example', long]], 0, readColumns([['Office', 'Tags'], ['Bay Example', long]], 0))
     expect(ok.skipped).toEqual([])
-    const tooLong = [['Office', 'Tags'], ['Bay Example', 'x'.repeat(1001)]]
-    expect(buildList(tooLong, 0, readColumns(tooLong, 0)).skipped[0].reason).toMatch(/1,000/)
+    const tooLong = [['Office', 'Tags'], ['Bay Example', 'x'.repeat(401)]]
+    expect(buildList(tooLong, 0, readColumns(tooLong, 0)).skipped[0].reason).toMatch(/400/)
   })
 })
