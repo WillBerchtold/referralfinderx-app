@@ -213,7 +213,7 @@ describe('Load a spreadsheet', () => {
     h.previewList.mockResolvedValue(result({
       look: [], already: [], names: [
         { kind: 'tag', typed: 'Acupunture', state: '', offices: 1, outcome: 'suggest', standard: null, chosen: null,
-          suggestions: [{ value: 'Acupuncture', label: 'Acupuncture' }] },
+          ref: '["tag", "", "acupunture"]', suggestions: [{ value: 'Acupuncture', label: 'Acupuncture' }] },
       ],
     }))
     await chooseFile(
@@ -229,17 +229,17 @@ describe('Load a spreadsheet', () => {
     expect(within(tidied).getByText(/^Acupunture\s*$/).textContent).toBe('TagAcupunture')
     pick(within(tidied).getByRole('combobox', { name: 'Acupunture: use' }), 'Use Acupuncture')
     await waitFor(() => expect(h.previewList).toHaveBeenCalledTimes(2))
-    expect(h.previewList.mock.calls[1][0].answers).toEqual([{ kind: 'tag', state: '', typed: 'Acupunture', choice: 'Acupuncture' }])
+    expect(h.previewList.mock.calls[1][0].answers).toEqual([{ kind: 'tag', typed: 'Acupunture', ref: '["tag", "", "acupunture"]', choice: 'Acupuncture' }])
   })
 
   it('shows what was read another way, one answer per value, and sends the answer', async () => {
     h.previewList.mockResolvedValue(result({
       look: [], already: [], names: [
-        { kind: 'town', typed: 'St Louis', state: 'MO', offices: 3, outcome: 'standard', standard: 'St. Louis', suggestions: [], chosen: null },
-        { kind: 'specialty', typed: 'PT', state: '', offices: 2, outcome: 'standard', standard: 'Physical Therapy', suggestions: [], chosen: null },
-        { kind: 'town', typed: 'Hamilton', state: 'NJ', offices: 1, outcome: 'suggest', standard: null, chosen: null,
+        { kind: 'town', typed: 'St Louis', state: 'MO', offices: 3, outcome: 'standard', standard: 'St. Louis', suggestions: [], chosen: null, ref: 't1' },
+        { kind: 'specialty', typed: 'PT', state: '', offices: 2, outcome: 'standard', standard: 'Physical Therapy', suggestions: [], chosen: null, ref: 's1' },
+        { kind: 'town', typed: 'Hamilton', state: 'NJ', offices: 1, outcome: 'suggest', standard: null, chosen: null, ref: 't2',
           suggestions: [{ value: '3400129100', label: 'Hamilton (Mercer County)' }, { value: '3400129130', label: 'Hamilton (Atlantic County)' }] },
-        { kind: 'town', typed: 'Brindle Hollow', state: 'MO', offices: 1, outcome: 'own', standard: null, suggestions: [], chosen: null },
+        { kind: 'town', typed: 'Brindle Hollow', state: 'MO', offices: 1, outcome: 'own', standard: null, suggestions: [], chosen: null, ref: 't3' },
       ],
     }))
     await chooseFile(`Name,Town,State,Phone\nHarbor Example,St Louis,Mo.,(314) 555-0100\n`, 'offices.csv')
@@ -257,11 +257,52 @@ describe('Load a spreadsheet', () => {
     expect(shown(hamilton)).toBe('Keep “Hamilton” as written')
     pick(hamilton, 'Use Hamilton (Mercer County)')
     await waitFor(() => expect(h.previewList).toHaveBeenCalledTimes(2))
-    expect(h.previewList.mock.calls[1][0].answers).toEqual([{ kind: 'town', state: 'NJ', typed: 'Hamilton', choice: '3400129100' }])
+    expect(h.previewList.mock.calls[1][0].answers).toEqual([{ kind: 'town', typed: 'Hamilton', ref: 't2', choice: '3400129100' }])
     // A standard name can be declined for the person's own spelling.
     pick(within(tidied).getByRole('combobox', { name: 'St Louis, MO: use' }), 'Keep “St Louis”')
     await waitFor(() => expect(h.previewList).toHaveBeenCalledTimes(3))
-    expect(h.previewList.mock.calls[2][0].answers).toContainEqual({ kind: 'town', state: 'MO', typed: 'St Louis', choice: 'keep' })
+    expect(h.previewList.mock.calls[2][0].answers).toContainEqual({ kind: 'town', typed: 'St Louis', ref: 't1', choice: 'keep' })
+  })
+
+  it('three or more values with one suggestion each get one control that accepts them all', async () => {
+    const one = (kind: 'tag' | 'specialty' | 'town', typed: string, value: string, ref: string) => ({
+      kind, typed, state: kind === 'town' ? 'RI' : '', offices: 1, outcome: 'suggest' as const, standard: null, chosen: null, ref,
+      suggestions: [{ value, label: value }] })
+    h.previewList.mockResolvedValue(result({
+      look: [], already: [], names: [one('specialty', 'Cardiolgy', 'Cardiology', 'a'), one('tag', 'Acupunture', 'Acupuncture', 'b'),
+        one('town', 'Provdence', '4459000', 'c')],
+    }))
+    await chooseFile(CSV, 'offices.csv')
+    fireEvent.click(await screen.findByRole('button', { name: 'Review' }))
+    const tidied = await screen.findByRole('region', { name: 'How your values were read' })
+    // Each starts on keeping the value as written.
+    expect(shown(within(tidied).getByRole('combobox', { name: 'Cardiolgy: use' }))).toBe('Keep “Cardiolgy” as written')
+    fireEvent.click(within(tidied).getByRole('button', { name: 'Use all 3 suggestions' }))
+    await waitFor(() => expect(h.previewList).toHaveBeenCalledTimes(2))
+    expect(h.previewList.mock.calls[1][0].answers.map((a: { ref: string; choice: string }) => [a.ref, a.choice]))
+      .toEqual([['a', 'Cardiology'], ['b', 'Acupuncture'], ['c', '4459000']])
+  })
+
+  it('an insurer heading asks its lines, the state\'s first, and sends the lines chosen', async () => {
+    h.previewList.mockResolvedValue(result({
+      look: [], already: [], names: [{ kind: 'insurance', typed: 'Aetna', state: '', offices: 2, outcome: 'suggest', standard: null,
+        chosen: null, ref: 'i1', ask_lines: true, suggestions: [
+          { value: 'aetna.commercial', label: 'Aetna — Commercial', in_state: true },
+          { value: 'aetna.medicare', label: 'Aetna — Medicare', in_state: true },
+          { value: 'aetna.medicaid', label: 'Aetna — Medicaid', in_state: false }] }],
+    }))
+    await chooseFile(`Name,Town,State,Aetna\nHarbor Example,Nashville,TN,Y\nBay Example,Franklin,TN,N\n`, 'offices.csv')
+    fireEvent.click(await screen.findByRole('button', { name: 'Review' }))
+    const tidied = await screen.findByRole('region', { name: 'How your values were read' })
+    // Asked once, by the list's lines (not again with the plain line words).
+    expect(within(tidied).getAllByText(/Which lines does “Aetna” cover\?/)).toHaveLength(1)
+    const local = within(tidied).getByRole('group', { name: 'Lines Aetna covers' })
+    expect(within(local).getAllByRole('checkbox').map((c) => c.closest('label')?.textContent))
+      .toEqual(['Aetna — Commercial', 'Aetna — Medicare', 'Not sure'])
+    expect(within(tidied).getByRole('group', { name: 'Other lines of Aetna' })).toBeInTheDocument()
+    fireEvent.click(within(local).getByRole('checkbox', { name: 'Aetna — Medicare' }))
+    await waitFor(() => expect(h.previewList).toHaveBeenCalledTimes(2))
+    expect(h.previewList.mock.calls[1][0].plans).toEqual([{ column: 'Aetna', ref_ids: ['aetna.medicare'] }])
   })
 
   it('on a later load, offices already in the directory are one small line', async () => {

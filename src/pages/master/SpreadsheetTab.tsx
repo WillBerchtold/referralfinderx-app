@@ -53,9 +53,11 @@ type Line = (typeof LINES)[number]['value']
 const KIND_LABEL: Record<ListLoadName['kind'], string> = {
   town: 'Town', specialty: 'Specialty', subspecialty: 'Subspecialty', tag: 'Tag', insurance: 'Insurance',
 }
-const nameKey = (n: { kind: string; state?: string; county?: string; typed: string }) =>
-  `${n.kind}|${n.state ?? ''}|${n.county ?? ''}|${n.typed}`
 const KEEP = 'keep'
+/** An answer in the review, by the entry's own key (`ref`): one covers every row with that value. */
+type Answer = { kind: ListLoadName['kind']; typed: string; choice: string }
+/** Three or more values with one suggestion each get one control that accepts them all. */
+const MIN_USE_ALL = 3
 
 /** The cells shown beside a column: a cell that looks like patient information is never shown. */
 function sampleWords(samples: string[]): string {
@@ -68,33 +70,47 @@ function sampleWords(samples: string[]): string {
  * shared one offered (applied only if accepted), and the rest kept as typed, the clinic's own. One answer covers every
  * row with that value; the defaults are already chosen, so a person can load without touching any of it.
  */
-function Tidied({ names, formats, answers, askLines, lineChoice, busy, onAnswer, onLines }: {
+function Tidied({ names, formats, answers, askLines, lineChoice, lineRefs, busy, onAnswer, onAnswers, onLines, onLineRefs }: {
   names: ListLoadName[]
   formats: ReturnType<typeof buildList>['formats']
-  answers: Record<string, string>
+  answers: Record<string, Answer>
   askLines: string[]
   lineChoice: Record<string, Line[]>
+  lineRefs: Record<string, string[]>
   busy: boolean
-  onAnswer: (key: string, value: string) => void
+  onAnswer: (n: ListLoadName, value: string) => void
+  onAnswers: (picked: ListLoadName[]) => void
   onLines: (name: string, lines: Line[]) => void
+  onLineRefs: (name: string, refs: string[]) => void
 }) {
-  const changed = names.filter((n) => n.outcome !== 'own')
+  // An insurer heading ("Aetna") is said by its line question below, not in the list of values.
+  const changed = names.filter((n) => n.outcome !== 'own' && !n.ask_lines)
+  const insurerLines = names.filter((n) => n.ask_lines)
   // An insurance column split into lines is said by its line question, not again as kept.
   const own = names.filter((n) => n.outcome === 'own' && !(n.kind === 'insurance' && (lineChoice[n.typed] ?? []).length))
   const formatRows = Object.entries(formats) as [keyof typeof FORMAT_LABEL, { count: number; from: string; to: string }][]
-  if (!changed.length && !own.length && !formatRows.length && !askLines.length) return null
+  // Values with one suggestion each; one control accepts them all when there are enough to save clicks.
+  const singles = changed.filter((n) => n.outcome === 'suggest' && n.suggestions.length === 1)
+  const open = singles.filter((n) => answers[n.ref]?.choice !== n.suggestions[0].value)
+  if (!changed.length && !own.length && !formatRows.length && !askLines.length && !insurerLines.length) return null
   const row = 'grid min-w-0 grid-cols-[minmax(0,1fr)] items-center gap-x-4 gap-y-1.5 px-2.5 py-2.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,16rem)]'
   return (
     <section aria-label="How your values were read" className="grid min-w-0 gap-2">
       <h3 className="label">How your values were read</h3>
-      <p className="byline">One answer covers every row with that value. Nothing here needs an answer to load.</p>
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <p className="byline">One answer covers every row with that value. Nothing here needs an answer to load.</p>
+        {singles.length >= MIN_USE_ALL && (
+          <Button variant="ghost" size="sm" disabled={busy || !open.length} onClick={() => onAnswers(open)}>
+            {open.length ? `Use all ${open.length} suggestions` : 'All suggestions used'}
+          </Button>
+        )}
+      </div>
       <ul className="divide-y divide-[var(--ds-color-line)] rounded-[var(--ds-radius-m)] border border-[var(--ds-color-line-2)]">
         {changed.map((n) => {
-          const key = nameKey(n)
-          const value = answers[key] ?? ''
-          const where = n.kind === 'town' ? `${n.county ? ` (${n.county})` : ''}, ${n.state}` : ''
+          const value = answers[n.ref]?.choice ?? ''
+          const where = n.kind === 'town' ? `, ${n.state}` : ''
           return (
-            <li key={key} className={row}>
+            <li key={n.ref} className={row}>
               <div className="min-w-0">
                 <p className="text-[var(--ink)]">
                   <span className="byline mr-1.5">{KIND_LABEL[n.kind]}</span>
@@ -102,16 +118,16 @@ function Tidied({ names, formats, answers, askLines, lineChoice, busy, onAnswer,
                     ? <>{`${n.typed}${where}`} <span aria-hidden="true">→</span><span className="sr-only">becomes</span> <b>{n.standard}</b></>
                     : <>{`${n.typed}${where}`}</>}
                 </p>
-                <p className="byline">{`${plural(n.offices, 'office', 'offices')}${n.outcome === 'suggest' ? (n.kind === 'town' ? ' · more than one town has this name, or it is close to one' : ' · close to a standard name') : ''}`}</p>
+                <p className="byline">{`${plural(n.offices, 'office', 'offices')}${n.outcome === 'suggest' ? (n.kind === 'town' ? ' · more than one town has this name, or it is close to one' : n.kind === 'insurance' ? ' · close to a line on the insurance list' : ' · close to a standard name') : ''}`}</p>
               </div>
-              {n.outcome === 'standard' && n.kind === 'town' && (
-                <Select aria-label={`${n.typed}${where}: use`} value={value} disabled={busy} onChange={(e) => onAnswer(key, e.target.value)}>
+              {n.outcome === 'standard' && (n.kind === 'town' || n.kind === 'insurance') && (
+                <Select aria-label={`${n.typed}${where}: use`} value={value} disabled={busy} onChange={(e) => onAnswer(n, e.target.value)}>
                   <option value="">{`Use “${n.standard}”`}</option>
                   <option value={KEEP}>{`Keep “${n.typed}”`}</option>
                 </Select>
               )}
               {n.outcome === 'suggest' && (
-                <Select aria-label={`${n.typed}${where}: use`} value={value === KEEP ? '' : value} disabled={busy} onChange={(e) => onAnswer(key, e.target.value)}>
+                <Select aria-label={`${n.typed}${where}: use`} value={value === KEEP ? '' : value} disabled={busy} onChange={(e) => onAnswer(n, e.target.value)}>
                   <option value="">{`Keep “${n.typed}” as written`}</option>
                   {n.suggestions.map((o) => <option key={o.value} value={o.value}>{`Use ${o.label}`}</option>)}
                 </Select>
@@ -130,6 +146,37 @@ function Tidied({ names, formats, answers, askLines, lineChoice, busy, onAnswer,
             </div>
           </li>
         ))}
+        {insurerLines.map((n) => {
+          const chosen = lineRefs[n.typed] ?? []
+          const toggle = (ref: string, on: boolean) => onLineRefs(n.typed, on ? [...chosen, ref] : chosen.filter((r) => r !== ref))
+          const local = n.suggestions.filter((o) => o.in_state !== false)
+          const other = n.suggestions.filter((o) => o.in_state === false)
+          const boxes = (list: typeof n.suggestions) => list.map((o) => (
+            <Checkbox key={o.value} label={o.label} checked={chosen.includes(o.value)} disabled={busy}
+              onChange={(e) => toggle(o.value, e.target.checked)} />
+          ))
+          return (
+            <li key={n.ref} className="grid min-w-0 gap-2 px-2.5 py-2.5">
+              <p className="text-[var(--ink)]"><span className="byline mr-1.5">Insurance</span>{`Which lines does “${n.typed}” cover?`}</p>
+              <div className="flex min-w-0 flex-wrap gap-x-4 gap-y-2" role="group" aria-label={`Lines ${n.typed} covers`}>
+                {boxes(local)}
+                <Checkbox label="Not sure" checked={chosen.length === 0} disabled={busy || chosen.length === 0}
+                  onChange={() => onLineRefs(n.typed, [])} />
+              </div>
+              {other.length > 0 && (
+                <div className="grid min-w-0 gap-1.5">
+                  <p className="byline">Lines the insurance list does not show in your state</p>
+                  <div className="flex min-w-0 flex-wrap gap-x-4 gap-y-2" role="group" aria-label={`Other lines of ${n.typed}`}>
+                    {boxes(other)}
+                  </div>
+                </div>
+              )}
+              <p className="byline">{chosen.length
+                ? `Each becomes a plan of its own, matched to the insurance list: ${n.suggestions.filter((o) => chosen.includes(o.value)).map((o) => o.label).join(', ')}.`
+                : `Kept as one plan of your own, “${n.typed}”.`}</p>
+            </li>
+          )
+        })}
         {askLines.map((name) => {
           const chosen = lineChoice[name] ?? []
           const toggle = (line: Line, on: boolean) => onLines(name, on ? [...chosen, line] : chosen.filter((l) => l !== line))
@@ -187,8 +234,10 @@ export default function SpreadsheetTab() {
   const [stateChoice, setStateChoice] = useState('')
   // The person's answers in the review: per typed value ("keep", or an accepted suggestion), and per insurance
   // column headed by an insurer alone, the lines it covers ([]: not sure).
-  const [answers, setAnswers] = useState<Record<string, string>>({})
+  const [answers, setAnswers] = useState<Record<string, Answer>>({})
   const [lineChoice, setLineChoice] = useState<Record<string, Line[]>>({})
+  // Per insurance column headed by an insurer the insurance list knows alone ("Aetna"): the lines it covers.
+  const [lineRefs, setLineRefs] = useState<Record<string, string[]>>({})
   const [knownTags, setKnownTags] = useState<ReadonlySet<string>>(new Set())
   const [showColumns, setShowColumns] = useState(false)
   const [startOffices, setStartOffices] = useState(0)
@@ -234,6 +283,7 @@ export default function SpreadsheetTab() {
     setPlanChoice(Object.fromEntries(cols.filter((c) => c.field === 'insurer').map((c) => [c.index, planFor(c.header.replace(/^insurer\s*:\s*/i, ''), plans)])))
     setAnswers({})
     setLineChoice({})
+    setLineRefs({})
     setShowColumns(false)
   }
 
@@ -276,9 +326,12 @@ export default function SpreadsheetTab() {
   // Every insurance column as sent (a Y or N column, or a name from a column that lists plans).
   const insurerNames = built ? built.columns.filter((c) => c.startsWith('insurer:')).map((c) => c.slice(8)) : []
   // Y and N columns come first in what is sent, in order; then the names a list column holds.
-  const askLines = insurerNames.filter((n, i) => !LINE_WORDS.test(n) && !(insurerCols[i] && planChoice[insurerCols[i].index]))
+  // A heading the review read as a line of the insurance list, or as an insurer whose lines it asks, is not asked here.
+  const readAsList = new Set((preview?.names ?? []).filter((n) => n.kind === 'insurance' && n.outcome !== 'own').map((n) => words(n.typed)))
+  const askLines = insurerNames.filter((n, i) => !LINE_WORDS.test(n) && !(insurerCols[i] && planChoice[insurerCols[i].index]) && !readAsList.has(words(n)))
 
-  const body = (given: Record<string, string> = answers, givenLines: Record<string, Line[]> = lineChoice): ListLoadBody | null => {
+  const body = (given: Record<string, Answer> = answers, givenLines: Record<string, Line[]> = lineChoice,
+    givenRefs: Record<string, string[]> = lineRefs): ListLoadBody | null => {
     if (!built) return null
     return {
       columns: built.columns,
@@ -287,13 +340,11 @@ export default function SpreadsheetTab() {
       plans: insurerNames.map((name, i) => {
         const col = insurerCols[i]
         const [kind, id] = ((col && planChoice[col.index]) ?? '').split(/:(.*)/)
-        return kind === 'plan' ? { column: name, plan_id: Number(id) } : { column: name, lines: givenLines[name] ?? [] }
+        if (kind === 'plan') return { column: name, plan_id: Number(id) }
+        if (givenRefs[name]?.length) return { column: name, ref_ids: givenRefs[name] }
+        return { column: name, lines: givenLines[name] ?? [] }
       }),
-      answers: Object.entries(given).map(([key, choice]) => {
-        const [kind, state, county, ...typed] = key.split('|')
-        return { kind: kind as NonNullable<ListLoadBody['answers']>[number]['kind'], state,
-          ...(county ? { county } : {}), typed: typed.join('|'), choice }
-      }),
+      answers: Object.entries(given).map(([ref, a]) => ({ kind: a.kind, typed: a.typed, ref, choice: a.choice })),
     }
   }
   const sent = body()
@@ -327,10 +378,12 @@ export default function SpreadsheetTab() {
   }
 
   /** An answer in the review: one decision for every row with that value; the counts are read again. */
-  const answer = async (nextAnswers: Record<string, string>, nextLines: Record<string, Line[]> = lineChoice) => {
+  const answer = async (nextAnswers: Record<string, Answer>, nextLines: Record<string, Line[]> = lineChoice,
+    nextRefs: Record<string, string[]> = lineRefs) => {
     setAnswers(nextAnswers)
     setLineChoice(nextLines)
-    const b = body(nextAnswers, nextLines)
+    setLineRefs(nextRefs)
+    const b = body(nextAnswers, nextLines, nextRefs)
     if (!b) return
     setBusy(true)
     setError('')
@@ -586,7 +639,7 @@ export default function SpreadsheetTab() {
                 <li><b>{plural(leftOut(preview).length, 'row needs', 'rows need')}</b> a look and will be left out.</li>
               )}
               {preview.towns_added > 0 && <li>{`${plural(preview.towns_added, 'town', 'towns')} will be added to your town list.`}</li>}
-              {preview.insurance_answers > 0 && <li>{`${plural(preview.insurance_answers, 'insurance answer', 'insurance answers')} will be kept${preview.plans_added ? `, with ${plural(preview.plans_added, 'new plan', 'new plans')} of your own` : ''}.`}</li>}
+              {preview.insurance_answers > 0 && <li>{`${plural(preview.insurance_answers, 'insurance answer', 'insurance answers')} will be kept${preview.plans_added ? `, with ${plural(preview.plans_added, 'new plan', 'new plans')}` : ''}.`}</li>}
               {preview.no_town.length > 0 && <li>{`${plural(preview.no_town.length, 'office has', 'offices have')} no town and will be added without one.`}</li>}
               {repeats(preview) > 0 && (
                 <li className="text-[var(--muted)]">{`${plural(repeats(preview), 'row repeats', 'rows repeat')} an office above it in the spreadsheet; each office is added once.`}</li>
@@ -602,14 +655,20 @@ export default function SpreadsheetTab() {
               answers={answers}
               askLines={askLines}
               lineChoice={lineChoice}
+              lineRefs={lineRefs}
               busy={busy}
-              onAnswer={(key, value) => {
+              onAnswer={(n, value) => {
                 const next = { ...answers }
-                if (value === '') delete next[key]
-                else next[key] = value
+                if (value === '') delete next[n.ref]
+                else next[n.ref] = { kind: n.kind, typed: n.typed, choice: value }
                 void answer(next)
               }}
+              onAnswers={(picked) => void answer({
+                ...answers,
+                ...Object.fromEntries(picked.map((n) => [n.ref, { kind: n.kind, typed: n.typed, choice: n.suggestions[0].value }])),
+              })}
               onLines={(name, chosen) => void answer(answers, { ...lineChoice, [name]: chosen })}
+              onLineRefs={(name, chosen) => void answer(answers, lineChoice, { ...lineRefs, [name]: chosen })}
             />
             {leftOut(preview).length > 0 && (
               <section aria-label="Rows that need a look" className="min-w-0">

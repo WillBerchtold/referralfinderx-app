@@ -1614,11 +1614,14 @@ export interface ListLoadBody {
   rows: string[][]
   /** The state of rows that give none, when the spreadsheet has no state column. */
   state?: string
-  /** One per insurance column: one of the clinic's plans, or (the default) the clinic's own plan under the
-   *  heading, one per line when the person said which lines a column headed by an insurer alone covers. */
-  plans?: { column: string; plan_id?: number; ref_id?: string; lines?: ('commercial' | 'medicaid' | 'medicare' | 'duals')[] }[]
-  /** The person's answers in the review: "keep", or one of a value's suggestions. One covers every row. */
-  answers?: { kind: 'town' | 'specialty' | 'subspecialty' | 'tag'; typed: string; state?: string; county?: string; choice: string }[]
+  /** One per insurance column: one of the clinic's plans; lines of the insurance list (`ref_ids`, the lines a
+   *  heading such as "Aetna" covers); or (the default) as the review read the heading: a line the list knows, else
+   *  the clinic's own plan under the heading, one per line when the person said which lines it covers. */
+  plans?: { column: string; plan_id?: number; ref_id?: string; ref_ids?: string[]; keep?: boolean;
+    lines?: ('commercial' | 'medicaid' | 'medicare' | 'duals')[] }[]
+  /** The person's answers in the review: "keep", or one of a value's suggestions, with the entry's own `ref`. One
+   *  covers every row. */
+  answers?: { kind: ListLoadName['kind']; typed: string; ref?: string; state?: string; choice: string }[]
 }
 
 /** One typed value of the spreadsheet as the review lists it: what it becomes, and on how many offices. */
@@ -1626,16 +1629,19 @@ export interface ListLoadName {
   kind: 'town' | 'specialty' | 'subspecialty' | 'tag' | 'insurance'
   typed: string
   state: string
-  /** A town's county, when the county settled which town it is. */
-  county?: string
   offices: number
   /** standard: a known spelling, shown by its standard name; suggest: close or shared, applied only if accepted;
    *  own: kept as typed, the clinic's own. */
   outcome: 'standard' | 'suggest' | 'own'
   standard: string | null
-  suggestions: { value: string; label: string }[]
+  /** An insurer heading's lines (`ask_lines`) say whether the insurer sells each in the clinic's state. */
+  suggestions: { value: string; label: string; in_state?: boolean }[]
   /** The accepted value, "keep", or null (the default). */
   chosen: string | null
+  /** The entry's own key, sent back with an answer. */
+  ref: string
+  /** An insurance heading naming a known insurer alone ("Aetna"): the review asks which of its lines it covers. */
+  ask_lines?: boolean
 }
 
 export interface ListLoadRow {
