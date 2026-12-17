@@ -7,7 +7,7 @@ import { api, ApiError } from '../../lib/api'
 import { checkIdToken, freshNonce, oidcSettings, userManager } from './config'
 import { safeReturnPath } from './returnPath'
 import { hasLinkCode, LINK_PATH } from '../authFragment'
-import { noteFreshSignInWanted, wantsFreshSignIn } from '../freshSignIn'
+import { noteFreshSignInWanted, noteSignInStarted, wantsFreshSignIn } from '../freshSignIn'
 
 /** What a sign-in carries in its own stored state: where to go after, and a setup link's code. */
 export interface SignInState {
@@ -31,6 +31,7 @@ const LINK_FAILED = "Your account couldn't be linked. Try the link again, or ask
  */
 export async function startSignIn(link: string | null, back: string): Promise<void> {
   const fresh = Boolean(link) || wantsFreshSignIn()
+  noteSignInStarted()
   const state: SignInState = { back: safeReturnPath(back) }
   if (link) state.link = link
   if (fresh) state.fresh = true

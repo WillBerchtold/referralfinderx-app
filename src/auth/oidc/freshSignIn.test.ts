@@ -22,7 +22,7 @@ vi.mock('../../lib/api', () => ({
 import { API_SCOPE, CLIENT_ID, FakeIssuer, ISSUER } from './fakeIssuer'
 import { resetOidcForTests, userManager } from './config'
 import { finishSignIn, lastSignInWasFresh, resetSignInForTests, signInAgain, startSignIn } from './signIn'
-import { asksForFreshSignIn, forgetFreshSignIn, noteRefusal, wantsFreshSignIn } from '../freshSignIn'
+import { asksForFreshSignIn, forgetFreshSignIn, noteFreshSignInWanted, noteRefusal, sessionHasEnded, wantsFreshSignIn } from '../freshSignIn'
 
 let issuer: FakeIssuer
 
@@ -82,7 +82,7 @@ describe('signing in again after a session ended', () => {
     expect([second.claims.sid, second.claims.auth_time]).toEqual([first.claims.sid, first.claims.auth_time])
   })
 
-  it.each(['signed_out', 'idle', 'time_limit', 'signed_in_elsewhere'])(
+  it.each(['signed_out', 'idle', 'time_limit'])(
     'after %s, the next sign-in sends prompt=login once and gets a new auth_time, the same sid',
     async (code) => {
       const first = await signIn()
@@ -99,6 +99,24 @@ describe('signing in again after a session ended', () => {
       expect((await signIn()).prompt).toBeNull()
     },
   )
+
+  it('after another tab took the place, the next sign-in joins that tab; only a second refusal asks afresh', async () => {
+    const tabA = await signIn()
+    issuer.now += 60
+    // Another tab of this browser signs in afresh, then this one is refused, by several requests at once.
+    noteFreshSignInWanted()
+    const tabB = await signIn()
+    forgetFreshSignIn()
+    for (let i = 0; i < 3; i++) noteRefusal(401, { code: 'signed_in_elsewhere', device: 'computer' })
+    expect(sessionHasEnded()).toBe(true)
+    const joined = await signIn()
+    expect(joined.prompt).toBeNull()
+    expect(joined.claims.auth_time).toBe(tabB.claims.auth_time)
+    expect(joined.claims.auth_time).toBeGreaterThan(tabA.claims.auth_time)
+    // On another computer the ordinary sign-in is refused as well: then the check, once.
+    noteRefusal(401, { code: 'signed_in_elsewhere', device: 'computer' })
+    expect((await signIn()).prompt).toBe('login')
+  })
 
   it('a renewal keeps the auth_time, so it can never revive an ended session', async () => {
     const first = await signIn()

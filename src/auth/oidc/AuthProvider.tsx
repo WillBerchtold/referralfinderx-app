@@ -24,7 +24,7 @@ import { AuthContext } from '../authContext'
 import { CALLBACK_PATH, userManager } from './config'
 import { currentUser } from './session'
 import { finishSignIn, lastSignInWasFresh, setAsideForSetupLink, signinRefusalOf, STILL_ENDED } from './signIn'
-import { forgetFreshSignIn, wantsFreshSignIn } from '../freshSignIn'
+import { forgetFreshSignIn, sessionHasEnded, wantsFreshSignIn } from '../freshSignIn'
 
 // oxlint-disable-next-line react/only-export-components -- pass-through re-exports, as the Supabase build's file has
 export { hasRole, ROLE_RANK, useAuth } from '../authAccess'
@@ -144,7 +144,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const onSessionExpired = () => {
       if (renewing) return
       // An ended session: a renewal keeps the same session, so it could only be refused again.
-      if (peekSignedOutReason() !== null || wantsFreshSignIn()) {
+      if (peekSignedOutReason() !== null || sessionHasEnded()) {
         void clearDeadSession()
         return
       }
