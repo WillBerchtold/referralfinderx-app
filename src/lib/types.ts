@@ -420,6 +420,12 @@ export interface OfficePage {
 
 /** One pin of `GET /offices/points`: the office's id and its map point
  *  (WGS 84 degrees). The office read itself carries no point. */
+/** Where the search map opens before any search (`GET /offices/home`): the box around the clinic's own placed
+ *  offices, `[[west, south], [east, north]]`, or null when none is placed. A box, never an office's point. */
+export interface MapHome {
+  bounds: [[number, number], [number, number]] | null
+}
+
 export interface OfficePoint {
   /** The office's street line with its unit, when the route sends one. The
    *  map's rows, card and shared-building pins read it; without it they fall
@@ -1597,6 +1603,7 @@ export interface StandardNameMatch {
 /** Why an office could not be placed on the map from its street address (`GET /map/places`). */
 export type MapPlaceReason =
   | 'no_street' | 'po_box' | 'no_state' | 'no_town' | 'no_match' | 'tie' | 'disagrees' | 'zip_differs' | 'removed'
+  | 'unreadable'
 
 /** One office on the Master settings map list. */
 export interface MapPlaceOffice {

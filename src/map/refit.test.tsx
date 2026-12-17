@@ -44,7 +44,7 @@ vi.mock('maplibre-gl', () => ({
 vi.mock('pmtiles', () => ({ Protocol: class { tile = vi.fn() } }))
 vi.mock('./webgl', () => ({ webglSupported: () => true }))
 
-const { api } = vi.hoisted(() => ({ api: { listOfficePoints: vi.fn() } }))
+const { api } = vi.hoisted(() => ({ api: { listOfficePoints: vi.fn(), officeHome: vi.fn(async () => null) } }))
 vi.mock('../lib/api', async () => {
   const actual = await vi.importActual<typeof import('../lib/api')>('../lib/api')
   return { ...actual, api }

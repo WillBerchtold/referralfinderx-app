@@ -2,8 +2,10 @@ import { useCallback, useEffect, useState, type ComponentType, type ReactNode } 
 import type { ThemeKey } from '../lib/themes'
 import type { MapFailure, MapPanelProps } from './MapPanel'
 import type { MapPins } from './useMapPins'
+import type { ViewBounds } from './view'
 import { mapTilesUrl } from './config'
 import { webglSupported } from './webgl'
+import { api } from '../lib/api'
 import { MAP_NO_WEBGL, MAP_OUTSIDE, MAP_OUTSIDE_SAMPLE, MAP_UNAVAILABLE, OSM_COPYRIGHT_URL, OSM_CREDIT_TEXT, mapLabel } from './words'
 
 /**
@@ -21,6 +23,9 @@ import { MAP_NO_WEBGL, MAP_OUTSIDE, MAP_OUTSIDE_SAMPLE, MAP_UNAVAILABLE, OSM_COP
  *    map area is one plain line. The points still arrive, so the rail keeps
  *    its letters and distances. Nothing reaches the error boundary and nothing
  *    tries again by itself.
+ *  - Opening: with no search, the map opens on the area of the clinic's own
+ *    offices (`GET /offices/home`, read once per mount), unless the person
+ *    moved the map to a view of their own while the app is open (view.ts).
  *  - Credit: whenever a basemap is shown, "© OpenStreetMap contributors"
  *    links to the copyright page, on the map, in both themes. It is never
  *    folded behind a button.
@@ -61,6 +66,16 @@ export default function MapStage({ pins, theme, children, onDrawn, scene }: MapS
     return () => { live = false }
   }, [wanted, Panel])
 
+  // Where the map opens with no search: the area of the clinic's own offices, read once per mount
+  // (`GET /offices/home`); null when there is none, the map then opens on the whole country.
+  const [home, setHome] = useState<ViewBounds | null | undefined>(undefined)
+  useEffect(() => {
+    if (!wanted) return undefined
+    const controller = new AbortController()
+    api.officeHome({ signal: controller.signal }).then((b) => { if (!controller.signal.aborted) setHome(b) })
+    return () => controller.abort()
+  }, [wanted])
+
   // How many pins the map last finished drawing, on the region as
   // `data-map-drawn` (screenshot scripts wait on it).
   const [drawn, setDrawn] = useState<number | null>(null)
@@ -96,7 +111,7 @@ export default function MapStage({ pins, theme, children, onDrawn, scene }: MapS
         ) : (
           <>
             {Panel ? (
-              <Panel scene={scene} points={pins.points} fitKey={pins.key} theme={theme} tilesUrl={tilesUrl} onFail={onFail} onDrawn={onPanelDrawn} onCover={setCovered} />
+              <Panel scene={scene} points={pins.points} fitKey={pins.key} theme={theme} tilesUrl={tilesUrl} onFail={onFail} onDrawn={onPanelDrawn} onCover={setCovered} home={home} />
             ) : (
               <div className="mapx-canvas" aria-hidden="true" />
             )}

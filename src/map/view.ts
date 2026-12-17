@@ -9,6 +9,24 @@ export type ViewBounds = [[number, number], [number, number]]
 /** The lower 48 states, while no search has pins. */
 export const OVERVIEW: ViewBounds = [[-124.8, 24.4], [-66.9, 49.4]]
 
+/**
+ * The last view the person moved the search map to, kept in memory while the
+ * app is open (never stored: a view can show where someone lives). With no
+ * search, the map opens there rather than on the clinic's area.
+ */
+let personsView: ViewBounds | null = null
+export function rememberView(bounds: ViewBounds | null) { personsView = bounds }
+export function rememberedView(): ViewBounds | null { return personsView }
+
+/**
+ * Where the search map opens: the search's pins; else the view the person
+ * last moved to; else the area of the clinic's own offices (`home`, from
+ * `GET /offices/home`); else the whole country.
+ */
+export function openingView(pins: ViewBounds | null, home: ViewBounds | null | undefined): ViewBounds {
+  return pins ?? personsView ?? home ?? OVERVIEW
+}
+
 /** The box around the pins, or null when there are none. */
 export function boundsOf(points: readonly OfficePoint[]): ViewBounds | null {
   if (points.length === 0) return null

@@ -87,6 +87,25 @@ describe('an office’s place on its page', () => {
     expect(await screen.findByText('On the map, placed by hand.')).toBeInTheDocument()
   })
 
+  it('after the address changed there is nothing to undo, so no Undo', async () => {
+    h.officePlace.mockResolvedValue(place({ status: 'placed', source: 'census', point: { lat: 43.07, lon: -89.4 },
+      suggestion: null, reason: '', reason_label: '', can_undo: false }))
+    show()
+    expect(await screen.findByText('On the map.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Remove from the map' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument()
+  })
+
+  it('a street line that cannot be read: says so, and offers "Place it myself" only', async () => {
+    h.officePlace.mockResolvedValue(place({ reason: 'unreadable',
+      reason_label: 'We could not read this as a street address', suggestion: null,
+      start: { lat: 41.82, lon: -71.41, near: 'town' } }))
+    show()
+    expect(await screen.findByText('Not on the map. We could not read this as a street address.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Use this place' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Place it myself' })).toBeInTheDocument()
+  })
+
   it('someone who may not change the address reads why, with no action', async () => {
     h.officePlace.mockResolvedValue(place({ can_place: false }))
     show()
