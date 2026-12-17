@@ -28,7 +28,7 @@ export function townPickOf(id: string, options: readonly PlaceOption[]): TownPic
   const o = options.find((x) => x.id === id)
   if (!o || (o.kind !== 'town' && o.kind !== 'place')) return null
   const town = (o.kind === 'place' ? (o.parent ?? townOfPlaceId(o.id)) : o.id) ?? ''
-  const townId = (town.startsWith('town:') ? town : `town:${town}`) as TownId
+  const townId = (town.startsWith('town:') || town.startsWith('own:') ? town : `town:${town}`) as TownId
   const labels = placeLabels(options)
   const own = o.county_id ? options.find((x) => x.kind === 'county' && countyKey(x.id) === countyKey(o.county_id)) : undefined
   return {

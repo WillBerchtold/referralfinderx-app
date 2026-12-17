@@ -37,6 +37,23 @@ describe('typed ids', () => {
   })
 })
 
+describe('a town the clinic keeps as typed', () => {
+  const cheyenne: PlaceOption = { id: 'own:7', kind: 'town', label: 'Cheyenne', state: 'WY', count: 2, town_id: 7 }
+
+  it('is a typed id, a town on screen, and stays typed through the old-text conversion', () => {
+    expect(isPlaceId('own:7')).toBe(true)
+    expect(isPlaceId('own:0')).toBe(false)
+    expect(isPlaceId('own:x')).toBe(false)
+    expect(placeWord('own:99')).toBe('a town')
+    expect(convertLegacyLocations(['own:7', 'Laramie'], { Laramie: [] })).toEqual(['own:7', 'Laramie'])
+    expect(legacyTexts(['own:7', 'Laramie'])).toEqual(['Laramie'])
+  })
+
+  it('is listed under Towns with its count, found by its name', () => {
+    expect(flat('chey', [...ALL, cheyenne])).toEqual([['Towns', ['Cheyenne']]])
+  })
+})
+
 describe('grouping', () => {
   it('lists Areas, Counties, Towns, each A-Z, with a town’s places indented under it', () => {
     expect(flat('')).toEqual([

@@ -9,9 +9,10 @@ export type { PlaceKind, PlaceOption, PlacesResponse, PlaceId, TownId, CountyId,
  * Screen words are town, county and area only.
  */
 
-const TYPED_ID = /^(?:town:[0-9A-Za-z]+|county:[0-9A-Za-z]+|place:[0-9A-Za-z]+:[^,\s]+|area:[0-9]+)$/
+const TYPED_ID = /^(?:town:[0-9A-Za-z]+|county:[0-9A-Za-z]+|place:[0-9A-Za-z]+:[^,\s]+|area:[0-9]+|own:[1-9][0-9]*)$/
 
-/** True for a typed id (`town:`, `county:`, `place:`, `area:`); anything else is legacy text. */
+/** True for a typed id (`town:`, `county:`, `place:`, `area:`, or `own:` for a town the clinic keeps as typed);
+ *  anything else is legacy text. */
 export function isPlaceId(value: string): boolean {
   return TYPED_ID.test(value)
 }
@@ -19,6 +20,8 @@ export function isPlaceId(value: string): boolean {
 /** The kind a typed id names, or null for legacy text. */
 export function placeIdKind(value: string): PlaceKind | null {
   if (!isPlaceId(value)) return null
+  // A clinic's own town is a town on screen.
+  if (value.startsWith('own:')) return 'town'
   return value.slice(0, value.indexOf(':')) as PlaceKind
 }
 

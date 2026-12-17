@@ -878,7 +878,8 @@ export interface LocationMapping {
  * value is legacy text, still answered.
  */
 export type PlaceKind = 'town' | 'county' | 'place' | 'area'
-export type TownId = `town:${string}`
+/** A Census town (`town:<geoid>`), or a town the clinic keeps as typed (`own:<its towns row id>`). */
+export type TownId = `town:${string}` | `own:${string}`
 export type CountyId = `county:${string}`
 export type PlaceAliasId = `place:${string}`
 export type AreaId = `area:${string}`

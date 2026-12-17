@@ -4,6 +4,12 @@ import { TEST_PLACES } from '../test/townPicks'
 import type { PlaceOption } from './types'
 
 describe('townPickOf', () => {
+  it('a town the clinic keeps as typed is picked by its own id and sent as it is', () => {
+    const own: PlaceOption = { id: 'own:7', kind: 'town', label: 'Cheyenne', state: 'WY', count: 2, town_id: 7 }
+    const pick = townPickOf('own:7', [...TEST_PLACES, own])
+    expect(pick).toEqual({ town: 'own:7', place: null, label: 'Cheyenne', location: 'Cheyenne', county: '' })
+    expect(townWire(pick!)).toEqual({ town: 'own:7' })
+  })
   it('a place names its town, keeps its card, and brings the town’s county', () => {
     expect(townPickOf('place:4103907000:whiteaker', TEST_PLACES)).toEqual({
       town: 'town:4103907000', place: 'place:4103907000:whiteaker',
