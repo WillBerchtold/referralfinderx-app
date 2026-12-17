@@ -27,6 +27,7 @@ import {
   FIXTURE_EVENT_TYPES, INSURANCE_PLAN_NAMES, LEGACY_AGES_TEXT, agesText, changeRequests, fixtureLogs,
   fixtureProfile, fixtureUsers, historyEvents, insurancePlans, locationMappings, offices, outOfStateMappings, ref, sampleCityMappings, samplePlaceOf, sampleStreets, savedFilters,
   fixtureAreaRows, fixtureAreaTowns, fixtureLegacy, fixtureLocationMatch, fixturePlaceOptions, fixtureReferencePlaces,
+  MORE_FIRST_ID, loadMoreSample, loadMoreSampleSoon, moreSampleNeeded,
   specialtyCounts, subspecialtyCounts, stripHeldKeys, withSpecialistReferred,
   FIXTURE_TEAMS, FIXTURE_TEAM_MEMBERS, FIXTURE_TICKET_ROUTES, fixtureTicketNotifications, fixtureTickets, setFixtureTeamRole,
   brindlecoveCardiologyMenomoneeFalls,
@@ -148,6 +149,17 @@ const FIXTURE_SNAPSHOTS: Snapshot[] = [
 
 function delay(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, LATENCY_MS))
+}
+
+/** The later cities' offices load this long after the first pins are answered (or after the first read
+ *  that could use them), so the first draw never waits for them; pins that need them load them at once. */
+const MORE_AFTER_FIRST_DRAW_MS = 1500
+
+/** Waits for the later sample cities' offices when this search could find one of them (see moreSampleNeeded):
+ *  at once for the pins, else when they load after the first draw. */
+async function moreFor(locations?: readonly string[], pins = false): Promise<void> {
+  if (!moreSampleNeeded(locations)) return
+  await (pins ? loadMoreSample() : loadMoreSampleSoon(MORE_AFTER_FIRST_DRAW_MS))
 }
 
 // ─── Office filtering (_apply_filters) ─────────────────────────────────────
@@ -1568,6 +1580,7 @@ export const fixtureApi: Partial<typeof api> = {
 
   listOffices: async (filters: OfficeFilters = {}): Promise<OfficePage> => {
     await delay()
+    await moreFor(filters.locations)
     const filtered = applyOfficeFilters(offices, filters)
     const sorted = [...filtered].sort((a, b) => compareOffices(a, b, filters.sort, filters.direction))
     const offset = filters.offset ?? 0
@@ -1588,6 +1601,8 @@ export const fixtureApi: Partial<typeof api> = {
   listOfficePoints: async (filters: OfficeFilters = {}, opts: PointsReadOptions = {}): Promise<OfficePointsPage | NoMap> => {
     await delay()
     if (!fixtureMapOn()) return NO_MAP
+    await moreFor(filters.locations, true)
+    void loadMoreSampleSoon(MORE_AFTER_FIRST_DRAW_MS)
     const { limit, offset, sort: _sort, direction: _direction, ...rest } = filters
     void _sort
     void _direction
@@ -1615,6 +1630,7 @@ export const fixtureApi: Partial<typeof api> = {
 
   listOfficeGroups: async (filters: OfficeFilters = {}): Promise<OfficeGroupPage> => {
     await delay()
+    await moreFor(filters.locations)
     const filtered = applyOfficeFilters(offices, filters)
     const groups = groupOffices(filtered)
     const sorted = [...groups].sort((a, b) => compareGroups(a, b, filters.sort, filters.direction))
@@ -1636,11 +1652,13 @@ export const fixtureApi: Partial<typeof api> = {
    */
   directoryFilterCounts: async (query: FilterCountsQuery = {}): Promise<FilterCounts> => {
     await delay()
+    await moreFor()
     return fixtureFilterCounts(query)
   },
 
   getOffice: async (id: number): Promise<Office> => {
     await delay()
+    if (id >= MORE_FIRST_ID) await loadMoreSample()
     const office = offices.find((o) => o.id === id)
     if (!office) throw new Error(`Office #${id} not found in the fixture`)
     // The record read alone carries the street (`OfficeRecordOut`).

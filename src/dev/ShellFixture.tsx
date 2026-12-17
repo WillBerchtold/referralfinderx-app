@@ -36,7 +36,7 @@ import MasterSettings from '../pages/master/MasterSettings'
 import MasterDashboard from '../pages/master/MasterDashboard'
 import type { OfficeFilters, UiPrefs } from '../lib/types'
 import { fixtureApi, setFixtureTicketRole, shellProfile, teamsFixtureApi, ticketsFixtureApi } from './fixtureApi'
-import { fixtureProfile, fixtureTicketNotifications, setFixtureTeamRole } from './fixtureData'
+import { enableMoreSample, fixtureProfile, fixtureTicketNotifications, setFixtureTeamRole } from './fixtureData'
 import { directoryFixtureApi } from './directoryFixture'
 import { insuranceListFixtureApi, insuranceListPlansRead } from './insuranceListFixture'
 import { COMPACT_FIXTURE_STATES, compactActiveState, compactGetOffice, compactListOffices, setCompactFixtureState, type CompactFixtureState } from './compactResultsFixture'
@@ -608,6 +608,8 @@ function DemoLine({ here = false }: { here?: boolean }) {
  */
 export function DemoApp() {
   installFixtureApi()
+  // The demo has every state: the later cities' towns now, their offices after the first map draws.
+  enableMoreSample()
   setFixtureTicketRole(fixtureProfile.role)
   const teams = setFixtureTeamRole(fixtureProfile.role)
   const profile = shellProfile({ ...fixtureProfile, teams })
