@@ -20,7 +20,7 @@ export const MAX_BODY_BYTES = 1_000_000 - 20_000
 export type Field =
   | 'skip' | 'name' | 'specialty' | 'subspecialty' | 'town' | 'state' | 'townState' | 'address' | 'street'
   | 'street2' | 'postal' | 'phone' | 'fax' | 'phoneFax' | 'website' | 'newPatients' | 'children' | 'spanish'
-  | 'insurer'
+  | 'insurer' | 'insuranceList'
 
 /** The choices beside each column, in the order the menu lists them. */
 export const FIELD_LABEL: Record<Field, string> = {
@@ -43,6 +43,7 @@ export const FIELD_LABEL: Record<Field, string> = {
   children: 'Sees children',
   spanish: 'Spanish spoken',
   insurer: 'Insurance plan (Y or N)',
+  insuranceList: 'Insurance plans taken, listed in one cell',
 }
 export const FIELD_ORDER = Object.keys(FIELD_LABEL) as Field[]
 
@@ -210,6 +211,9 @@ export function guessField(header: string, cells: string[]): Field {
   }
   if (byName) return byName
   const filled = cells.filter((c) => c.trim())
+  // "Insurance", "Plans accepted": a list of names in each cell ("Aetna; Medicaid"), unless it holds Y and N.
+  if (/\b(insurances?|plans?|payers?|carriers?)\b/i.test(header) && filled.length > 0
+      && !filled.every((c) => { const m = insurerMark(c); return m !== null && m !== '' })) return 'insuranceList'
   if (header.trim() && header.trim().length <= MAX_INSURER_NAME && filled.length > 0
       && filled.every((c) => { const m = insurerMark(c); return m !== null && m !== '' })) return 'insurer'
   return 'skip'
@@ -324,7 +328,20 @@ export interface BuiltList {
   hasState: boolean
   /** One plain sentence when the list cannot be sent at all, else null. */
   problem: string | null
+  /** Cells written another way and sent in one standard form, per kind: how many, and the first as an example. */
+  formats: Partial<Record<FormatKind, { count: number; from: string; to: string }>>
 }
+
+export type FormatKind = 'state' | 'phone' | 'fax' | 'postal'
+export const FORMAT_LABEL: Record<FormatKind, string> = { state: 'State', phone: 'Phone', fax: 'Fax', postal: 'ZIP code' }
+
+/** The names in a cell of an insurance list column: "Aetna; Medicaid, Tufts" -> three names. */
+export function insuranceNames(cell: string): string[] {
+  return cell.split(/\s*(?:[;,|\n]|\s\/\s)\s*/).map((n) => n.replace(/\s+/g, ' ').trim()).filter(Boolean)
+}
+
+/** The most distinct plan names one list column may hold. */
+export const MAX_LISTED_PLANS = 60
 
 /** The list screen of the server (app/list_import.py), run here first: phrases that name a person. */
 const PATIENT_PHRASES = [
@@ -371,11 +388,39 @@ export function buildList(rows: string[][], headerRow: number, columns: Column[]
   want('Spanish', has('spanish'))
   const insurerNames = insurers.map((c) => c.header.trim().replace(/^insurer\s*:\s*/i, '').replace(/\s+/g, ' ').slice(0, MAX_INSURER_NAME))
   insurerNames.forEach((n) => out.push(`insurer:${n}`))
+  // A column that lists plans by name: each name it holds is a plan of its own, yes where a row names it.
+  const lists = chosen.filter((c) => c.field === 'insuranceList')
+  const listed = new Map<string, string>()
+  for (const c of lists) {
+    for (const r of rows.slice(headerRow + 1)) {
+      for (const n of insuranceNames(r[c.index] ?? '')) {
+        const name = n.slice(0, MAX_INSURER_NAME)
+        const key = name.toLowerCase()
+        if (insurerNames.some((x) => x.toLowerCase() === key)) continue
+        // One plan per name whatever its case; a capitalized spelling is the one kept ("Medicaid" over "medicaid").
+        const had = listed.get(key)
+        if (!had || (had === had.toLowerCase() && name !== name.toLowerCase())) listed.set(key, name)
+      }
+    }
+  }
+  for (const name of listed.values()) out.push(`insurer:${name}`)
+  const insurerAt = (name: string) => out.findIndex((c) => c.toLowerCase() === `insurer:${name.toLowerCase()}`)
   const at = (name: string) => out.indexOf(name)
 
   const built: BuiltList = {
     columns: out, rows: [], fileRows: [], skipped: [], notes: [], patientRows: [], patientColumns: [],
-    hasState: has('state') || has('townState') || has('address'), problem: null,
+    hasState: has('state') || has('townState') || has('address'), problem: null, formats: {},
+  }
+  const tidy = (kind: FormatKind, from: string, to: string) => {
+    if (!to || from === to) return
+    const f = built.formats[kind]
+    if (f) f.count += 1
+    else built.formats[kind] = { count: 1, from, to }
+  }
+  for (const n of listed.values()) if (looksLikePatientInformation(n)) built.patientColumns.push(n)
+  if (listed.size > MAX_LISTED_PLANS) {
+    built.problem = `The insurance column names ${listed.size} different plans. Up to ${MAX_LISTED_PLANS} can be loaded at once: check it for spelling differences, or set it to Do not load.`
+    return built
   }
   for (const n of insurerNames) if (looksLikePatientInformation(n)) built.patientColumns.push(n)
   if (!has('name')) {
@@ -410,12 +455,12 @@ export function buildList(rows: string[][], headerRow: number, columns: Column[]
         case 'specialty': set('specialty', v); break
         case 'subspecialty': set('subspecialty', v); break
         case 'town': set('town', v); break
-        case 'state': set('state', stateCode(v) || v); break
+        case 'state': tidy('state', v, stateCode(v)); set('state', stateCode(v) || v); break
         case 'website': set('website', v); break
         case 'newPatients': set('new patients', v); break
         case 'children': set('children', v); break
         case 'spanish': set('Spanish', v); break
-        case 'postal': set('postal code', zipText(v)); break
+        case 'postal': tidy('postal', v, zipText(v)); set('postal code', zipText(v)); break
         case 'street': {
           const k = at('street')
           row[k] = row[k] ? `${v}, ${row[k]}` : v
@@ -467,13 +512,21 @@ export function buildList(rows: string[][], headerRow: number, columns: Column[]
               notes.push(`The ${c.field === 'fax' ? 'fax' : 'phone'} cell holds more than one number; the first was kept.`)
               continue
             }
+            if (found.length === 1) tidy(to, v, p.number)
             set(to, p.number)
+          }
+          break
+        }
+        case 'insuranceList': {
+          for (const n of insuranceNames(v)) {
+            const k = insurerAt(n.slice(0, MAX_INSURER_NAME))
+            if (k >= 0) row[k] = 'Y'
           }
           break
         }
         case 'insurer': {
           const mark = insurerMark(v)
-          const k = out.indexOf(`insurer:${insurerNames[insurers.indexOf(c)]}`)
+          const k = insurerAt(insurerNames[insurers.indexOf(c)])
           if (mark === null) notes.push(`An insurance cell says something other than yes or no; it was kept as unknown.`)
           row[k] = mark ?? 'U'
           break

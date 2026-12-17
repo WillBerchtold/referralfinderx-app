@@ -1611,8 +1611,26 @@ export interface ListLoadBody {
   rows: string[][]
   /** The state of rows that give none, when the spreadsheet has no state column. */
   state?: string
-  /** One per insurance column: one of the clinic's plans, or a line of the insurance list. */
-  plans?: { column: string; plan_id?: number; ref_id?: string }[]
+  /** One per insurance column: one of the clinic's plans, or (the default) the clinic's own plan under the
+   *  heading, one per line when the person said which lines a column headed by an insurer alone covers. */
+  plans?: { column: string; plan_id?: number; ref_id?: string; lines?: ('commercial' | 'medicaid' | 'medicare' | 'duals')[] }[]
+  /** The person's answers in the review: "keep", or one of a value's suggestions. One covers every row. */
+  answers?: { kind: 'town' | 'specialty' | 'subspecialty'; typed: string; state?: string; choice: string }[]
+}
+
+/** One typed value of the spreadsheet as the review lists it: what it becomes, and on how many offices. */
+export interface ListLoadName {
+  kind: 'town' | 'specialty' | 'subspecialty' | 'insurance'
+  typed: string
+  state: string
+  offices: number
+  /** standard: a known spelling, shown by its standard name; suggest: close or shared, applied only if accepted;
+   *  own: kept as typed, the clinic's own. */
+  outcome: 'standard' | 'suggest' | 'own'
+  standard: string | null
+  suggestions: { value: string; label: string }[]
+  /** The accepted value, "keep", or null (the default). */
+  chosen: string | null
 }
 
 export interface ListLoadRow {
@@ -1644,4 +1662,9 @@ export interface ListLoadResult {
   unknown_specialties: string[]
   towns_loaded: boolean
   fingerprint: string
+  names: ListLoadName[]
+  /** The plans this load adds, by name. */
+  new_plans: string[]
+  /** Rows (in what was sent) added with no town. */
+  no_town: number[]
 }

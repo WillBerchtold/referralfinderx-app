@@ -31,8 +31,8 @@ const result = (over: Partial<ListLoadResult> = {}): ListLoadResult => ({
   adding: [{ row: 1, name: 'Harbor Example Cardiology', town: 'Providence', state: 'RI' },
     { row: 3, name: 'Bay Example Eye', town: 'Warwick', state: 'RI' }],
   already: [{ row: 3, name: 'Bay Example Eye', reason: 'Same office as row 1 of this spreadsheet.' }],
-  look: [{ row: 2, reason: 'The town was not found in Rhode Island. Check its spelling.' }],
-  blanked: [], unknown_specialties: [], towns_loaded: true, fingerprint: 'x', ...over,
+  look: [{ row: 2, reason: 'No office name.' }],
+  blanked: [], unknown_specialties: [], towns_loaded: true, fingerprint: 'x', names: [], new_plans: [], no_town: [], ...over,
 })
 
 beforeEach(() => {
@@ -81,6 +81,13 @@ describe('Load a spreadsheet', () => {
 
   it('shows each column beside its field with samples, never takes the notes column, then reviews and loads', async () => {
     await chooseFile(CSV, 'offices.csv')
+    // Every column recognized: a quick confirmation, each column beside what it fills.
+    const quick = await screen.findByRole('list', { name: 'Your columns' })
+    expect(screen.getByText(/Every column was recognized/)).toBeInTheDocument()
+    expect(within(quick).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'Practice NameOffice name', 'SpecialtySpecialty', 'City, StateTown and state ("Providence, RI")', 'PhonePhone',
+      'NotesNot loaded: notes can hold patient information'])
+    fireEvent.click(screen.getByRole('button', { name: 'Change how columns are read' }))
     const list = await screen.findByRole('list', { name: 'Your columns' })
     const cards = within(list).getAllByRole('listitem')
     expect(cards.map((c) => shown(within(c).getByRole('combobox', { name: /fills$/ }))))
@@ -101,11 +108,12 @@ describe('Load a spreadsheet', () => {
     expect(screen.getByText(/a look and will be left out/).textContent).toBe('1 row needs a look and will be left out.')
     const look = screen.getByRole('list', { name: 'Rows that need a look' })
     expect(within(look).getByText('Row 5')).toBeInTheDocument()
-    expect(within(look).getByText(/not found in Rhode Island/)).toBeInTheDocument()
+    expect(within(look).getByText('No office name.')).toBeInTheDocument()
 
     // A repeat within the spreadsheet is said as one, not as an office already here.
     expect(screen.getByText(/an office above it/).textContent).toBe('1 row repeats an office above it in the spreadsheet; each office is added once.')
-    expect(screen.queryByText(/already in your directory and will not be changed/)).not.toBeInTheDocument()
+    // A first load into an empty directory says nothing about offices already there.
+    expect(screen.queryByText(/already in your directory/)).not.toBeInTheDocument()
     // A row named inside a reason is its row in the file too.
     expect(screen.getByText('Row 6. Same office as row 4 of this spreadsheet.')).toBeInTheDocument()
 
@@ -148,12 +156,98 @@ describe('Load a spreadsheet', () => {
 
   it('matches an insurance column to the clinic plan of that name, and a column can be left out', async () => {
     await chooseFile(`Name,Town,State,Example Health Plan\nExample Clinic,Providence,RI,Y\n`, 'offices.csv')
+    fireEvent.click(await screen.findByRole('button', { name: 'Change how columns are read' }))
     const plan = await screen.findByRole('combobox', { name: 'The plan Example Health Plan answers' })
     expect(shown(plan)).toBe('Example Health Plan')
+    // Matched to a plan of the clinic's: no question about its lines.
     fireEvent.click(screen.getByRole('button', { name: 'Review' }))
     await waitFor(() => expect(h.previewList).toHaveBeenCalled())
     expect(h.previewList.mock.calls[0][0].plans).toEqual([{ column: 'Example Health Plan', plan_id: 7 }])
     expect(h.previewList.mock.calls[0][0].columns).toContain('insurer:Example Health Plan')
+    expect(screen.queryByText(/Which lines does/)).not.toBeInTheDocument()
+  })
+
+  it('an insurance column is the clinic’s own plan by its heading, with no list to pick from', async () => {
+    await chooseFile(`Name,Town,State,Tarn Mutual,Glimmer Medicare\nExample Clinic,Providence,RI,Y,N\n`, 'offices.csv')
+    fireEvent.click(await screen.findByRole('button', { name: 'Change how columns are read' }))
+    const plan = await screen.findByRole('combobox', { name: 'The plan Tarn Mutual answers' })
+    expect(shown(plan)).toBe('Your plan “Tarn Mutual”')
+    fireEvent.click(plan)
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(
+      ['Your plan “Tarn Mutual”', 'Example Health Plan', 'Do not load this column'])
+    fireEvent.click(screen.getByRole('option', { name: 'Your plan “Tarn Mutual”' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }))
+    await screen.findByText('Review, then load')
+    expect(h.previewList.mock.calls[0][0].plans).toEqual([
+      { column: 'Tarn Mutual', lines: [] }, { column: 'Glimmer Medicare', lines: [] }])
+    // An insurer alone does not say its line: asked once, Not sure by default. A heading naming a line is not asked.
+    expect(screen.getByText('Which lines does “Tarn Mutual” cover?')).toBeInTheDocument()
+    expect(screen.queryByText(/Which lines does “Glimmer Medicare”/)).not.toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Not sure' })).toBeChecked()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Medicaid' }))
+    await waitFor(() => expect(h.previewList).toHaveBeenCalledTimes(2))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Commercial' }))
+    await waitFor(() => expect(h.previewList).toHaveBeenCalledTimes(3))
+    expect(h.previewList.mock.calls[2][0].plans[0]).toEqual({ column: 'Tarn Mutual', lines: ['medicaid', 'commercial'] })
+    expect(screen.getByText('Each becomes a plan of its own: Tarn Mutual Medicaid, Tarn Mutual Commercial.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Load 2 offices' }))
+    await waitFor(() => expect(h.applyList).toHaveBeenCalled())
+    expect(h.applyList.mock.calls[0][0].plans[0].lines).toEqual(['medicaid', 'commercial'])
+  })
+
+  it('one Insurance column listing plans by name becomes a yes for each plan it names', async () => {
+    await chooseFile(
+      `Name,Town,State,Insurance\nHarbor Example,Providence,RI,"Glimmer Health; Medicaid"\nBay Example,Warwick,RI,Tarn Mutual\n`,
+      'offices.csv')
+    fireEvent.click(await screen.findByRole('button', { name: 'Review' }))
+    await waitFor(() => expect(h.previewList).toHaveBeenCalled())
+    const sent: ListLoadBody = h.previewList.mock.calls[0][0]
+    expect(sent.columns).toEqual(['name', 'town', 'state', 'insurer:Glimmer Health', 'insurer:Medicaid', 'insurer:Tarn Mutual'])
+    expect(sent.rows).toEqual([['Harbor Example', 'Providence', 'RI', 'Y', 'Y', ''], ['Bay Example', 'Warwick', 'RI', '', '', 'Y']])
+    expect(sent.plans?.map((p) => p.column)).toEqual(['Glimmer Health', 'Medicaid', 'Tarn Mutual'])
+  })
+
+  it('shows what was read another way, one answer per value, and sends the answer', async () => {
+    h.previewList.mockResolvedValue(result({
+      look: [], already: [], names: [
+        { kind: 'town', typed: 'St Louis', state: 'MO', offices: 3, outcome: 'standard', standard: 'St. Louis', suggestions: [], chosen: null },
+        { kind: 'specialty', typed: 'PT', state: '', offices: 2, outcome: 'standard', standard: 'Physical Therapy', suggestions: [], chosen: null },
+        { kind: 'town', typed: 'Hamilton', state: 'NJ', offices: 1, outcome: 'suggest', standard: null, chosen: null,
+          suggestions: [{ value: '3400129100', label: 'Hamilton (Mercer County)' }, { value: '3400129130', label: 'Hamilton (Atlantic County)' }] },
+        { kind: 'town', typed: 'Brindle Hollow', state: 'MO', offices: 1, outcome: 'own', standard: null, suggestions: [], chosen: null },
+      ],
+    }))
+    await chooseFile(`Name,Town,State,Phone\nHarbor Example,St Louis,Mo.,(314) 555-0100\n`, 'offices.csv')
+    fireEvent.click(await screen.findByRole('button', { name: 'Review' }))
+    const tidied = await screen.findByRole('region', { name: 'How your values were read' })
+    expect(within(tidied).getByText(/St Louis, MO/).textContent).toBe('TownSt Louis, MO →becomes St. Louis')
+    expect(within(tidied).getByText('3 offices')).toBeInTheDocument()
+    expect(within(tidied).getByText(/Physical Therapy/)).toBeInTheDocument()
+    // Formats read on this computer: state and phone, each with an example.
+    expect(within(tidied).getByText(/^Mo\.\s*$/).textContent).toBe('StateMo. →becomes MO')
+    expect(within(tidied).getByText(/^\(314\) 555-0100\s*$/).textContent).toBe('Phone(314) 555-0100 →becomes 314-555-0100')
+    expect(within(tidied).getByText(/Kept as written, as your own: Brindle Hollow, MO/)).toBeInTheDocument()
+    // A double meaning is offered, never applied: kept as typed until accepted.
+    const hamilton = within(tidied).getByRole('combobox', { name: 'Hamilton, NJ: use' })
+    expect(shown(hamilton)).toBe('Keep “Hamilton” as written')
+    pick(hamilton, 'Use Hamilton (Mercer County)')
+    await waitFor(() => expect(h.previewList).toHaveBeenCalledTimes(2))
+    expect(h.previewList.mock.calls[1][0].answers).toEqual([{ kind: 'town', state: 'NJ', typed: 'Hamilton', choice: '3400129100' }])
+    // A standard name can be declined for the person's own spelling.
+    pick(within(tidied).getByRole('combobox', { name: 'St Louis, MO: use' }), 'Keep “St Louis”')
+    await waitFor(() => expect(h.previewList).toHaveBeenCalledTimes(3))
+    expect(h.previewList.mock.calls[2][0].answers).toContainEqual({ kind: 'town', state: 'MO', typed: 'St Louis', choice: 'keep' })
+  })
+
+  it('on a later load, offices already in the directory are one small line', async () => {
+    h.listImportState.mockResolvedValue({ offices: 40, can_load: true, towns_loaded: true, states: ['RI'] })
+    h.previewList.mockResolvedValue(result({ already_there: 4, already: [
+      { row: 1, name: 'A', reason: 'Already in your directory.' }, { row: 2, name: 'B', reason: 'Already in your directory.' },
+      { row: 3, name: 'C', reason: 'Already in your directory.' }, { row: 4, name: 'D', reason: 'Already in your directory.' }] }))
+    await chooseFile(CSV, 'offices.csv')
+    fireEvent.click(await screen.findByRole('button', { name: 'Review' }))
+    expect((await screen.findByText(/already in your directory and will be skipped/)).textContent)
+      .toBe('4 rows are already in your directory and will be skipped.')
   })
 
   it('an old .xls gets one plain sentence saying what to do', async () => {

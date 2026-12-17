@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { api, ApiError } from '../../lib/api'
-import type { InsurerLine, ListImportState, ListLoadBody, ListLoadResult, StandardPlan } from '../../lib/types'
+import type { ListImportState, ListLoadBody, ListLoadName, ListLoadResult, StandardPlan } from '../../lib/types'
 import { SpreadsheetError, readWorkbook, type Workbook } from '../../lib/spreadsheet'
 import {
-  FIELD_LABEL, FIELD_ORDER, MANY, MAX_BODY_BYTES, STATE_NAMES, buildList, findHeader, jsonBytes, leftOutCsv,
+  FIELD_LABEL, FIELD_ORDER, FORMAT_LABEL, MANY, MAX_BODY_BYTES, STATE_NAMES, buildList, findHeader, jsonBytes, leftOutCsv,
   looksLikePatientInformation, readColumns, rowWords, sampleCsv, type Column, type Field, type Note,
 } from '../../lib/listColumns'
 import Button from '../../ui/Button'
@@ -14,6 +14,7 @@ import Select from '../../ui/Select'
 import Panel from '../../ui/Panel'
 import ListRows from '../../ui/ListRows'
 import Skeleton from '../../ui/Skeleton'
+import Checkbox from '../../ui/Checkbox'
 
 type Step = 'choose' | 'columns' | 'review' | 'done'
 
@@ -34,22 +35,125 @@ function download(name: string, text: string) {
   URL.revokeObjectURL(url)
 }
 
-/** The plan an insurance column's name already names: one of the clinic's plans, else one line of the list. */
-function planFor(name: string, plans: StandardPlan[], lines: InsurerLine[]): string {
-  const w = words(name)
-  const plan = plans.find((p) => words(p.name) === w)
-    ?? (plans.filter((p) => p.insurer && words(p.insurer) === w).length === 1 ? plans.find((p) => p.insurer && words(p.insurer) === w) : undefined)
-  if (plan) return `plan:${plan.id}`
-  const named = lines.filter((l) => words(l.name) === w)
-  const byInsurer = lines.filter((l) => words(l.insurer) === w)
-  const line = named.length === 1 ? named[0] : byInsurer.length === 1 ? byInsurer[0] : undefined
-  return line ? `ref:${line.ref_id}` : ''
+/** The clinic's plan an insurance column's heading already names, as a choice; '' (the default) is the clinic's
+ *  own plan under the heading, found by name or added. */
+function planFor(name: string, plans: StandardPlan[]): string {
+  const plan = plans.find((p) => words(p.name) === words(name))
+  return plan ? `plan:${plan.id}` : ''
 }
+
+/** Insurance is insurer x line. A heading that names a line ("Tufts Medicare") says it; an insurer alone does not. */
+const LINE_WORDS = /\b(commercial|medicaid|medicare|duals?|dual eligible|advantage|marketplace|chip)\b/i
+const LINES = [
+  { value: 'commercial', label: 'Commercial' }, { value: 'medicaid', label: 'Medicaid' },
+  { value: 'medicare', label: 'Medicare' }, { value: 'duals', label: 'Duals' },
+] as const
+type Line = (typeof LINES)[number]['value']
+
+const KIND_LABEL: Record<ListLoadName['kind'], string> = {
+  town: 'Town', specialty: 'Specialty', subspecialty: 'Subspecialty', insurance: 'Insurance',
+}
+const nameKey = (n: { kind: string; state?: string; typed: string }) => `${n.kind}|${n.state ?? ''}|${n.typed}`
+const KEEP = 'keep'
 
 /** The cells shown beside a column: a cell that looks like patient information is never shown. */
 function sampleWords(samples: string[]): string {
   if (!samples.length) return 'Empty'
   return samples.map((s) => (looksLikePatientInformation(s) ? '(hidden)' : s.length > 40 ? `${s.slice(0, 39)}…` : s)).join(' · ')
+}
+
+/**
+ * What was tidied, one pattern for every kind of value: a known spelling shown with its standard name, a close or
+ * shared one offered (applied only if accepted), and the rest kept as typed, the clinic's own. One answer covers every
+ * row with that value; the defaults are already chosen, so a person can load without touching any of it.
+ */
+function Tidied({ names, formats, answers, askLines, lineChoice, busy, onAnswer, onLines }: {
+  names: ListLoadName[]
+  formats: ReturnType<typeof buildList>['formats']
+  answers: Record<string, string>
+  askLines: string[]
+  lineChoice: Record<string, Line[]>
+  busy: boolean
+  onAnswer: (key: string, value: string) => void
+  onLines: (name: string, lines: Line[]) => void
+}) {
+  const changed = names.filter((n) => n.outcome !== 'own')
+  const own = names.filter((n) => n.outcome === 'own')
+  const formatRows = Object.entries(formats) as [keyof typeof FORMAT_LABEL, { count: number; from: string; to: string }][]
+  if (!changed.length && !own.length && !formatRows.length && !askLines.length) return null
+  const row = 'grid min-w-0 grid-cols-[minmax(0,1fr)] items-center gap-x-4 gap-y-1.5 px-2.5 py-2.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,16rem)]'
+  return (
+    <section aria-label="How your values were read" className="grid min-w-0 gap-2">
+      <h3 className="label">How your values were read</h3>
+      <p className="byline">One answer covers every row with that value. Nothing here needs an answer to load.</p>
+      <ul className="divide-y divide-[var(--ds-color-line)] rounded-[var(--ds-radius-m)] border border-[var(--ds-color-line-2)]">
+        {changed.map((n) => {
+          const key = nameKey(n)
+          const value = answers[key] ?? ''
+          const where = n.kind === 'town' ? `, ${n.state}` : ''
+          return (
+            <li key={key} className={row}>
+              <div className="min-w-0">
+                <p className="text-[var(--ink)]">
+                  <span className="byline mr-1.5">{KIND_LABEL[n.kind]}</span>
+                  {n.outcome === 'standard'
+                    ? <>{`${n.typed}${where}`} <span aria-hidden="true">→</span><span className="sr-only">becomes</span> <b>{n.standard}</b></>
+                    : <>{`${n.typed}${where}`}</>}
+                </p>
+                <p className="byline">{`${plural(n.offices, 'office', 'offices')}${n.outcome === 'suggest' ? (n.kind === 'town' ? ' · more than one town has this name, or it is close to one' : ' · close to a standard name') : ''}`}</p>
+              </div>
+              {n.outcome === 'standard' && n.kind === 'town' && (
+                <Select aria-label={`${n.typed}${where}: use`} value={value} disabled={busy} onChange={(e) => onAnswer(key, e.target.value)}>
+                  <option value="">{`Use “${n.standard}”`}</option>
+                  <option value={KEEP}>{`Keep “${n.typed}”`}</option>
+                </Select>
+              )}
+              {n.outcome === 'suggest' && (
+                <Select aria-label={`${n.typed}${where}: use`} value={value === KEEP ? '' : value} disabled={busy} onChange={(e) => onAnswer(key, e.target.value)}>
+                  <option value="">{`Keep “${n.typed}” as written`}</option>
+                  {n.suggestions.map((o) => <option key={o.value} value={o.value}>{`Use ${o.label}`}</option>)}
+                </Select>
+              )}
+            </li>
+          )
+        })}
+        {formatRows.map(([kind, f]) => (
+          <li key={`format-${kind}`} className={row}>
+            <div className="min-w-0">
+              <p className="text-[var(--ink)]">
+                <span className="byline mr-1.5">{FORMAT_LABEL[kind]}</span>
+                {f.from} <span aria-hidden="true">→</span><span className="sr-only">becomes</span> <b>{f.to}</b>
+              </p>
+              <p className="byline">{`${plural(f.count, 'cell', 'cells')} written this way or another, all in one form`}</p>
+            </div>
+          </li>
+        ))}
+        {askLines.map((name) => {
+          const chosen = lineChoice[name] ?? []
+          const toggle = (line: Line, on: boolean) => onLines(name, on ? [...chosen, line] : chosen.filter((l) => l !== line))
+          return (
+            <li key={`lines-${name}`} className="grid min-w-0 gap-2 px-2.5 py-2.5">
+              <p className="text-[var(--ink)]"><span className="byline mr-1.5">Insurance</span>{`Which lines does “${name}” cover?`}</p>
+              <div className="flex flex-wrap gap-x-4 gap-y-2" role="group" aria-label={`Lines ${name} covers`}>
+                {LINES.map((l) => (
+                  <Checkbox key={l.value} label={l.label} checked={chosen.includes(l.value)} disabled={busy}
+                    onChange={(e) => toggle(l.value, e.target.checked)} />
+                ))}
+                <Checkbox label="Not sure" checked={chosen.length === 0} disabled={busy || chosen.length === 0}
+                  onChange={() => onLines(name, [])} />
+              </div>
+              <p className="byline">{chosen.length ? `Each becomes a plan of its own: ${chosen.map((c) => `${name} ${LINES.find((l) => l.value === c)?.label}`).join(', ')}.` : `Kept as one plan, “${name}”.`}</p>
+            </li>
+          )
+        })}
+      </ul>
+      {own.length > 0 && (
+        <p className="byline">
+          {`Kept as written, as your own: ${own.slice(0, 12).map((n) => `${n.typed}${n.kind === 'town' ? `, ${n.state}` : ''}`).join(' · ')}${own.length > 12 ? ` and ${own.length - 12} more` : ''}.`}
+        </p>
+      )}
+    </section>
+  )
 }
 
 /** Rows by their number in the file, each with its reason in full: a reason is what a person acts on, so it wraps
@@ -71,7 +175,6 @@ export default function SpreadsheetTab() {
   const [info, setInfo] = useState<ListImportState | null>(null)
   const [infoError, setInfoError] = useState('')
   const [plans, setPlans] = useState<StandardPlan[]>([])
-  const [lines, setLines] = useState<InsurerLine[]>([])
   const [step, setStep] = useState<Step>('choose')
   const [fileName, setFileName] = useState('')
   const [book, setBook] = useState<Workbook | null>(null)
@@ -80,6 +183,12 @@ export default function SpreadsheetTab() {
   const [columns, setColumns] = useState<Column[]>([])
   const [planChoice, setPlanChoice] = useState<Record<number, string>>({})
   const [stateChoice, setStateChoice] = useState('')
+  // The person's answers in the review: per typed value ("keep", or an accepted suggestion), and per insurance
+  // column headed by an insurer alone, the lines it covers ([]: not sure).
+  const [answers, setAnswers] = useState<Record<string, string>>({})
+  const [lineChoice, setLineChoice] = useState<Record<string, Line[]>>({})
+  const [showColumns, setShowColumns] = useState(false)
+  const [startOffices, setStartOffices] = useState(0)
   const [reading, setReading] = useState(false)
   const [fileError, setFileError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -98,7 +207,6 @@ export default function SpreadsheetTab() {
       })
       .catch((e) => setInfoError(e instanceof Error ? e.message : 'Could not load. Try again.'))
     api.listInsurancePlans().then((p) => setPlans(p as StandardPlan[])).catch(() => setPlans([]))
-    api.listInsurers().then(setLines).catch(() => setLines([]))
   }, [])
 
   // Each step's heading takes focus, so a keyboard or screen-reader user starts at the top of the new step.
@@ -118,7 +226,10 @@ export default function SpreadsheetTab() {
     setSheetAt(at)
     setHeaderRow(h)
     setColumns(cols)
-    setPlanChoice(Object.fromEntries(cols.filter((c) => c.field === 'insurer').map((c) => [c.index, planFor(c.header.replace(/^insurer\s*:\s*/i, ''), plans, lines)])))
+    setPlanChoice(Object.fromEntries(cols.filter((c) => c.field === 'insurer').map((c) => [c.index, planFor(c.header.replace(/^insurer\s*:\s*/i, ''), plans)])))
+    setAnswers({})
+    setLineChoice({})
+    setShowColumns(false)
   }
 
   const choose = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -132,6 +243,7 @@ export default function SpreadsheetTab() {
       setBook(wb)
       setFileName(file.name)
       openSheet(wb, 0)
+      setStartOffices(info?.offices ?? 0)
       setPreview(null)
       setResult(null)
       setStep('columns')
@@ -150,21 +262,31 @@ export default function SpreadsheetTab() {
   const built = useMemo(() => (book ? buildList(rows, headerRow, effective) : null), [book, rows, headerRow, effective])
   const twice = FIELD_ORDER.filter((f) => !MANY.has(f) && columns.filter((c) => c.field === f).length > 1)
   const insurerCols = effective.filter((c) => c.field === 'insurer')
-  const unplanned = insurerCols.filter((c) => !planChoice[c.index])
   const chosenPlans = insurerCols.map((c) => planChoice[c.index]).filter(Boolean)
   const planTwice = chosenPlans.some((p, i) => chosenPlans.indexOf(p) !== i)
   const needsState = !!built && !built.hasState && !stateChoice
+  // Every column read as a field (or a notes column, never loaded): the step is a quick confirmation.
+  const quick = !showColumns && columns.length > 0 && columns.every((c) => c.locked || c.field !== 'skip')
+    && FIELD_ORDER.every((f) => MANY.has(f) || columns.filter((c) => c.field === f).length <= 1)
+  // Every insurance column as sent (a Y or N column, or a name from a column that lists plans).
+  const insurerNames = built ? built.columns.filter((c) => c.startsWith('insurer:')).map((c) => c.slice(8)) : []
+  // Y and N columns come first in what is sent, in order; then the names a list column holds.
+  const askLines = insurerNames.filter((n, i) => !LINE_WORDS.test(n) && !(insurerCols[i] && planChoice[insurerCols[i].index]))
 
-  const body = (): ListLoadBody | null => {
+  const body = (given: Record<string, string> = answers, givenLines: Record<string, Line[]> = lineChoice): ListLoadBody | null => {
     if (!built) return null
-    const insurerNames = built.columns.filter((c) => c.startsWith('insurer:')).map((c) => c.slice(8))
     return {
       columns: built.columns,
       rows: built.rows,
       state: built.hasState ? stateChoice || undefined : stateChoice,
-      plans: insurerCols.map((c, i) => {
-        const [kind, id] = (planChoice[c.index] ?? '').split(/:(.*)/)
-        return kind === 'plan' ? { column: insurerNames[i], plan_id: Number(id) } : { column: insurerNames[i], ref_id: id }
+      plans: insurerNames.map((name, i) => {
+        const col = insurerCols[i]
+        const [kind, id] = ((col && planChoice[col.index]) ?? '').split(/:(.*)/)
+        return kind === 'plan' ? { column: name, plan_id: Number(id) } : { column: name, lines: givenLines[name] ?? [] }
+      }),
+      answers: Object.entries(given).map(([key, choice]) => {
+        const [kind, state, ...typed] = key.split('|')
+        return { kind: kind as 'town' | 'specialty' | 'subspecialty', state, typed: typed.join('|'), choice }
       }),
     }
   }
@@ -191,6 +313,23 @@ export default function SpreadsheetTab() {
     try {
       setPreview(await api.previewList(b))
       setStep('review')
+    } catch (e) {
+      setError(refusal(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  /** An answer in the review: one decision for every row with that value; the counts are read again. */
+  const answer = async (nextAnswers: Record<string, string>, nextLines: Record<string, Line[]> = lineChoice) => {
+    setAnswers(nextAnswers)
+    setLineChoice(nextLines)
+    const b = body(nextAnswers, nextLines)
+    if (!b) return
+    setBusy(true)
+    setError('')
+    try {
+      setPreview(await api.previewList(b))
     } catch (e) {
       setError(refusal(e))
     } finally {
@@ -247,13 +386,6 @@ export default function SpreadsheetTab() {
 
   return (
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5">
-      {!info.towns_loaded && (
-        <Alert intent="caution" title="The town list is not loaded on this server">
-          No town can be found until it is, so every row would need a look. Ask the person who runs your server to
-          load it.
-        </Alert>
-      )}
-
       {step === 'choose' && (
         <Panel title={<span ref={heading} tabIndex={-1} className="!outline-none">Load your spreadsheet</span>} icon="file-text">
           <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 text-[length:var(--fs-15)] text-[var(--ink)]">
@@ -294,9 +426,15 @@ export default function SpreadsheetTab() {
           icon="file-text"
         >
           <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
-            <p className="text-[length:var(--fs-15)] text-[var(--ink)]">
-              Each of your columns is beside the field it will fill. Change any that are wrong, or choose Do not load.
-            </p>
+            {quick ? (
+              <p className="text-[length:var(--fs-15)] text-[var(--ink)]">
+                {`Every column was recognized. Check what each one fills, then review.`}
+              </p>
+            ) : (
+              <p className="text-[length:var(--fs-15)] text-[var(--ink)]">
+                Each of your columns is beside the field it will fill. Change any that are wrong, or choose Do not load.
+              </p>
+            )}
             <div className="grid gap-3 sm:grid-cols-2">
               {book.sheets.length > 1 && (
                 <FormField label="Sheet">
@@ -320,7 +458,17 @@ export default function SpreadsheetTab() {
               </FormField>
             </div>
 
-            <div role="list" aria-label="Your columns" className="grid gap-2.5">
+            {quick && (
+              <ul aria-label="Your columns" className="divide-y divide-[var(--ds-color-line)] rounded-[var(--ds-radius-m)] border border-[var(--ds-color-line-2)]">
+                {columns.map((c) => (
+                  <li key={c.index} className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-x-4 px-3.5 py-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+                    <span className="truncate font-semibold text-[var(--ink)]" title={c.header}>{c.header}</span>
+                    <span className="byline truncate">{c.locked ? 'Not loaded: notes can hold patient information' : FIELD_LABEL[c.field]}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {!quick && <div role="list" aria-label="Your columns" className="grid gap-2.5">
               {columns.map((c) => (
                 <div role="listitem" key={c.index} className={CARD}>
                   <div className="min-w-0">
@@ -338,7 +486,7 @@ export default function SpreadsheetTab() {
                         const field = e.target.value as Field
                         setColumns((all) => all.map((x) => (x.index === c.index ? { ...x, field } : x)))
                         if (field === 'insurer' && !planChoice[c.index]) {
-                          setPlanChoice((p) => ({ ...p, [c.index]: planFor(c.header, plans, lines) }))
+                          setPlanChoice((p) => ({ ...p, [c.index]: planFor(c.header, plans) }))
                         }
                       }}
                     >
@@ -349,28 +497,21 @@ export default function SpreadsheetTab() {
                         aria-label={`The plan ${c.header} answers`}
                         value={planChoice[c.index] ?? ''}
                         onChange={(e) => setPlanChoice((p) => ({ ...p, [c.index]: e.target.value }))}
-                        invalid={!planChoice[c.index]}
                       >
-                        <option value="">Choose the plan</option>
-                        <option value="skip">Do not load this column</option>
+                        {/* The default: the clinic's own plan by this heading, added if it is not there yet. */}
+                        {!plans.some((p) => words(p.name) === words(c.header)) && <option value="">{`Your plan “${c.header}”`}</option>}
                         {plans.length > 0 && (
                           <optgroup label="Your plans">
                             {plans.map((p) => <option key={p.id} value={`plan:${p.id}`}>{p.name}</option>)}
                           </optgroup>
                         )}
-                        {lines.length > 0 && (
-                          <optgroup label="Add from the insurance list">
-                            {lines.filter((l) => !plans.some((p) => p.ref_id === l.ref_id)).map((l) => (
-                              <option key={l.ref_id} value={`ref:${l.ref_id}`}>{l.name}</option>
-                            ))}
-                          </optgroup>
-                        )}
+                        <option value="skip">Do not load this column</option>
                       </Select>
                     )}
                   </div>
                 </div>
               ))}
-            </div>
+            </div>}
 
             {!built.hasState && (
               <FormField label="State for these offices" hint="Your spreadsheet has no state column. Rows written as “Town, ST” keep their own state.">
@@ -386,11 +527,6 @@ export default function SpreadsheetTab() {
             {twice.length > 0 && (
               <Alert intent="caution" title="Two columns fill one field">
                 {`${twice.map((f) => FIELD_LABEL[f]).join(', ')}: set one of them to Do not load.`}
-              </Alert>
-            )}
-            {unplanned.length > 0 && (
-              <Alert intent="info" title="Choose a plan for each insurance column">
-                Pick one of your plans, add one from the insurance list, or choose Do not load this column.
               </Alert>
             )}
             {planTwice && (
@@ -422,12 +558,13 @@ export default function SpreadsheetTab() {
                 icon="check"
                 loading={busy}
                 busyLabel="Checking"
-                disabled={!!built.problem || twice.length > 0 || unplanned.length > 0 || planTwice || needsState
+                disabled={!!built.problem || twice.length > 0 || planTwice || needsState
                   || built.patientRows.length > 0 || built.patientColumns.length > 0 || tooBig}
                 onClick={() => void review()}
               >
                 Review
               </Button>
+              {quick && <Button variant="secondary" onClick={() => setShowColumns(true)}>Change how columns are read</Button>}
               <Button variant="ghost" onClick={startOver}>Choose another file</Button>
             </div>
           </div>
@@ -439,16 +576,35 @@ export default function SpreadsheetTab() {
           <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 text-[length:var(--fs-15)] text-[var(--ink)]">
             <ul className="grid gap-1">
               <li><b>{plural(preview.to_add, 'office', 'offices')}</b> will be added to your directory.</li>
-              {preview.already_there - repeats(preview) > 0 && (
-                <li><b>{plural(preview.already_there - repeats(preview), 'row is', 'rows are')}</b> already in your directory and will not be changed.</li>
+              {leftOut(preview).length > 0 && (
+                <li><b>{plural(leftOut(preview).length, 'row needs', 'rows need')}</b> a look and will be left out.</li>
               )}
-              {repeats(preview) > 0 && (
-                <li><b>{plural(repeats(preview), 'row repeats', 'rows repeat')}</b> an office above it in the spreadsheet; each office is added once.</li>
-              )}
-              <li><b>{plural(leftOut(preview).length, 'row needs', 'rows need')}</b> a look and will be left out.</li>
               {preview.towns_added > 0 && <li>{`${plural(preview.towns_added, 'town', 'towns')} will be added to your town list.`}</li>}
-              {preview.insurance_answers > 0 && <li>{`${plural(preview.insurance_answers, 'insurance answer', 'insurance answers')} will be kept${preview.plans_added ? `, with ${plural(preview.plans_added, 'new plan', 'new plans')}` : ''}.`}</li>}
+              {preview.insurance_answers > 0 && <li>{`${plural(preview.insurance_answers, 'insurance answer', 'insurance answers')} will be kept${preview.plans_added ? `, with ${plural(preview.plans_added, 'new plan', 'new plans')} of your own` : ''}.`}</li>}
+              {preview.no_town.length > 0 && <li>{`${plural(preview.no_town.length, 'office has', 'offices have')} no town and will be added without one.`}</li>}
+              {repeats(preview) > 0 && (
+                <li className="text-[var(--muted)]">{`${plural(repeats(preview), 'row repeats', 'rows repeat')} an office above it in the spreadsheet; each office is added once.`}</li>
+              )}
+              {/* Only when the directory already had offices: a load again, or after offices added by hand. */}
+              {startOffices > 0 && preview.already_there - repeats(preview) > 0 && (
+                <li className="text-[var(--muted)]">{`${plural(preview.already_there - repeats(preview), 'row is', 'rows are')} already in your directory and will be skipped.`}</li>
+              )}
             </ul>
+            <Tidied
+              names={preview.names}
+              formats={built.formats}
+              answers={answers}
+              askLines={askLines}
+              lineChoice={lineChoice}
+              busy={busy}
+              onAnswer={(key, value) => {
+                const next = { ...answers }
+                if (value === '') delete next[key]
+                else next[key] = value
+                void answer(next)
+              }}
+              onLines={(name, chosen) => void answer(answers, { ...lineChoice, [name]: chosen })}
+            />
             {leftOut(preview).length > 0 && (
               <section aria-label="Rows that need a look" className="min-w-0">
                 <h3 className="label mb-1">Need a look</h3>
@@ -472,14 +628,9 @@ export default function SpreadsheetTab() {
               <details className="min-w-0">
                 <summary className="cursor-pointer font-semibold">{`To be added (${preview.adding.length.toLocaleString('en-US')})`}</summary>
                 <ListRows ariaLabel="To be added" rows={preview.adding.slice(0, 500)} keyOf={(r) => r.row}
-                  primary={(r) => r.name ?? ''} secondary={(r) => `${r.town}, ${r.state} · Row ${fileRow(r.row)}`} />
+                  primary={(r) => r.name ?? ''} secondary={(r) => `${r.town ? `${r.town}, ` : ''}${r.state} · Row ${fileRow(r.row)}`} />
                 {preview.adding.length > 500 && <p className="byline mt-1">{`And ${(preview.adding.length - 500).toLocaleString('en-US')} more.`}</p>}
               </details>
-            )}
-            {preview.unknown_specialties.length > 0 && (
-              <p className="text-[var(--muted)]">
-                {`Kept as written (not on the standard list yet): ${preview.unknown_specialties.slice(0, 8).join(', ')}${preview.unknown_specialties.length > 8 ? ' and more' : ''}.`}
-              </p>
             )}
             {error && <Alert intent="negative" title="Not loaded">{error}</Alert>}
             <div className="flex flex-wrap items-center gap-2">
@@ -499,7 +650,7 @@ export default function SpreadsheetTab() {
         <Panel title={<span ref={heading} tabIndex={-1} className="!outline-none">Loaded</span>} meta={fileName} icon="check-circle">
           <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 text-[length:var(--fs-15)] text-[var(--ink)]">
             <Alert intent="positive" title={`${plural(result.added, 'office', 'offices')} added to your directory`}>
-              {`They are marked not checked yet. ${plural(result.already_there, 'row was', 'rows were')} already there or repeated, and ${plural(leftOut(result).length, 'row was', 'rows were')} left out.`}
+              {`They are marked not checked yet.${leftOut(result).length ? ` ${plural(leftOut(result).length, 'row was', 'rows were')} left out.` : ''}`}
             </Alert>
             <ul className="grid gap-2">
               <li>See them in <Link className="font-semibold text-[var(--accent)] hover:underline" to="/">Find an office</Link>, or each one’s entry, “Added from your list”, in <Link className="font-semibold text-[var(--accent)] hover:underline" to="/history">Directory history</Link>.</li>

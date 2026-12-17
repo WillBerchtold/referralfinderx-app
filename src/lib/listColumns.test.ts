@@ -4,7 +4,7 @@ import { resolve } from 'node:path'
 import { DecompressionStream, ReadableStream } from 'node:stream/web'
 import { readWorkbook } from './spreadsheet'
 import {
-  MAX_ROWS, NOTES_REASON, buildList, csvCell, findHeader, guessField, insurerMark, leftOutCsv, phoneNumbers,
+  MAX_LISTED_PLANS, MAX_ROWS, NOTES_REASON, buildList, csvCell, findHeader, guessField, insuranceNames, insurerMark, leftOutCsv, phoneNumbers,
   readColumns, rowWords, sampleCsv, splitAddress, splitTownState, zipText, type Column,
 } from './listColumns'
 import { readCsv } from './spreadsheet'
@@ -132,5 +132,43 @@ describe('the files a person downloads', () => {
     const list = buildList(rows, 0, cols)
     expect(list.problem).toBeNull()
     expect(list.rows.every((r) => r[list.columns.indexOf('phone')].includes('-555-'))).toBe(true)
+  })
+})
+
+describe('An insurance column that lists plans by name', () => {
+  it('is recognized by its heading when its cells hold names, not Y and N', () => {
+    expect(guessField('Insurance', ['Aetna; Medicaid', 'Tufts'])).toBe('insuranceList')
+    expect(guessField('Plans accepted', ['Aetna, Tufts'])).toBe('insuranceList')
+    expect(guessField('Example Health Plan', ['Y', 'N'])).toBe('insurer')
+  })
+
+  it('splits on semicolons, commas, bars and line breaks', () => {
+    expect(insuranceNames('Aetna; Medicaid,Tufts | Neighborhood\nMedicare  Advantage')).toEqual(
+      ['Aetna', 'Medicaid', 'Tufts', 'Neighborhood', 'Medicare Advantage'])
+  })
+
+  it('becomes one Y column per plan named, yes on each row that names it, blank elsewhere', () => {
+    const rows = [['Name', 'Insurance', 'Tufts'], ['Harbor Example', 'Aetna; medicaid', 'N'], ['Bay Example', 'Medicaid, tufts', '']]
+    const list = buildList(rows, 0, readColumns(rows, 0))
+    expect(list.columns).toEqual(['name', 'insurer:Tufts', 'insurer:Aetna', 'insurer:Medicaid'])
+    // A name a Y/N column already has is that column: the list's yes is added to it.
+    expect(list.rows).toEqual([['Harbor Example', 'N', 'Y', 'Y'], ['Bay Example', 'Y', '', 'Y']])
+  })
+
+  it('stops with one sentence when a column names more plans than can be loaded at once', () => {
+    const rows = [['Name', 'Insurance'], ...Array.from({ length: MAX_LISTED_PLANS + 1 }, (_, i) => [`Office ${i}`, `Plan ${i}`])]
+    expect(buildList(rows, 0, readColumns(rows, 0)).problem).toMatch(/names 61 different plans/)
+  })
+})
+
+describe('Cells written another way', () => {
+  it('are sent in one form and counted per kind, with the first as an example', () => {
+    const rows = [['Name', 'State', 'Phone', 'ZIP'], ['A', 'Ohio', '(614) 555-0100', '43215'], ['B', 'Oh.', '614.555.0101', '432151234'],
+      ['C', 'OH', '614-555-0102', '43215']]
+    const list = buildList(rows, 0, readColumns(rows, 0))
+    expect(list.rows.map((r) => r[list.columns.indexOf('state')])).toEqual(['OH', 'OH', 'OH'])
+    expect(list.formats.state).toEqual({ count: 2, from: 'Ohio', to: 'OH' })
+    expect(list.formats.phone).toEqual({ count: 2, from: '(614) 555-0100', to: '614-555-0100' })
+    expect(list.formats.postal).toEqual({ count: 1, from: '432151234', to: '43215-1234' })
   })
 })
