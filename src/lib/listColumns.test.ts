@@ -1,0 +1,136 @@
+import { describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { DecompressionStream, ReadableStream } from 'node:stream/web'
+import { readWorkbook } from './spreadsheet'
+import {
+  MAX_ROWS, NOTES_REASON, buildList, csvCell, findHeader, guessField, insurerMark, leftOutCsv, phoneNumbers,
+  readColumns, rowWords, sampleCsv, splitAddress, splitTownState, zipText, type Column,
+} from './listColumns'
+import { readCsv } from './spreadsheet'
+
+Object.assign(globalThis, { DecompressionStream, ReadableStream })
+
+const messy = async () => {
+  const book = await readWorkbook(new Uint8Array(readFileSync(resolve(__dirname, '../test/sheets/messy-referral-list.xlsx'))), 'x.xlsx')
+  return book.sheets[0].rows
+}
+
+describe('the columns of a messy spreadsheet', () => {
+  it('finds the header under the title rows and reads each column as its field', async () => {
+    const rows = await messy()
+    const header = findHeader(rows)
+    expect(header).toBe(3)
+    const cols = readColumns(rows, header)
+    expect(Object.fromEntries(cols.map((c) => [c.header, c.field]))).toEqual({
+      'Practice Name': 'name', Specialty: 'specialty', 'Street Address': 'street', Suite: 'street2',
+      'City, State': 'townState', Zip: 'postal', 'Phone / Fax': 'phoneFax', 'Accepting New Pts?': 'newPatients',
+      'Peds?': 'children', Spanish: 'spanish', Website: 'website', 'Example Health Plan': 'insurer',
+      'Harbor Example Plan': 'insurer', Notes: 'skip',
+    })
+    const notes = cols.find((c) => c.header === 'Notes')!
+    expect(notes.locked).toBe(NOTES_REASON)
+    expect(cols[0].samples).toEqual(['Harborview Cardiology Example', 'Bayside Dermatology Example', 'Mill River Eye Example'])
+  })
+
+  it('sends only the chosen columns, split and cleaned, numbered by their row in the file', async () => {
+    const rows = await messy()
+    const list = buildList(rows, 3, readColumns(rows, 3))
+    expect(list.columns).toEqual(['name', 'specialty', 'street', 'town', 'state', 'postal code', 'phone', 'fax',
+      'website', 'new patients', 'children', 'Spanish', 'insurer:Example Health Plan', 'insurer:Harbor Example Plan'])
+    expect(list.fileRows).toEqual([5, 6, 7, 9, 10, 11, 12, 13, 14, 15])
+    const row = (fileRow: number) => Object.fromEntries(list.columns.map((c, i) => [c, list.rows[list.fileRows.indexOf(fileRow)][i]]))
+    expect(row(5)).toMatchObject({ name: 'Harborview Cardiology Example', street: '100 Example Way, Suite 2', town: 'Providence',
+      state: 'RI', 'postal code': '02903', phone: '401-555-0101', fax: '401-555-0102', 'new patients': 'TRUE',
+      'insurer:Example Health Plan': 'Y', 'insurer:Harbor Example Plan': 'N' })
+    expect(row(6)).toMatchObject({ town: 'Providence', phone: '401-555-0103', fax: '' })
+    expect(row(7)).toMatchObject({ name: 'Mill River Eye Example', phone: '401-555-0105', fax: '401-555-0106' })
+    expect(row(9)).toMatchObject({ 'postal code': '02910', town: 'Cranston' })
+    expect(row(11)).toMatchObject({ name: '=1+1' })
+    expect(row(14)).toMatchObject({ phone: '401-555-0115', fax: '401-555-0116' })
+    // The notes column's text is never sent, and so never checked as a cell.
+    expect(JSON.stringify(list.rows)).not.toContain('DOB')
+    expect(list.patientRows).toEqual([])
+    expect(list.problem).toBeNull()
+  })
+})
+
+describe('cells', () => {
+  it('addresses, towns, phones, ZIPs and insurance marks', () => {
+    expect(splitAddress('12 Main St, Suite 4, Providence, RI 02903')).toEqual(
+      { street: '12 Main St, Suite 4', town: 'Providence', state: 'RI', postal: '02903' })
+    expect(splitAddress('12 Main St\nWest Warwick, Rhode Island 02893-1234')).toEqual(
+      { street: '12 Main St', town: 'West Warwick', state: 'RI', postal: '02893-1234' })
+    expect(splitAddress('12 Main St')).toBeNull()
+    expect(splitTownState('Providence, RI')).toEqual({ town: 'Providence', state: 'RI', postal: undefined })
+    expect(splitTownState('East Providence RI 02914')).toEqual({ town: 'East Providence', state: 'RI', postal: '02914' })
+    expect(splitTownState('Providence')).toEqual({ town: 'Providence' })
+    expect(phoneNumbers('Ph (401) 555-0100 ext 12; Fax: 401.555.0101')).toEqual([
+      { number: '401-555-0100 x12', label: 'phone' }, { number: '401-555-0101', label: 'fax' }])
+    expect(phoneNumbers('+1 401 555 0100')).toEqual([{ number: '401-555-0100', label: '' }])
+    expect(zipText('2903')).toBe('02903')
+    expect(zipText('029031234')).toBe('02903-1234')
+    expect(['Yes', 'x', '✓', 'no', '', '?', 'maybe'].map(insurerMark)).toEqual(['Y', 'Y', 'Y', 'N', '', 'U', null])
+    expect(rowWords([9, 4])).toBe('rows 4 and 9')
+    expect(rowWords([1, 2, 3, 4, 5, 6, 7])).toBe('rows 1, 2, 3, 4, 5 and 2 more')
+  })
+
+  it('reads "Address" holding whole addresses as a full address, and an unnamed Y/N column as insurance', () => {
+    expect(guessField('Address', ['1 A St, Providence, RI 02903', '2 B St, Warwick, RI 02886'])).toBe('address')
+    expect(guessField('Address', ['1 A St', '2 B St'])).toBe('street')
+    expect(guessField('Location', ['Providence, RI', 'Warwick, RI'])).toBe('townState')
+    expect(guessField('Tidewell Example', ['Y', 'N', ''])).toBe('insurer')
+    expect(guessField('Comments', ['Y'])).toBe('skip')
+    expect(guessField('Phone #', ['401-555-0100'])).toBe('phone')
+  })
+})
+
+const plain = (text: string) => readCsv(text)
+
+describe('patient information, long cells, too many rows', () => {
+  const header = 'Name,Town,State,Phone,Specialty'
+  it('names every row that looks like it holds patient information, in any sent column, never the value', () => {
+    for (const col of [0, 1, 3, 4]) {
+      const r = ['Example A', 'Providence', 'RI', '401-555-0100', 'Cardiology']
+      r[col] = 'DOB: 01/02/1990'
+      const rows = plain(`${header}\nExample B,Cranston,RI,401-555-0101,Urology\n${r.map(csvCell).join(',')}\n`)
+      const list = buildList(rows, 0, readColumns(rows, 0))
+      expect(list.patientRows).toEqual([3])
+    }
+  })
+
+  it('a cell over 200 characters leaves its row out, with its reason; over 5,000 rows is refused plainly', () => {
+    const rows = plain(`${header}\n${'x'.repeat(201)},Providence,RI,,\nOk Example,Providence,RI,,\n`)
+    const list = buildList(rows, 0, readColumns(rows, 0))
+    expect(list.skipped).toEqual([{ row: 2, reason: 'A cell is longer than 200 characters.' }])
+    expect(list.fileRows).toEqual([3])
+    const many = [['Name', 'Town'], ...Array.from({ length: MAX_ROWS + 1 }, (_, i) => [`Example ${i}`, 'Providence'])]
+    expect(buildList(many, 0, readColumns(many, 0)).problem).toMatch(/^This spreadsheet has 5,001 rows\. Up to 5,000/)
+  })
+
+  it('a 5,000-row list fits in one request', () => {
+    const many = [['Name', 'Specialty', 'Town', 'State', 'Phone', 'ZIP'],
+      ...Array.from({ length: MAX_ROWS }, (_, i) => [`Example Practice ${i}`, 'Family Medicine', 'Providence', 'RI', `401-555-${String(i).padStart(4, '0')}`, '02903'])]
+    const list = buildList(many, 0, readColumns(many, 0))
+    expect(list.rows).toHaveLength(MAX_ROWS)
+    expect(new TextEncoder().encode(JSON.stringify({ columns: list.columns, rows: list.rows })).length).toBeLessThan(980_000)
+  })
+})
+
+describe('the files a person downloads', () => {
+  it('the rows left out, with the reason first; a formula-like cell stays text', () => {
+    const rows = plain('Name,Town\n=1+1,Atlantis\nOk,Providence\n')
+    const cols: Column[] = readColumns(rows, 0)
+    const csv = leftOutCsv(rows, cols, [{ row: 2, reason: 'The town was not found in Rhode Island.' }])
+    expect(csv).toBe('﻿Row in your file,Why it was left out,Name,Town\r\n2,The town was not found in Rhode Island.,\'=1+1,Atlantis\r\n')
+  })
+
+  it('the sample spreadsheet loads as it is: every column recognized, invented 555 numbers only', () => {
+    const rows = readCsv(sampleCsv().slice(1))
+    const cols = readColumns(rows, findHeader(rows))
+    expect(cols.filter((c) => c.field === 'skip')).toEqual([])
+    const list = buildList(rows, 0, cols)
+    expect(list.problem).toBeNull()
+    expect(list.rows.every((r) => r[list.columns.indexOf('phone')].includes('-555-'))).toBe(true)
+  })
+})
