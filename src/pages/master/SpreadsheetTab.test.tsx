@@ -436,6 +436,28 @@ describe('Load a spreadsheet', () => {
     expect(h.previewList.mock.calls[1][0].plans).toEqual([{ column: 'Aetna', ref_ids: ['aetna.medicare'] }])
   })
 
+  it('a name whose plan depends on the state, used in several states, is asked once and kept as written by default', async () => {
+    h.previewList.mockResolvedValue(result({
+      look: [], already: [], names: [{ kind: 'insurance', typed: 'Medicaid', state: '', offices: 3, outcome: 'own', standard: null,
+        chosen: null, ref: 'm1', states: ['FL', 'GA'], ask_state: 2, suggestions: [
+          { value: 'state:FL', label: 'Florida Medicaid for all' }, { value: 'each', label: "Each office's own state" }] }],
+    }))
+    await chooseFile(`Name,Town,State,Medicaid\nHarbor Example,Tampa,FL,Y\nBay Example,Miami,FL,N\nGate Example,Valdosta,GA,Y\n`, 'offices.csv')
+    await review()
+    const choice = await screen.findByRole('region', { name: 'Your choice' })
+    expect(within(choice).getByText('Your offices are in 2 states. Which Medicaid is this?')).toBeInTheDocument()
+    const which = within(choice).getByRole('combobox', { name: 'Which Medicaid is this?' })
+    expect(shown(which)).toBe('Keep “Medicaid” as written')
+    fireEvent.click(which)
+    expect(screen.getAllByRole('option').map((o) => o.textContent))
+      .toEqual(['Keep “Medicaid” as written', 'Florida Medicaid for all', "Each office's own state"])
+    fireEvent.click(screen.getByRole('option', { name: "Each office's own state" }))
+    await waitFor(() => expect(h.previewList).toHaveBeenCalledTimes(2))
+    expect(h.previewList.mock.calls[1][0].answers).toEqual([{ kind: 'insurance', typed: 'Medicaid', ref: 'm1', choice: 'each' }])
+    // Not asked again as an insurer of the clinic's own, and not among the values kept as written.
+    expect(within(choice).queryByRole('group', { name: 'Lines Medicaid covers' })).not.toBeInTheDocument()
+  })
+
   it('a heading that says NOT is asked with nothing chosen, and read the way the person says; never among the matched columns', async () => {
     await chooseFile(`Name,Specialty,Town,State,Ins NOT accepted\nHarbor Example,Cardiology,Warwick,RI,"Medicaid, Tarn Mutual"\n`, 'offices.csv')
     const asked = await screen.findByRole('list', { name: 'Columns to check' })

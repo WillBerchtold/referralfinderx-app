@@ -135,6 +135,8 @@ function Choices({ names, answers, askLines, lineChoice, lineRefs, onAnswer, onA
   const [allDoubts, setAllDoubts] = useState(false)
   const doubts = allDoubts ? doubtful : doubtful.slice(0, FIRST_INSURERS)
   const suggest = names.filter((n) => n.outcome === 'suggest' && !n.ask_lines)
+  // A name whose meaning depends on the state, used by offices in several ("Medicaid"): asked once.
+  const byState = names.filter((n) => n.kind === 'insurance' && n.ask_state)
   const singles = suggest.filter((n) => n.suggestions.length === 1)
   const open = singles.filter((n) => answers.get(n.ref)?.choice !== n.suggestions[0].value)
   // One row per insurer: those the list knows (their own lines) and those it does not (the four lines).
@@ -143,7 +145,7 @@ function Choices({ names, answers, askLines, lineChoice, lineRefs, onAnswer, onA
     ...askLines.map((a) => ({ key: `lines-${a.name}`, name: a.name, offices: a.offices, known: null as ListLoadName | null })),
   ].sort((a, b) => b.offices - a.offices || a.name.localeCompare(b.name))
   const shown = all ? insurers : insurers.slice(0, FIRST_INSURERS)
-  const count = suggest.length + insurers.length + doubtful.length
+  const count = suggest.length + byState.length + insurers.length + doubtful.length
   if (!count) return null
   return (
     <section aria-label="Your choice" className="grid min-w-0 gap-2">
@@ -167,6 +169,26 @@ function Choices({ names, answers, askLines, lineChoice, lineRefs, onAnswer, onA
                 <Select aria-label={`${n.typed}${where}: use`} value={value === KEEP ? '' : value} onChange={(e) => onAnswer(n, e.target.value)}>
                   <option value="">{`Keep “${n.typed}” as written`}</option>
                   {n.suggestions.map((o) => <option key={o.value} value={o.value}>{`Use ${o.label}`}</option>)}
+                </Select>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      {byState.length > 0 && (
+        <ul aria-label="Plans by state" className={LIST}>
+          {byState.map((n) => {
+            const value = answers.get(n.ref)?.choice ?? ''
+            const name = n.read_as || n.typed
+            return (
+              <li key={n.ref} className={ROW}>
+                <div className="min-w-0">
+                  <p className="min-w-0 text-[var(--ink)]">{`Your offices are in ${n.ask_state} states. Which ${name} is this?`}</p>
+                  <p className="byline">{`${plural(n.offices, 'office', 'offices')} · ${(n.states ?? []).join(', ')}`}</p>
+                </div>
+                <Select aria-label={`Which ${name} is this?`} value={value === KEEP ? '' : value} onChange={(e) => onAnswer(n, e.target.value)}>
+                  <option value="">{`Keep “${name}” as written`}</option>
+                  {n.suggestions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                 </Select>
               </li>
             )
@@ -215,7 +237,7 @@ function Choices({ names, answers, askLines, lineChoice, lineRefs, onAnswer, onA
                         const line = lineOf(o.label)
                         const short = line ? LINES.find((l) => l.value === line)!.label : (o.label.split(' — ')[1] ?? o.label)
                         return (
-                          <Checkbox key={o.value} label={`${short}${o.in_state === false ? ' (not in your state)' : ''}`}
+                          <Checkbox key={o.value} label={`${short}${o.in_state === false ? ((n.states?.length ?? 0) > 1 ? ' (not in your offices’ states)' : ' (not in your state)') : ''}`}
                             checked={chosen.includes(o.value)} onChange={(e) => toggle(o.value, e.target.checked)} />
                         )
                       })}
@@ -267,7 +289,7 @@ function Tidied({ names, formats, answers, lineChoice, onAnswer }: ReviewProps) 
   // A heading already written as the list's name ("TennCare") changes nothing to show.
   const changed = names.filter((n) => n.outcome === 'standard' && !n.ask_lines && n.standard !== n.typed)
   // An insurance column split into lines is said by its line question, not again as kept.
-  const own = names.filter((n) => n.outcome === 'own' && !(n.kind === 'insurance' && (lineChoice.get(n.typed) ?? []).length))
+  const own = names.filter((n) => n.outcome === 'own' && !n.ask_state && !(n.kind === 'insurance' && (lineChoice.get(n.typed) ?? []).length))
   const formatRows = Object.entries(formats) as [keyof typeof FORMAT_LABEL, { count: number; from: string; to: string }][]
   const total = changed.length + formatRows.length + own.length
   if (!total) return null
@@ -466,7 +488,7 @@ export default function SpreadsheetTab() {
   const insurerNames = built ? built.columns.filter((c) => c.startsWith('insurer:')).map((c) => c.slice(8)) : []
   // Y and N columns come first in what is sent, in order; then the names a list column holds.
   // A heading the review read as a line of the insurance list, or as an insurer whose lines it asks, is not asked here.
-  const readAsList = new Set((preview?.names ?? []).filter((n) => n.kind === 'insurance' && n.outcome !== 'own').map((n) => words(n.typed)))
+  const readAsList = new Set((preview?.names ?? []).filter((n) => n.kind === 'insurance' && (n.outcome !== 'own' || n.ask_state)).map((n) => words(n.typed)))
   /** The Y/N column a plan sent comes from (by its plain heading), if any. */
   const columnOf = (name: string) => insurerCols.find((c) => words(planOfColumn(c)) === words(name))
   const askLines = insurerNames.filter((n) => {
