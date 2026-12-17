@@ -102,6 +102,36 @@ describe('the phrase box', () => {
     expect(screen.getByRole('status').textContent).toBe('')
   })
 
+  it('waits before moving to a place from the national list, which may be the start of a longer word', () => {
+    vi.useFakeTimers()
+    const onApply = vi.fn()
+    const national: PhraseVocabulary = { ...lists, findPlace: words => (words.join(' ') === 'de' ? { id: 'state:10', from: 0, to: 1 } : null) }
+    render(<PhraseBox vocabulary={national} current={none} onApply={onApply} />)
+    const box = screen.getByRole('combobox')
+    fireEvent.change(box, { target: { value: 'de' } })
+    expect(onApply).not.toHaveBeenCalled()
+    fireEvent.change(box, { target: { value: 'dermatology' } })
+    act(() => { vi.advanceTimersByTime(SETTLE_MS) })
+    expect(onApply).not.toHaveBeenCalled()
+    fireEvent.change(box, { target: { value: 'de' } })
+    fireEvent.keyDown(box, { key: 'Enter' })
+    expect(onApply.mock.lastCall?.[0]).toEqual({ ...none, location: 'state:10' })
+  })
+
+  it('keeps the words being typed while the page reaches the search in steps', () => {
+    const was = { ...none, specialty: 'Cardiology', location: 'town:5507953000', taking: true }
+    const { rerender } = render(<PhraseBox vocabulary={lists} current={was} onApply={() => {}} />)
+    const box = screen.getByRole('combobox') as HTMLInputElement
+    fireEvent.change(box, { target: { value: 'pediatrics' } })
+    rerender(<PhraseBox vocabulary={lists} current={{ ...was, taking: false }} onApply={() => {}} />)
+    expect(box.value).toBe('pediatrics')
+    rerender(<PhraseBox vocabulary={lists} current={{ ...none, specialty: 'Pediatrics' }} onApply={() => {}} />)
+    expect(box.value).toBe('pediatrics')
+    // Once there, the box follows the page again.
+    rerender(<PhraseBox vocabulary={lists} current={was} onApply={() => {}} />)
+    expect(box.value).toContain('Milwaukee')
+  })
+
   it('makes one step for Back per typing: the first search adds it, the rest replace it', () => {
     const onApply = vi.fn()
     render(<PhraseBox vocabulary={lists} current={none} onApply={onApply} />)

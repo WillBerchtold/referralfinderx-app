@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { buildBorders, buildIndex, buildZips, placeCounties, populations, readCsv, readGazetteer, townIds, townKind, townName } from './map/places.mjs'
+import { addSurvey, buildBorders, buildIndex, buildZips, placeCounties, populations, readCsv, readGazetteer, townIds, townKind, townName } from './map/places.mjs'
 
 describe('places', () => {
   it('names a town the way people say it', () => {
@@ -15,6 +15,7 @@ describe('places', () => {
   it('reads Gazetteer and population tables', () => {
     const gaz = readGazetteer('USPS\tGEOID\tNAME\tINTPTLAT\tINTPTLONG                    \nOH\t3916000\tCleveland city\t41.48\t-81.68\n')
     assert.deepEqual(gaz, [{ USPS: 'OH', GEOID: '3916000', NAME: 'Cleveland city', INTPTLAT: '41.48', INTPTLONG: '-81.68' }])
+    assert.deepEqual(readGazetteer('USPS|GEOID|NAME\nOH|3916000|Cleveland city\n'), [{ USPS: 'OH', GEOID: '3916000', NAME: 'Cleveland city' }])
     const csv = readCsv('SUMLEV,STATE,COUNTY,PLACE,NAME,POPESTIMATE2024,POPESTIMATE2025\n' +
       '040,39,000,00000,Ohio,1,11900000\n050,39,035,00000,Cuyahoga County,1,1230000\n' +
       '162,39,000,16000,"Cleveland city",1,360000\n157,39,035,16000,Cleveland city (pt.),1,360000\n')
@@ -22,6 +23,26 @@ describe('places', () => {
     assert.equal(pops.get('39'), 11900000)
     assert.equal(pops.get('39035'), 1230000)
     assert.equal(pops.get('3916000'), 360000)
+    // The survey fills only what the estimates leave out.
+    addSurvey(pops, 'GEO_ID|B01003_E001|B01003_M001\n1600000US3916000|1|2\n1600000US2407125|67000|900\n860Z200US02903|9|9\n')
+    assert.equal(pops.get('3916000'), 360000)
+    assert.equal(pops.get('2407125'), 67000)
+    assert.equal(pops.has('02903'), false)
+  })
+
+  it('uses the names people use, keeps the boroughs, and drops cities since merged', () => {
+    const at = { INTPTLAT: '0', INTPTLONG: '0' }
+    const index = buildIndex({
+      places: [
+        { GEOID: '2148006', NAME: 'Louisville/Jefferson County metro government (balance)', ...at },
+        { GEOID: '2148000', NAME: 'Louisville city', ...at },
+        { GEOID: '4007300', NAME: 'Boise City city', ...at },
+      ],
+      counties: [], cousubs: [{ GEOID: '3604710022', NAME: 'Brooklyn borough', FUNCSTAT: 'G', ...at }], pops: new Map(),
+    })
+    assert.deepEqual(index.states['21'].towns.map(t => [t[0], t[1]]), [['48006', 'Louisville']])
+    assert.equal(index.states['40'].towns[0][1], 'Boise City')
+    assert.equal(index.states['36'].towns[0][1], 'Brooklyn')
   })
 
   it('indexes states, counties and towns by state, most populous first', () => {

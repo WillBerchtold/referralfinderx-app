@@ -39,6 +39,14 @@ describe('the U.S. place index', () => {
     expect(find('cleveland, texas')).toBeUndefined()
   })
 
+  it('finds "St.", "Mt." and "Ft." names spelled either way', () => {
+    const saints = buildPlaceIndex({ states: { 27: { state: ['Minnesota', 'MN', 5700000, -94.6, 46.3], counties: [], towns: [['58000', 'St. Paul', 303000, -93.1, 44.95], ['44000', 'Mount Hope', 900, -93, 45]] } } } as never)
+    for (const said of ['St. Paul', 'saint paul', 'Saint Paul MN', 'st paul minnesota']) expect(findPlace(saints, words(said), FILLER)?.place.name).toBe('St. Paul')
+    expect(suggestPlaces(saints, 'saint p').map(p => p.name)).toEqual(['St. Paul'])
+    expect(suggestPlaces(saints, 'moun').map(p => p.name)).toEqual(['Mount Hope'])
+    expect(suggestPlaces(saints, 'mt ho').map(p => p.name)).toEqual(['Mount Hope'])
+  })
+
   it('reads town and township governments, their town word typed or not', () => {
     expect(find('South Kingstown')).toBe('city:4400967460')
     expect(find('south kingstown town')).toBe('city:4400967460')

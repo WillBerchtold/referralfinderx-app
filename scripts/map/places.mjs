@@ -28,7 +28,8 @@
  *   borders/zip-<ddd>.json    the ZIP areas' borders, by their first three digits
  *
  * Sources: the Census Bureau's Gazetteer files (names and points), its
- * population estimates (sub-est), and its cartographic boundary files at
+ * population estimates (sub-est; the American Community Survey's counts for
+ * what the estimates leave out: unincorporated places, Puerto Rico), and its cartographic boundary files at
  * 1:500,000, simplified here. Needs unzip.
  */
 import { execFileSync } from 'node:child_process'
@@ -54,6 +55,7 @@ export const SOURCES = {
   '2025_Gaz_cousubs_national.zip': '/geo/docs/maps-data/data/gazetteer/2025_Gazetteer/',
   '2025_Gaz_zcta_national.zip': '/geo/docs/maps-data/data/gazetteer/2025_Gazetteer/',
   'sub-est2025.csv': '/programs-surveys/popest/datasets/2020-2025/cities/totals/',
+  'acsdt5y2024-b01003.dat': '/programs-surveys/acs/summary_file/2024/table-based-SF/data/5YRData/',
 }
 
 export const STATE_NAMES = {
@@ -82,11 +84,25 @@ export function townName(name) {
   return words.join(' ')
 }
 
-/** A tab-separated Gazetteer table as objects (its header names trimmed). */
+/**
+ * Cities whose Census name is not the one people use: joined city-county
+ * governments, and a few written with a second name.
+ */
+const KNOWN_AS = {
+  '0622300': 'Paso Robles', '0665042': 'Ventura', 1303440: 'Athens', 1304204: 'Augusta', 1349008: 'Macon', 1571550: 'Honolulu',
+  1608830: 'Boise', 2146027: 'Lexington', 2148006: 'Louisville', 3011397: 'Butte', 4752006: 'Nashville',
+}
+/** New York City's boroughs: whole counties with no government of their own, and places people search for. */
+const BOROUGHS = new Set(['3600508510', '3604710022', '3606144919', '3608160323', '3608570915'])
+/** Merged cities the Census still lists beside the government that replaced them. */
+const REPLACED = new Set(['2071450', '2148000', '2236255'])
+
+/** A Gazetteer table as objects (its header names trimmed); 2025's columns are split by bars, earlier years' by tabs. */
 export function readGazetteer(text) {
   const [head, ...lines] = text.split(/\r?\n/).filter(Boolean)
-  const keys = head.split('\t').map(k => k.trim())
-  return lines.map(line => Object.fromEntries(line.split('\t').map((v, i) => [keys[i], v.trim()])))
+  const mark = head.includes('|') ? '|' : '\t'
+  const keys = head.split(mark).map(k => k.trim())
+  return lines.map(line => Object.fromEntries(line.split(mark).map((v, i) => [keys[i], v.trim()])))
 }
 
 /** A CSV table with plain or quoted fields, as objects. */
@@ -139,6 +155,16 @@ export function populations(rows) {
   return out
 }
 
+/** Fills in, from the survey's total-population table, every state, county, place and subdivision `pops` has no count for. */
+export function addSurvey(pops, text) {
+  for (const line of text.split(/\r?\n/)) {
+    const [geo, count] = line.split('|')
+    const id = /^(?:040|050|060|160)0000US(\d+)$/.exec(geo)?.[1]
+    if (id && !pops.get(id) && Number(count) > 0) pops.set(id, Number(count))
+  }
+  return pops
+}
+
 /** Each incorporated place's county (`SSPPPPP` → `CCC`): where most of its people live (summary level 157). */
 export function placeCounties(rows) {
   if (!rows.length) return new Map()
@@ -185,8 +211,8 @@ export function buildIndex({ places, counties, cousubs = [], pops, stateShapes, 
   const towns = new Map()
   for (const p of places) {
     const fips = p.GEOID.slice(0, 2)
-    if (!POSTAL[fips]) continue
-    towns.set(p.GEOID, { fips, code: p.GEOID.slice(2), name: townName(p.NAME), kind: townKind(p.NAME), county: placeCounty.get(p.GEOID) ?? '', pop: pops.get(p.GEOID) ?? 0, lon: +p.INTPTLONG, lat: +p.INTPTLAT })
+    if (!POSTAL[fips] || REPLACED.has(p.GEOID)) continue
+    towns.set(p.GEOID, { fips, code: p.GEOID.slice(2), name: KNOWN_AS[p.GEOID] ?? townName(p.NAME), kind: townKind(p.NAME), county: placeCounty.get(p.GEOID) ?? '', pop: pops.get(p.GEOID) ?? 0, lon: +p.INTPTLONG, lat: +p.INTPTLAT })
   }
   // A town government and a place of its name in its county (Boston city and
   // Boston city; Falmouth town and the Falmouth CDP) are one town: the town
@@ -199,7 +225,7 @@ export function buildIndex({ places, counties, cousubs = [], pops, stateShapes, 
   for (const c of cousubs) {
     const fips = c.GEOID.slice(0, 2)
     if (!POSTAL[fips] || !TOWNSHIP_STATES.has(fips)) continue
-    if (c.GEOID.endsWith('00000') || /not defined|undefined/i.test(c.NAME) || !WORKING.has(c.FUNCSTAT ?? '')) continue
+    if (c.GEOID.endsWith('00000') || /not defined|undefined/i.test(c.NAME) || (!WORKING.has(c.FUNCSTAT ?? '') && !BOROUGHS.has(c.GEOID))) continue
     const t = { fips, code: c.GEOID.slice(2), name: townName(c.NAME), kind: townKind(c.NAME), county: c.GEOID.slice(2, 5), pop: pops.get(c.GEOID) ?? 0, lon: +c.INTPTLONG, lat: +c.INTPTLAT }
     const key = fips + '|' + sameName(t.name)
     const same = (byStateName.get(key) ?? []).filter(p => p.code.length === 5 && towns.has(p.fips + p.code) &&
@@ -275,7 +301,7 @@ export function buildBorders({ states, counties, places, cousubs = [], zctas, ke
   }
   for (const { row, rings } of [...places, ...cousubs]) {
     if (!POSTAL[row.STATEFP] || (keep && !keep.has(row.GEOID))) continue
-    const o = outline(townName(row.NAMELSAD || row.NAME), rings, TOLERANCE.town)
+    const o = outline(KNOWN_AS[row.GEOID] ?? townName(row.NAMELSAD || row.NAME), rings, TOLERANCE.town)
     if (o) file(`${row.STATEFP}-towns.json`)[row.GEOID] = o
   }
   for (const { row, rings } of zctas) {
@@ -336,7 +362,7 @@ function main(argv) {
     places: readGazetteer(unzipText(at('2025_Gaz_place_national.zip'))),
     counties: readGazetteer(unzipText(at('2025_Gaz_counties_national.zip'))),
     cousubs: readGazetteer(unzipText(at('2025_Gaz_cousubs_national.zip'))),
-    pops: populations(estimates), placeCounty: placeCounties(estimates), stateShapes,
+    pops: addSurvey(populations(estimates), readFileSync(at('acsdt5y2024-b01003.dat'), 'latin1')), placeCounty: placeCounties(estimates), stateShapes,
   })
   const zips = buildZips(readGazetteer(unzipText(at('2025_Gaz_zcta_national.zip'))))
   const borders = buildBorders({

@@ -26,6 +26,8 @@ export interface Place {
   lat: number
   /** The name as typed, plain (see plain()). */
   key: string
+  /** The same name with "St.", "Mt." or "Ft." spelled the other way. */
+  alt?: string
   /** Which one, where a state has several of the name: "Mercer County", "Burlington County, township". */
   note?: string
 }
@@ -70,6 +72,15 @@ export function plain(text: string): string {
   return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[.'’]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
 }
 
+const SHORT = new Map([['saint', 'st'], ['sainte', 'ste'], ['mount', 'mt'], ['fort', 'ft']])
+const LONG = new Map([...SHORT].map(([long, short]) => [short, long]))
+
+/** A plain name with its short words spelled out, or the other way: "st paul" and "saint paul". Null when it has none. */
+function otherSpelling(key: string): string | null {
+  const other = key.split(' ').map(w => SHORT.get(w) ?? LONG.get(w) ?? w).join(' ')
+  return other === key ? null : other
+}
+
 /** The words people use for a place's state after its name: "oh", "ohio". */
 function stateTails(postal: string) {
   return [postal.toLowerCase(), STATE_NAMES[postal].toLowerCase()]
@@ -88,9 +99,13 @@ export function buildPlaceIndex(file: IndexFile): PlaceIndex {
   const byId = new Map(all.map(p => [p.id, p]))
   const byName = new Map<string, Place[]>()
   for (const p of all) {
-    const list = byName.get(p.key)
-    if (list) list.push(p)
-    else byName.set(p.key, [p])
+    const other = otherSpelling(p.key)
+    if (other) p.alt = other
+    for (const key of other ? [p.key, other] : [p.key]) {
+      const list = byName.get(key)
+      if (list) list.push(p)
+      else byName.set(key, [p])
+    }
   }
   for (const list of byName.values()) list.sort((a, b) => rank(b) - rank(a))
   return { all, byId, byName }
@@ -274,15 +289,14 @@ export function suggestPlaces(idx: PlaceIndex | null, fragment: string, limit = 
   const town = text.match(/^(.+?) (to|tow|town|towns|townsh|townshi|township|tw|twp)$/)?.[1]
   // "cleveland oh": a name and the start of its state.
   const hits: Place[] = []
-  for (const p of idx.all) {
-    const name = p.key
+  for (const p of idx.all) for (const name of p.alt ? [p.key, p.alt] : [p.key]) {
     if (name.startsWith(text) || (town && p.kind === 'town' && name === town)) { hits.push(p); continue }
     if (p.kind !== 'state' && text.startsWith(name + ' ')) {
       const rest = text.slice(name.length + 1)
       if (stateTails(p.state).some(t => t.startsWith(rest))) hits.push(p)
     }
   }
-  return hits.sort((a, b) => Number(b.key === text) - Number(a.key === text) || rank(b) - rank(a))
+  return hits.sort((a, b) => Number(b.key === text || b.alt === text) - Number(a.key === text || a.alt === text) || rank(b) - rank(a))
     .filter((p, i, list) => list.findIndex(q => q.id === p.id) === i).slice(0, limit)
 }
 

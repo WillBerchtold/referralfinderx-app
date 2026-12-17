@@ -2,7 +2,7 @@ import { forwardRef, useCallback, useEffect, useId, useRef, useState } from 'rea
 import { readPhrase, samePhraseFilters, writePhrase, type PhraseFilters, type PhraseVocabulary } from '../../lib/phrase'
 import { detectSensitive } from '../../lib/sensitiveData'
 import { Icon, type IconName } from '../../map/Icon'
-import { loadPlaceIndex, loadZips, onPlacesLoaded, peekPlaceIndex, type Place } from '../../map/placeIndex'
+import { isIndexId, loadPlaceIndex, loadZips, onPlacesLoaded, peekPlaceIndex, type Place } from '../../map/placeIndex'
 import { suggest, type OfficeHit, type Suggestion } from './suggest'
 
 interface Props {
@@ -21,6 +21,8 @@ interface Props {
 
 /** How long a phrase with words the lists do not know waits before what it does name applies. */
 export const SETTLE_MS = 500
+/** How long the page has to reach a search the box sent before the box follows the page again. */
+const ARRIVE_MS = 1500
 
 const KIND_ICON: Record<Suggestion['kind'], IconName> = { place: 'pin', specialty: 'heart', plan: 'shield', office: 'group' }
 const KIND_WORD: Record<Suggestion['kind'], string> = { place: 'Place', specialty: 'Specialty', plan: 'Plan', office: 'Office' }
@@ -54,21 +56,28 @@ const PhraseBox = forwardRef<HTMLInputElement, Props>(function PhraseBox({ vocab
   // link, the lists arriving) rewrites the box when what it reads differs.
   // A search the box itself just sent keeps the words as typed.
   const sent = useRef<PhraseFilters | null>(null)
+  // The page may reach that search in steps; until it does, what it shows on the way never rewrites the box.
+  const awaiting = useRef<number | undefined>(undefined)
   const [seen, setSeen] = useState({ current, vocabulary })
   if (!samePhraseFilters(seen.current, current) || seen.vocabulary !== vocabulary) {
     setSeen({ current, vocabulary })
     const ours = sent.current !== null && samePhraseFilters(sent.current, current)
-    if (!ours && !samePhraseFilters(readPhrase(text, vocabulary), current)) setText(writePhrase(current, vocabulary))
+    if (ours) {
+      window.clearTimeout(awaiting.current)
+      awaiting.current = undefined
+    } else if (awaiting.current === undefined && !samePhraseFilters(readPhrase(text, vocabulary), current)) setText(writePhrase(current, vocabulary))
   }
   // One typing, one step for Back: the first search it makes adds a step, the rest replace it.
   const typing = useRef(false)
   const send = (filters: PhraseFilters, done = false) => {
     sent.current = filters
+    window.clearTimeout(awaiting.current)
+    awaiting.current = window.setTimeout(() => { awaiting.current = undefined }, ARRIVE_MS)
     onApply(filters, typing.current)
     typing.current = !done
   }
   const settle = () => { typing.current = false }
-  useEffect(() => () => window.clearTimeout(timer.current), [])
+  useEffect(() => () => { window.clearTimeout(timer.current); window.clearTimeout(awaiting.current) }, [])
   // The place names arrive after the box is first used: read the words again then.
   const latest = useRef({ text, read: (_value: string, _now: boolean) => {} })
   useEffect(() => onPlacesLoaded(() => {
@@ -115,7 +124,9 @@ const PhraseBox = forwardRef<HTMLInputElement, Props>(function PhraseBox({ vocab
       if (!samePhraseFilters(filters, current)) send(filters, now)
       else if (now) settle()
     }
-    if (now || !reading.rest.length) apply()
+    // A place from the national list may be the start of a longer word ("de" is Delaware, and "dermatologist"): wait.
+    const moving = reading.location !== null && reading.location !== current.location && isIndexId(reading.location) && !reading.location.startsWith('zip:')
+    if (now || (!reading.rest.length && !moving)) apply()
     else {
       setNote('')
       timer.current = window.setTimeout(apply, SETTLE_MS)
