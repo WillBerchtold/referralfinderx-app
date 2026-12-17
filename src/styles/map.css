@@ -243,7 +243,7 @@ main:has(> .mx) > [data-notice-holder] {
 .mx .line { color: var(--sub); font-size: var(--fs-13); margin-top: 3px; column-gap: 15px; font-variant-numeric: tabular-nums; }
 .mx .fax, .mx .phone { position: relative; white-space: nowrap; }
 .mx .fax strong { font-size: var(--fs-16); font-weight: 700; color: var(--ink); }
-.mx .phone a { color: var(--ink); font-size: var(--fs-14); font-weight: 500; }
+.mx .phone a, .mx .phone .digits { color: var(--ink); font-size: var(--fs-14); font-weight: 500; letter-spacing: inherit; }
 .mx .status { color: var(--sub); font-size: inherit; line-height: inherit; }
 .mx .line .status { margin-left: auto; font-weight: 600; }
 .mx .mx-rows { container-type: inline-size; }
@@ -706,7 +706,7 @@ main:has(> .mx) > [data-notice-holder] {
 .mx.full .row .fax { color: var(--sub); }
 .mx.full .row .fax strong { font-size: var(--fs-13); font-weight: 650; }
 .mx.full .row .phone { display: inline-flex; align-items: center; gap: 5px; color: var(--sub); }
-.mx.full .row .phone a { font-size: var(--fs-13); color: var(--sub); }
+.mx.full .row .phone :is(a, .digits) { font-size: var(--fs-13); color: var(--sub); }
 .mx.full .row .phone .caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .mx.full .mx-filter-panel { position: absolute; z-index: 7; top: 150px; left: 12px; right: 12px; max-height: calc(100% - 162px); overflow-y: auto; border-radius: 16px; box-shadow: 0 10px 40px rgb(0 0 0 / .2); }
 .mx.full .mx-from { left: calc(var(--rail) + var(--gap) + var(--inset)); height: 43px; border-radius: 13px; padding: 0 14px; gap: 8px; }

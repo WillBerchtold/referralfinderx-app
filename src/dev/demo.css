@@ -76,7 +76,8 @@ html.demo .psheet-root { top: var(--demo-strip, 34px); }
    sets the look. A wheel or a finger over the map scrolls that page (the
    map lets it pass, cooperative gestures), so the frame's own document hands
    it on instead of stopping it; the results list still keeps its own. */
-html.demo-embed .mx.full .mx-brand > button.icon { display: none; }
+/* The page around the frame carries the name and the theme switch. */
+html.demo-embed .mx.full .mx-brand { display: none; }
 html.demo-embed, html.demo-embed body { overscroll-behavior: auto; }
 
 @media print { .demo-strip { position: static; } html.demo #root { padding-top: 0; } }
