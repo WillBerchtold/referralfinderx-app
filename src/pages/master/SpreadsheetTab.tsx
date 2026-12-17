@@ -78,7 +78,8 @@ function Tidied({ names, formats, answers, askLines, lineChoice, busy, onAnswer,
   onLines: (name: string, lines: Line[]) => void
 }) {
   const changed = names.filter((n) => n.outcome !== 'own')
-  const own = names.filter((n) => n.outcome === 'own')
+  // An insurance column split into lines is said by its line question, not again as kept.
+  const own = names.filter((n) => n.outcome === 'own' && !(n.kind === 'insurance' && (lineChoice[n.typed] ?? []).length))
   const formatRows = Object.entries(formats) as [keyof typeof FORMAT_LABEL, { count: number; from: string; to: string }][]
   if (!changed.length && !own.length && !formatRows.length && !askLines.length) return null
   const row = 'grid min-w-0 grid-cols-[minmax(0,1fr)] items-center gap-x-4 gap-y-1.5 px-2.5 py-2.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,16rem)]'
