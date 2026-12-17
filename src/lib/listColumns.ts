@@ -222,7 +222,8 @@ export function readColumns(rows: string[][], headerRow: number): Column[] {
   const used = new Set<Field>()
   return header.map((h, index) => {
     const cells = data.map((r) => r[index] ?? '')
-    const samples = cells.filter((c) => c.trim()).slice(0, 3).map((c) => c.trim())
+    // Three different values, so a column of one town repeated still shows what else it holds.
+    const samples = [...new Set(cells.map((c) => c.trim()).filter(Boolean))].slice(0, 3)
     if (h.trim() && isNotesColumn(h)) return { index, header: h.trim(), samples, field: 'skip' as Field, locked: NOTES_REASON }
     let field = guessField(h, cells)
     if (!MANY.has(field) && used.has(field)) field = 'skip'

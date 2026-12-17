@@ -26,11 +26,12 @@ vi.mock('../../lib/api', async (importOriginal) => {
 import SpreadsheetTab from './SpreadsheetTab'
 
 const result = (over: Partial<ListLoadResult> = {}): ListLoadResult => ({
-  rows: 3, to_add: 2, already_there: 0, needs_look: 1, towns_added: 1, plans_added: 0, insurance_answers: 0,
+  rows: 3, to_add: 2, already_there: 1, needs_look: 1, towns_added: 1, plans_added: 0, insurance_answers: 0,
   added: 0, applied: false, snapshot_id: null,
   adding: [{ row: 1, name: 'Harbor Example Cardiology', town: 'Providence', state: 'RI' },
     { row: 3, name: 'Bay Example Eye', town: 'Warwick', state: 'RI' }],
-  already: [], look: [{ row: 2, reason: 'The town was not found in Rhode Island. Check its spelling.' }],
+  already: [{ row: 3, name: 'Bay Example Eye', reason: 'Same office as row 1 of this spreadsheet.' }],
+  look: [{ row: 2, reason: 'The town was not found in Rhode Island. Check its spelling.' }],
   blanked: [], unknown_specialties: [], towns_loaded: true, fingerprint: 'x', ...over,
 })
 
@@ -102,12 +103,29 @@ describe('Load a spreadsheet', () => {
     expect(within(look).getByText('Row 5')).toBeInTheDocument()
     expect(within(look).getByText(/not found in Rhode Island/)).toBeInTheDocument()
 
+    // A repeat within the spreadsheet is said as one, not as an office already here.
+    expect(screen.getByText(/an office above it/).textContent).toBe('1 row repeats an office above it in the spreadsheet; each office is added once.')
+    expect(screen.queryByText(/already in your directory and will not be changed/)).not.toBeInTheDocument()
+    // A row named inside a reason is its row in the file too.
+    expect(screen.getByText('Row 6. Same office as row 4 of this spreadsheet.')).toBeInTheDocument()
+
     fireEvent.click(screen.getByRole('button', { name: 'Load 2 offices' }))
     await screen.findByText('2 offices added to your directory')
     expect(h.applyList).toHaveBeenCalledWith(sent)
     expect(screen.getByRole('link', { name: 'Undo history' })).toHaveAttribute('href', '/catalog?tab=history')
     expect(screen.getByRole('link', { name: 'Find an office' })).toHaveAttribute('href', '/')
     expect(screen.getByRole('button', { name: 'Download the 1 row left out' })).toBeInTheDocument()
+  })
+
+  it('moves keyboard focus to each new step’s heading, never on opening the tab', async () => {
+    render(<MemoryRouter><SpreadsheetTab /></MemoryRouter>)
+    await screen.findByRole('button', { name: 'Choose a spreadsheet' })
+    expect(document.activeElement).toBe(document.body)
+    cleanup()
+    await chooseFile(CSV, 'offices.csv')
+    await waitFor(() => expect(document.activeElement?.textContent).toBe('Match the columns'))
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }))
+    await waitFor(() => expect(document.activeElement?.textContent).toBe('Review, then load'))
   })
 
   it('a row that looks like patient information stops the load before anything is sent, naming the row only', async () => {
