@@ -1,5 +1,5 @@
 {
- "_about": "Where the sample map measures a town from: the internal point of the town's Census place (U.S. Census Bureau TIGER/Line Shapefiles 2026, public domain). A town with no Census place is left out.",
+ "_about": "Where the sample map measures a town from: the internal point of the town's Census place (U.S. Census Bureau TIGER/Line Shapefiles 2026, public domain). Anchorage, Boston, Burlington, New Orleans and Portland, ME, whose Census point lies in water or wilderness, are measured from downtown instead. A town with no Census place is left out.",
  "towns": {
   "Albuquerque, NM": {
    "geoid": "3502000",
@@ -8,8 +8,8 @@
   },
   "Anchorage, AK": {
    "geoid": "0203000",
-   "lat": 61.17425,
-   "lon": -149.284329
+   "lat": 61.2176,
+   "lon": -149.8997
   },
   "Atlanta, GA": {
    "geoid": "1304000",
@@ -43,8 +43,8 @@
   },
   "Boston, MA": {
    "geoid": "2507000",
-   "lat": 42.332735,
-   "lon": -71.013513
+   "lat": 42.3555,
+   "lon": -71.0605
   },
   "Brookfield": {
    "geoid": "5510025",
@@ -53,8 +53,8 @@
   },
   "Burlington, VT": {
    "geoid": "5010675",
-   "lat": 44.492373,
-   "lon": -73.239497
+   "lat": 44.4765,
+   "lon": -73.212
   },
   "Caledonia": {
    "geoid": "5511950",
@@ -213,8 +213,8 @@
   },
   "New Orleans, LA": {
    "geoid": "2255000",
-   "lat": 30.052876,
-   "lon": -89.934502
+   "lat": 29.9535,
+   "lon": -90.0745
   },
   "New York, NY": {
    "geoid": "3651000",
@@ -253,8 +253,8 @@
   },
   "Portland, ME": {
    "geoid": "2360545",
-   "lat": 43.633157,
-   "lon": -70.185305
+   "lat": 43.6591,
+   "lon": -70.2568
   },
   "Portland, OR": {
    "geoid": "4159000",

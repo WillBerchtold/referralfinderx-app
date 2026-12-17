@@ -62,8 +62,8 @@ describe('the invented sample directory', () => {
         expect(p.lon).toBeLessThan(-66)
       }
     }
-    // Each later city's pins sit within 40 km of its own Census place's point (Anchorage's lies in the
-    // mountains east of the city, 30 km from most pins), so none strays to another city.
+    // Each later city's pins sit within 40 km of its own measuring point, so none strays
+    // to another city.
     const centers = JSON.parse(readFileSync(new URL('../src/dev/sampleData/town-centers.json', import.meta.url), 'utf8')).towns
     const km = (a, b) => Math.hypot((a.lat - b.lat) * 111, (a.lon - b.lon) * 111 * Math.cos((a.lat * Math.PI) / 180))
     for (const o of more.offices) {
