@@ -5,8 +5,13 @@ import UsersTab from './UsersTab'
 import TeamsTab from './TeamsTab'
 import LogsTab from './LogsTab'
 import PhiReviewTab from './PhiReviewTab'
+import SpreadsheetTab from './SpreadsheetTab'
+import { DEMO } from '../../lib/site'
 
-const TABS = [
+/** The hosted sample (and the local sample build) never offer a spreadsheet load: their offices are invented. */
+const OFFERS_SPREADSHEET = !DEMO && import.meta.env.MODE !== 'sample'
+
+const ALL_TABS = [
   { key: 'users', label: 'Users' },
   // The clinic's teams, their ceilings and people, where tickets go,
   // the setup prompts and the setup steps.
@@ -16,9 +21,13 @@ const TABS = [
   // `?tab=tickets` link lands on Users.
   { key: 'logs', label: 'Logs' },
   { key: 'phi', label: 'Patient info check' },
+  // The clinic's own spreadsheet of offices, loaded into its directory.
+  { key: 'spreadsheet', label: 'Load a spreadsheet' },
 ] as const
 
-type TabKey = (typeof TABS)[number]['key']
+type TabKey = (typeof ALL_TABS)[number]['key']
+
+const TABS = ALL_TABS.filter((t) => t.key !== 'spreadsheet' || OFFERS_SPREADSHEET)
 
 /** The one "How do I…?" on each tab: Users -> master-people,
  *  Teams -> master-teams, Logs and Patient info check ->
@@ -29,6 +38,7 @@ const HOW_DO_I_IDS: Record<TabKey, string[]> = {
   teams: ['master-teams'],
   logs: ['master-records-and-checks'],
   phi: ['master-records-and-checks'],
+  spreadsheet: [],
 }
 
 const ID_BASE = 'master'
@@ -81,8 +91,8 @@ export default function MasterSettings() {
     <div className="page">
       <div>
         <p className="min-w-0 text-[length:var(--fs-14)] text-pretty text-[var(--muted)]">
-          Who can sign in and at what level, the teams they work in, the activity log, and the daily
-          check for patient information.
+          Who can sign in and at what level, the teams they work in, the activity log, the daily
+          check for patient information, and loading your clinic’s own spreadsheet of offices.
         </p>
         {/* One placement on the page: its own line under the intro; 44 tall on a
             phone. */}
@@ -107,6 +117,7 @@ export default function MasterSettings() {
         {tab === 'teams' && <TeamsTab />}
         {tab === 'logs' && <LogsTab />}
         {tab === 'phi' && <PhiReviewTab />}
+        {tab === 'spreadsheet' && OFFERS_SPREADSHEET && <SpreadsheetTab />}
       </div>
     </div>
   )

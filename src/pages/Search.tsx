@@ -37,6 +37,7 @@ import { exportCsv, listExportRows, treeExportRows, type ExportRow } from './sea
 import { BOTH_AGES_NOTE } from './search/summary'
 import { useToast } from '../ui/Toast'
 import { useAuth, hasRole } from '../auth/AuthProvider'
+import { DEMO } from '../lib/site'
 import { useSettings } from '../lib/SettingsProvider'
 import type { RecentFilterCombo } from '../lib/useSettings'
 import { useSearchColumnPrefs } from '../lib/columns'
@@ -1733,6 +1734,26 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
 
   /** Add an office before a search: Basic and up, never Lite or a card
    *  visitor (the same words the line under the results uses). */
+  /*
+   * A Master whose directory has no offices yet is offered their own spreadsheet from the first screen. The
+   * hosted sample never is (its offices are invented); a read that fails offers nothing.
+   */
+  const [emptyDirectory, setEmptyDirectory] = useState(false)
+  const isMaster = hasRole(profile, 'owner')
+  useEffect(() => {
+    if (!isMaster || DEMO || import.meta.env.MODE === 'sample' || typeof api.listImportState !== 'function') return
+    let live = true
+    api.listImportState()
+      .then((state) => { if (live) setEmptyDirectory(state.can_load && state.offices === 0) })
+      .catch(() => undefined)
+    return () => { live = false }
+  }, [isMaster])
+  const loadSpreadsheet = emptyDirectory ? (
+    <Button variant="primary" icon="file-text" onClick={() => navigate('/master?tab=spreadsheet')}>
+      Load your spreadsheet
+    </Button>
+  ) : undefined
+
   const addBeforeSearch = canSubmitChanges ? (
     <>
       Can’t find the office you need?{' '}
@@ -2094,10 +2115,13 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
           <EmptyState
             icon="search"
             // A card visitor has no Saved menu: name only what is there.
-            title="Pick a specialty to start, or open Recent or Saved."
+            title={emptyDirectory ? 'Your directory has no offices yet.' : 'Pick a specialty to start, or open Recent or Saved.'}
             note={addBeforeSearch}
+            action={loadSpreadsheet}
           >
-            {counts ? 'Each filter says how many offices it finds.' : null}
+            {emptyDirectory
+              ? 'Load the spreadsheet of offices your clinic already keeps, or add offices one at a time.'
+              : counts ? 'Each filter says how many offices it finds.' : null}
           </EmptyState>
         ) : loading && rowCount === 0 ? (
           // Reserves the list's height at the layout's pitch (a List row

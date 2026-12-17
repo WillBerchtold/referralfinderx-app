@@ -1592,3 +1592,56 @@ export interface StandardNameMatch {
   key: string
   kind: string
 }
+
+/** `GET /list-import` (Master): what the spreadsheet screen needs before a file is chosen. */
+export interface ListImportState {
+  /** The clinic's open offices. */
+  offices: number
+  /** False for an organization that is not a clinic's own directory. */
+  can_load: boolean
+  /** Whether the server's town list (the geography) is loaded: without it no town can be found. */
+  towns_loaded: boolean
+  /** The states of the clinic's towns, two letters each. */
+  states: string[]
+}
+
+/** What is sent to preview or load a spreadsheet: only the chosen columns, under the list's own names. */
+export interface ListLoadBody {
+  columns: string[]
+  rows: string[][]
+  /** The state of rows that give none, when the spreadsheet has no state column. */
+  state?: string
+  /** One per insurance column: one of the clinic's plans, or a line of the insurance list. */
+  plans?: { column: string; plan_id?: number; ref_id?: string }[]
+}
+
+export interface ListLoadRow {
+  /** The row's place in what was sent, from 1. */
+  row: number
+  name?: string
+  town?: string
+  state?: string
+  reason?: string
+  field?: string
+}
+
+/** `POST /list-import/preview` and `/apply`. */
+export interface ListLoadResult {
+  rows: number
+  to_add: number
+  already_there: number
+  needs_look: number
+  towns_added: number
+  plans_added: number
+  insurance_answers: number
+  added: number
+  applied: boolean
+  snapshot_id: string | null
+  adding: ListLoadRow[]
+  already: ListLoadRow[]
+  look: ListLoadRow[]
+  blanked: ListLoadRow[]
+  unknown_specialties: string[]
+  towns_loaded: boolean
+  fingerprint: string
+}

@@ -29,7 +29,8 @@ const COUNTS: FilterCounts = {
   include_closed: 2,
 }
 
-const { listOffices, directorySearch, directoryFilterCounts, profileRef, wizardOpen } = vi.hoisted(() => ({
+const { listOffices, directorySearch, directoryFilterCounts, profileRef, wizardOpen, listImportState } = vi.hoisted(() => ({
+  listImportState: vi.fn(() => Promise.resolve({ offices: 12, can_load: true, towns_loaded: true, states: ['WI'] })),
   listOffices: vi.fn((_filters: Record<string, unknown>) => Promise.resolve({ rows: [] as Office[], total: 0 })),
   directorySearch: vi.fn((_filters: object) => Promise.resolve({ rows: [] as unknown[], total: 0, siteTotal: 0 })),
   directoryFilterCounts: vi.fn((_q: object) => Promise.resolve(null as unknown)),
@@ -48,15 +49,18 @@ vi.mock('../lib/api', () => ({
     directorySearch,
     directoryLayerMatches: vi.fn(() => Promise.resolve({ rows: [], total: 0 })),
     directoryFilterCounts,
+    listImportState,
   },
   directoryApiLoaders: { loadGroup: vi.fn(), loadPlace: vi.fn(), loadPerson: vi.fn() },
 }))
 vi.mock('../ui/Toast', () => ({ useToast: () => ({ toast: vi.fn() }) }))
 vi.mock('../auth/AuthProvider', () => ({
   useAuth: () => ({ profile: profileRef.current }),
-  // The real ladder's one rung this page asks about: Basic (staff) and up.
-  hasRole: (p: { role?: string } | null, min: string) =>
-    min === 'staff' ? ['staff', 'steward', 'owner'].includes(p?.role ?? '') : true,
+  // The real ladder: Lite, Basic (staff), Advanced (steward), Master (owner).
+  hasRole: (p: { role?: string } | null, min: string) => {
+    const ladder = ['lite', 'staff', 'steward', 'owner']
+    return ladder.indexOf(p?.role ?? '') >= ladder.indexOf(min)
+  },
 }))
 vi.mock('../lib/SettingsProvider', () => ({
   useSettings: () => ({ ...DEFAULT_SETTINGS, zoom: 100, recentFilterCombos: [], update: vi.fn() }),
@@ -117,6 +121,8 @@ afterEach(() => {
   directoryFilterCounts.mockReset()
   directoryFilterCounts.mockResolvedValue(null)
   wizardOpen.mockReset()
+  listImportState.mockClear()
+  listImportState.mockResolvedValue({ offices: 12, can_load: true, towns_loaded: true, states: ['WI'] })
   profileRef.current = { role: 'staff', ui_prefs: { search_group_by: 'none' } }
   said.current = null
 })
@@ -388,5 +394,31 @@ describe('the finder’s "How do I…?" and the specialist-referred note on the 
     expect(option('Cardiology').querySelector('[data-option-hint]')).toBeNull()
     expect(option('Cardiology').hasAttribute('aria-describedby')).toBe(false)
     vi.mocked(api.listSpecialties).mockResolvedValue([{ value: 'Cardiology', count: 10 }])
+  })
+})
+
+describe('a Master whose directory has no offices yet', () => {
+  it('is offered their own spreadsheet from the first screen', async () => {
+    profileRef.current = { role: 'owner', ui_prefs: { search_group_by: 'none' } }
+    listImportState.mockResolvedValue({ offices: 0, can_load: true, towns_loaded: true, states: [] })
+    renderAt('/')
+    expect(await screen.findByText('Your directory has no offices yet.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Load your spreadsheet' })).toBeInTheDocument()
+    // Adding one office at a time stays beside it.
+    expect(screen.getByRole('button', { name: 'Add an office' })).toBeInTheDocument()
+  })
+
+  it('a directory with offices, or anyone below Master, sees the usual first screen', async () => {
+    profileRef.current = { role: 'owner', ui_prefs: { search_group_by: 'none' } }
+    renderAt('/')
+    await waitFor(() => expect(listImportState).toHaveBeenCalled())
+    expect(screen.getByText(START)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Load your spreadsheet' })).not.toBeInTheDocument()
+    cleanup()
+    listImportState.mockClear()
+    profileRef.current = { role: 'steward', ui_prefs: { search_group_by: 'none' } }
+    renderAt('/')
+    expect(await screen.findByText(START)).toBeInTheDocument()
+    expect(listImportState).not.toHaveBeenCalled()
   })
 })

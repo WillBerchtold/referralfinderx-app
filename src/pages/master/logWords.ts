@@ -32,6 +32,7 @@ export const EVENT_WORDS: Record<string, string> = {
   'change_request.approved': 'Approved a suggested change',
   'change_request.rejected': 'Turned down a suggested change',
   'snapshot.restored': 'Put back an earlier version',
+  'directory.list_loaded': 'Loaded a spreadsheet of offices',
   'office.edited': 'Edited an office',
   'office.verified': "Confirmed an office's details",
   'ages.seeded': 'Filled in ages from notes',

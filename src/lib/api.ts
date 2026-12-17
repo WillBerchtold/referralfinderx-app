@@ -21,6 +21,7 @@ import type {
 import { clearSearchReadCache } from './searchReadCache'
 import { cachedCatalogRead, clearCatalogCache } from './catalogCache'
 import type { AdditionRequest, InsurerLine, StandardNameMatch, StandardPlan } from './types'
+import type { ListImportState, ListLoadBody, ListLoadResult } from './types'
 
 const API_URL = import.meta.env.VITE_API_URL as string
 
@@ -146,8 +147,10 @@ function readDetail(detail: unknown): string | undefined {
   if (typeof detail === 'string') return REFUSAL_SENTENCES[detail] ?? detail
   // A refusal that names the field it is about: { code, field }, never the typed words.
   if (detail && typeof detail === 'object' && !Array.isArray(detail)) {
-    const code = (detail as { code?: unknown }).code
-    return typeof code === 'string' ? REFUSAL_SENTENCES[code] : undefined
+    const { code, message } = detail as { code?: unknown; message?: unknown }
+    // A refusal that carries its own sentence beside its code (the spreadsheet load's) shows that sentence.
+    const own = typeof message === 'string' ? message : undefined
+    return typeof code === 'string' ? (REFUSAL_SENTENCES[code] ?? own) : own
   }
   if (!Array.isArray(detail) || detail.length === 0) return undefined
   const parts = detail.map((item) => {
@@ -736,6 +739,11 @@ export const api = {
    *  their `total` so the summary cards can show a count without fetching rows. */
   qualityWorklists: (section?: WorklistSectionName, limit = 25, offset = 0) =>
     get<QualityWorklists>(`/quality/worklists${buildQuery({ section, limit, offset })}`),
+
+  // A Master's own spreadsheet of offices: what the clinic has, what a load would do, and the load.
+  listImportState: () => get<ListImportState>('/list-import'),
+  previewList: (body: ListLoadBody) => post<ListLoadResult>('/list-import/preview', body),
+  applyList: (body: ListLoadBody) => post<ListLoadResult>('/list-import/apply', body),
 
   // Snapshots
   listSnapshots: () => get<Snapshot[]>('/snapshots'),

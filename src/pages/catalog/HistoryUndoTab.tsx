@@ -40,6 +40,8 @@ function actionWords(action: string): string {
   if (action === 'pre_restore_safety') return 'Before an undo'
   // One batch from the Standard list tab; its description is the names it added.
   if (action === 'add_standard_names') return 'Added from the standard list'
+  // A Master's spreadsheet load (Master settings); restoring it removes the offices it added.
+  if (action === 'clinic_list') return 'Added from a spreadsheet'
   const tab = SUBJECT_TAB.find(([re]) => re.test(action))?.[1]
   const verb = VERBS.find(([re]) => re.test(action))?.[1]
   if (tab && verb) return `${verb} in ${tab}`

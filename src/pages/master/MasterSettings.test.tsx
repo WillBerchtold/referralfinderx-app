@@ -4,14 +4,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 /**
  * Master settings has a Teams tab and no Tickets tab: the tabs are Users,
- * Teams, Logs and Patient info check, and the page carries no eyebrow of its
- * own.
+ * Teams, Logs, Patient info check and Load a spreadsheet, and the page carries
+ * no eyebrow of its own.
  */
 
 vi.mock('./UsersTab', () => ({ default: () => <p>Users panel</p> }))
 vi.mock('./LogsTab', () => ({ default: () => <p>Logs panel</p> }))
 vi.mock('./PhiReviewTab', () => ({ default: () => <p>PHI panel</p> }))
 vi.mock('./TeamsTab', () => ({ default: () => <p>Teams panel</p> }))
+vi.mock('./SpreadsheetTab', () => ({ default: () => <p>Spreadsheet panel</p> }))
 vi.mock('./TicketsTab', () => ({ default: () => <p>Old tickets panel</p> }))
 
 // The link itself is HowDoI's own tests'; here only which aids this screen asks for.
@@ -30,16 +31,22 @@ function renderAt(url: string) {
 }
 
 describe('Master Settings', () => {
+  it('opens Load a spreadsheet from its link', () => {
+    renderAt('/master?tab=spreadsheet')
+    expect(screen.getByRole('tab', { name: 'Load a spreadsheet' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByText('Spreadsheet panel')).toBeInTheDocument()
+  })
+
   it('has a Teams tab that opens the Teams page', () => {
     renderAt('/master?tab=teams')
     expect(screen.getByRole('tab', { name: 'Teams' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByText('Teams panel')).toBeInTheDocument()
   })
 
-  it('has exactly the four tabs, in order', () => {
+  it('has exactly the five tabs, in order', () => {
     renderAt('/master')
     expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(
-      ['Users', 'Teams', 'Logs', 'Patient info check'],
+      ['Users', 'Teams', 'Logs', 'Patient info check', 'Load a spreadsheet'],
     )
     expect(screen.getByText('Users panel')).toBeInTheDocument()
   })
