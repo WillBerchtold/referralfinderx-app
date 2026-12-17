@@ -31,3 +31,4 @@ dist-ssr
 public/map/*.pmtiles
 public/map/*.pmtiles.txt
 dist-demo
+map-data

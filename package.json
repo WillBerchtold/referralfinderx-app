@@ -14,7 +14,7 @@
     "sample": "vite --mode sample",
     "map:sample": "sh scripts/map/sample-tiles.sh",
     "build": "node scripts/validate-bundle.mjs && node scripts/validate-contrast.mjs && tsc -b && vite build && node scripts/escape-literal-slashes.mjs && node scripts/check-comments.mjs && node scripts/check-map-chunk.mjs && node scripts/check-no-sample.mjs dist && node scripts/security-headers.mjs dist && node scripts/build-id.mjs dist",
-    "build:demo": "tsc -b && vite build --mode demo --outDir dist-demo && node scripts/escape-literal-slashes.mjs dist-demo/assets && node scripts/check-comments.mjs dist-demo && node scripts/check-map-chunk.mjs dist-demo && node --env-file=.env.demo scripts/security-headers.mjs dist-demo && node scripts/build-id.mjs dist-demo",
+    "build:demo": "tsc -b && vite build --mode demo --outDir dist-demo && node scripts/copy-places.mjs dist-demo && node scripts/escape-literal-slashes.mjs dist-demo/assets && node scripts/check-comments.mjs dist-demo && node scripts/check-map-chunk.mjs dist-demo && node --env-file=.env.demo scripts/security-headers.mjs dist-demo && node scripts/build-id.mjs dist-demo",
     "demo:serve": "node deploy/cloudflare/serve-local.mjs",
     "lint": "oxlint",
     "typecheck": "tsc -b",
