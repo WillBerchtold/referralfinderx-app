@@ -9,9 +9,10 @@ import { formatAgeRange, formatRanges } from '../lib/ages'
 import { ENGINE_NAME } from '../lib/systemActor'
 import { addDaysISO, easternTodayISO } from '../lib/dates'
 import { TICKET_CATEGORIES, TICKET_CATEGORY_LABEL } from '../lib/tickets'
-import { STATE_FIPS } from '../map/placeIndex'
+import { STATE_FIPS, placeById, plain } from '../map/placeIndex'
 import sampleData from './sampleData/offices.json'
 import samplePlaces from './sampleData/places.json'
+import moreTowns from './sampleData/more-towns.json'
 
 /**
  * Static data behind `/ui-shell` (see ShellFixture.tsx). Everything here is
@@ -322,35 +323,48 @@ export function samplePlaceOf(officeId: number): SamplePlace | undefined {
  *  notes and the ages into the age rows; the clinicians are not part of an
  *  Office row. */
 function sampleOffices(): Office[] {
-  return sampleData.offices.map((s) => {
-    const languages = s.languages.filter((l) => l !== 'Spanish')
-    const notes = [s.notes, languages.length ? `Staff also speak ${languages.join(' and ')}.` : '']
-      .filter(Boolean).join(' ')
-    const o = makeOffice({
-      provider_name: s.name,
-      specialty: s.specialty,
-      subspecialty: s.subspecialty,
-      town: `${s.town}, ${s.state}`,
-      phone: s.phone,
-      fax: s.fax,
-      new_patients: s.new_patients as InsuranceStatus,
-      pedi: s.pedi as InsuranceStatus,
-      spanish: s.spanish as InsuranceStatus,
-      booking_delay: s.booking_delay,
-      insurance: INSURANCE_PLAN_NAMES.map((n) => ({ accepted: 'A', declined: 'D', unknown: 'U' })[(s.insurance as Record<string, string>)[n]] ?? 'U').join(''),
-      notes,
-      verify: s.verify ? SAMPLE_VERIFY[s.verify] : undefined,
-      website: s.website || undefined,
-      ...(s.also_specialty
-        ? { specialties: [{ name: s.specialty, main: true }, { name: s.also_specialty, main: false }] }
-        : {}),
-    })
-    sampleStreets.set(o.id, `${s.street}, ${s.town}, ${s.state} ${s.zip}`)
-    sampleRefs.set(o.id, s.ref)
-    if (s.website) o.website = s.website
-    if (s.ages) setAges(o, s.ages as [number, number | null, string?][])
-    return o
+  return (sampleData.offices as SampleRow[]).map(sampleOffice)
+}
+
+/** The fields of a generated office (`sampleData/offices.json`, `more-offices.json`) an Office row reads. */
+interface SampleRow {
+  ref: string; name: string; specialty: string; also_specialty?: string; subspecialty: string
+  town: string; state: string; county: string; zip: string; street: string; phone: string; fax: string; website: string
+  new_patients: string; pedi: string; spanish: string; languages: string[]; booking_delay: string
+  insurance: Record<string, string>; ages: unknown[] | null; notes: string; verify: string | null
+}
+
+/** One generated office (either part of the sample) as an Office row, with its street and ref. */
+function sampleOffice(s: SampleRow): Office {
+  const languages = s.languages.filter((l) => l !== 'Spanish')
+  const notes = [s.notes, languages.length ? `Staff also speak ${languages.join(' and ')}.` : '']
+    .filter(Boolean).join(' ')
+  const o = makeOffice({
+    provider_name: s.name,
+    specialty: s.specialty,
+    subspecialty: s.subspecialty,
+    town: `${s.town}, ${s.state}`,
+    phone: s.phone,
+    fax: s.fax,
+    new_patients: s.new_patients as InsuranceStatus,
+    pedi: s.pedi as InsuranceStatus,
+    spanish: s.spanish as InsuranceStatus,
+    booking_delay: s.booking_delay,
+    insurance: INSURANCE_PLAN_NAMES.map((n) => ({ accepted: 'A', declined: 'D', unknown: 'U' } as Record<string, string>)[s.insurance[n]] ?? 'U').join(''),
+    notes,
+    verify: s.verify ? SAMPLE_VERIFY[s.verify] : undefined,
+    website: s.website || undefined,
+    ...(s.also_specialty
+      ? { specialties: [{ name: s.specialty, main: true }, { name: s.also_specialty, main: false }] }
+      : {}),
   })
+  // A borough's office reads its own county (Brooklyn: Kings County).
+  if (s.county && o.region && s.county !== o.region) o.region = s.county
+  sampleStreets.set(o.id, `${s.street}, ${s.town}, ${s.state} ${s.zip}`)
+  sampleRefs.set(o.id, s.ref)
+  if (s.website) o.website = s.website
+  if (s.ages) setAges(o, s.ages as [number, number | null, string?][])
+  return o
 }
 
 // ─── Ages seen ─────────────────────────────────────────────────────────────
@@ -951,13 +965,55 @@ const GEO_AREAS: FixtureGeo[] = fixtureAreas.map((a) => ({
 const GEO_ALL: FixtureGeo[] = [...GEO_AREAS, ...GEO_COUNTIES, ...GEO_TOWNS, ...GEO_PLACES]
 const GEO_BY_ID = new Map(GEO_ALL.map((g) => [g.id, g]))
 
+// The later cities' state (see "The later cities" below), declared here: the picker's first count reads it.
+let moreOn = false
+let moreLoad: Promise<void> | null = null
+let moreDone = false
+let standIns: Office[] = []
+
+/** Where an office is, for the search box's places (`state:`, `county:`, `city:`, `zip:`): its town's state,
+ *  county and Census place, and its street's ZIP. Undefined for an office in no sample town. */
+interface OfficeWhere { state: string; county: string; geoid: string; label: string; zip?: string; borough?: string }
+
+const townByText = (): Map<string, FixtureGeo> =>
+  new Map(GEO_TOWNS.flatMap((t) => t.texts.map((text) => [text, t] as [string, FixtureGeo])))
+let townsByText = townByText()
+/** A later city's office in another county than its town's (New York's Brooklyn), by office id. */
+const officeBorough = new Map<number, { county_fips: string; cousub: string }>()
+
+function officeWhere(o: Pick<Office, 'id' | 'location'>): OfficeWhere | undefined {
+  const town = townsByText.get(o.location.toLowerCase())
+  if (!town?.county_id) return undefined
+  const borough = officeBorough.get(o.id)
+  return {
+    state: STATE_FIPS[town.state] ?? '', county: borough?.county_fips ?? town.county_id, geoid: town.id.slice(5),
+    label: town.label, zip: samplePlaceOf(o.id)?.zip, borough: borough?.cousub,
+  }
+}
+
 /**
  * Whether office `o` is found by one location filter value: a typed id by
- * the office texts it holds; legacy text as today (the office's region or
- * location, case folded).
+ * the office texts it holds; a place the search box names (a state, county,
+ * Census place or town government, or a ZIP) by where the office is; legacy
+ * text as today (the office's region or location, case folded).
  */
 export function fixtureLocationMatch(o: Office, value: string): boolean {
   const geo = GEO_BY_ID.get(value)
+  if (geo && geo.kind !== 'county') return geo.texts.includes(o.location.toLowerCase())
+  const kind = value.slice(0, value.indexOf(':'))
+  const code = value.slice(value.indexOf(':') + 1)
+  const where = /^(state|county|city|zip)$/.test(kind) ? officeWhere(o) : undefined
+  if (where) {
+    if (kind === 'state') return where.state === code
+    if (kind === 'county') return where.county === code
+    if (kind === 'zip') return where.zip === code
+    // A Census place: state and place code. A town government (10 digits): a borough by its own code, else
+    // the town of that name in that state.
+    if (code.length === 7) return where.geoid.slice(0, 2) + where.geoid.slice(5) === code
+    if (where.borough) return where.borough === code
+    const named = placeById(value)
+    return Boolean(named) && STATE_FIPS[named!.state] === where.state && plain(named!.name) === plain(where.label)
+  }
   if (geo) return geo.texts.includes(o.location.toLowerCase())
   // A whole state (the demo's search box): its offices by their state.
   if (/^state:\d{2}$/.test(value)) {
@@ -969,9 +1025,10 @@ export function fixtureLocationMatch(o: Office, value: string): boolean {
   return o.region.toLowerCase() === v || o.location.toLowerCase() === v
 }
 
-/** The picker's options (open offices only), each counted the way picking it finds offices. */
+/** The picker's options (open offices only), each counted the way picking it finds offices. Until the later
+ *  cities' offices arrive, their places rows stand in for them in the counts. */
 export function fixturePlaceOptions(rows: Office[] = offices): PlaceOption[] {
-  const open = rows.filter((o) => !o.is_closed)
+  const open = [...rows.filter((o) => !o.is_closed), ...(rows === offices ? moreStandIns() : [])]
   return GEO_ALL
     .map((g): PlaceOption => ({
       id: g.id, kind: g.kind, label: g.label, state: g.state,
@@ -984,6 +1041,104 @@ export function fixturePlaceOptions(rows: Office[] = offices): PlaceOption[] {
 
 /** Exported for the picker's own tests and the shots: the list as it loads. */
 export const placeOptions: PlaceOption[] = fixturePlaceOptions()
+
+// ─── The later cities (the public demo) ───────────────────────────────────
+//
+// Forty more cities, one in every other state, DC and Puerto Rico
+// (`sampleData/more-towns.json` and `more-offices.json`, from the same
+// generator). Their towns join the lists when the demo turns them on; their
+// 1,200 offices load as a file of their own after the first map draws, or as
+// soon as a search needs them, so the first page loads no more than before.
+// Every list above (requests, tickets, people, logs) was drawn before them, so
+// none of those moves. Office ids start at 10,000.
+
+export const MORE_FIRST_ID = 10000
+type MoreTown = (typeof moreTowns.towns)[number] & { boroughs?: { name: string; county: string; county_fips: string; cousub: string; area: string; first: number }[] }
+const MORE_TOWNS = moreTowns.towns as MoreTown[]
+const moreKey = (t: MoreTown) => `${t.town.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${t.state.toLowerCase()}`
+const boroughOf = (t: MoreTown, n: number) => (t.boroughs ? [...t.boroughs].reverse().find((b) => n >= b.first) : undefined)
+const FIRST_STATES = new Set([...sampleData.towns.map((t) => t.state), 'WI', 'OR'].map((st) => STATE_FIPS[st]))
+
+
+/** The later cities' towns and counties in every list (the demo turns this on once, before its first read). */
+export function enableMoreSample(): void {
+  if (moreOn) return
+  moreOn = true
+  const towns = MORE_TOWNS.map((t): FixtureGeo => ({
+    id: `town:${t.geoid}`, kind: 'town', label: t.town, state: t.state, county_id: t.county_fips,
+    texts: [`${t.town}, ${t.state}`.toLowerCase()],
+  }))
+  const counties = MORE_TOWNS.flatMap((t) => (t.boroughs ?? [t]).map((c): FixtureGeo => ({
+    id: `county:${c.county_fips}`, kind: 'county', label: c.county, state: t.state,
+    texts: c.county_fips === t.county_fips ? [`${t.town}, ${t.state}`.toLowerCase()] : [],
+  })))
+  GEO_TOWNS.push(...towns)
+  GEO_COUNTIES.push(...counties)
+  GEO_ALL.push(...counties, ...towns)
+  for (const g of [...counties, ...towns]) GEO_BY_ID.set(g.id, g)
+  townsByText = townByText()
+  for (const t of MORE_TOWNS) REGION_OF[`${t.town}, ${t.state}`] = t.county
+  sampleCityMappings.push(...MORE_TOWNS.map((t, i) => ({ id: 17 + sampleData.towns.length + i, town: `${t.town}, ${t.state}`, region: t.county })))
+  // Until the offices arrive, one stand-in per places row counts them in the place lists.
+  const at = new Map<string, number>()
+  standIns = (samplePlaces as SamplePlace[]).flatMap((p) => {
+    const t = MORE_TOWNS.find((m) => p.ref.startsWith(moreKey(m) + '-'))
+    if (!t) return []
+    const n = (at.get(moreKey(t)) ?? 0) + 1
+    at.set(moreKey(t), n)
+    const id = MORE_FIRST_ID + MORE_TOWNS.indexOf(t) * 100 + n
+    const b = boroughOf(t, n)
+    if (b) officeBorough.set(id, { county_fips: b.county_fips, cousub: b.cousub })
+    sampleRefs.set(id, p.ref)
+    return [{ id, location: `${t.town}, ${t.state}`, region: b?.county ?? t.county, is_closed: false } as Office]
+  })
+}
+
+function moreStandIns(): Office[] {
+  return moreOn && !moreDone ? standIns : []
+}
+
+/** Loads the later cities' offices once; they join `offices` (ids from 10,000), with their streets and points. */
+export function loadMoreSample(): Promise<void> {
+  if (!moreOn) return Promise.resolve()
+  moreLoad ??= import('./sampleData/more-offices.json').then(({ default: more }) => {
+    const before = nextOfficeId
+    const rows = (more.offices as SampleRow[]).map((s) => {
+      const t = MORE_TOWNS.find((m) => m.town === s.town && m.state === s.state)!
+      const n = Number(s.ref.slice(s.ref.lastIndexOf('-') + 1))
+      nextOfficeId = MORE_FIRST_ID + MORE_TOWNS.indexOf(t) * 100 + n
+      return sampleOffice(s)
+    })
+    nextOfficeId = before
+    offices.push(...rows)
+    moreDone = true
+  })
+  return moreLoad
+}
+
+let moreSoon: Promise<void> | null = null
+
+/** The same load, started `ms` from the first call unless something started it sooner: for reads that
+ *  are not the pins (counts, lists), so the first map draw never waits for this file. */
+export function loadMoreSampleSoon(ms: number): Promise<void> {
+  if (!moreOn) return Promise.resolve()
+  return moreLoad ?? (moreSoon ??= new Promise<void>((resolve) => { setTimeout(resolve, ms) }).then(loadMoreSample))
+}
+
+/** True while a search could find a later city's office that has not loaded yet: no place picked, or a place
+ *  outside the first cities' states. */
+export function moreSampleNeeded(locations: readonly string[] | undefined): boolean {
+  if (!moreOn || moreDone) return false
+  if (!locations?.length) return true
+  return locations.some((v) => {
+    const m = /^(state|county|city|town|place):(\d{2})/.exec(v)
+    if (m) return !FIRST_STATES.has(m[2])
+    if (v.startsWith('area:')) return false
+    const t = v.trim().toLowerCase()
+    return !GEO_ALL.some((g) => g.kind === 'town' && !MORE_TOWNS.some((m) => `town:${m.geoid}` === g.id) && (g.texts.includes(t) || g.label.toLowerCase() === t))
+      && !sampleData.towns.some((s) => s.county.toLowerCase() === t)
+  })
+}
 
 /* The official towns the clinic has no office in yet,
    for the office forms' reference list (`?scope=reference`). */
