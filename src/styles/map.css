@@ -430,6 +430,9 @@ main:has(> .mx) > [data-notice-holder] {
   animation: mx-fade 140ms ease-out;
 }
 .mx .mx-pop[data-below], .mx .mx-peek[data-below] { transform: translate(-50%, 0); }
+/* Beside its marker, where the map is too short for the card above or below it. */
+.mx .mx-peek[data-side="right"] { transform: none; }
+.mx .mx-peek[data-side="left"] { transform: translate(-100%, 0); }
 /* The card beside the marker the mouse is on. The mouse passes through it, so it can never take the mouse off its marker. */
 .mx .mx-peek {
   position: absolute;

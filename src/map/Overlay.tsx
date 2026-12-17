@@ -2,7 +2,7 @@ import { Fragment, type ReactNode, useCallback, useEffect, useLayoutEffect, useM
 import type { FilterSpecification, GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl'
 import { ROOM_SOURCE, roomFor, roomImage } from './room'
 import { type Candidate, type Position, building, formatted, intake, street, taking } from './directory'
-import { CITY_FONT, DENSE, NAME_FONT, clear, layout, linesOver, zoomStep, namePlace, popPlace, type Box, type Label, type XY } from './placement'
+import { CITY_FONT, DENSE, NAME_FONT, clear, layout, linesOver, zoomStep, namePlace, peekPlace, popPlace, type Box, type Label, type XY } from './placement'
 import { Icon } from './Icon'
 import { frame, stillCamera, type ViewBounds } from './view'
 import { useOutline } from './useOutline'
@@ -87,6 +87,12 @@ export default function Overlay({ map, scene, fitKey, styleVersion = 0 }: { map:
   const openId = selected?.office.id ?? scene.suites?.[0]?.office.id
   const container = map.getContainer()
   const { width, height, top, left: start } = container.getBoundingClientRect()
+  // The results panel floats over the map's left side; cards keep clear of it.
+  const panel = container.closest('.mx')?.querySelector('.mx-results, .mx-card')?.getBoundingClientRect()
+  const beneath = !!panel && panel.width > 0 && panel.top - top > height / 2
+  const inset = panel && panel.width && !beneath && panel.left - start < 40 ? Math.round(panel.right - start) : 0
+  // On narrow screens the results sit under the map, their top edge over its foot.
+  const foot = beneath ? Math.max(30, Math.round(top + height - panel.top) + 8) : 30
   const small = width < 480
   const centerX = width / 2
   const zoom = map.getZoom()
@@ -406,9 +412,9 @@ export default function Overlay({ map, scene, fitKey, styleVersion = 0 }: { map:
       {(() => {
         const m = listed ? undefined : markers.find(m => m.key === peek && m.kind !== 'count' && !m.active)
         if (!m) return null
-        const place = popPlace(tags.get(m.key) ?? project(m.point), width, height)
+        const place = peekPlace(tags.get(m.key) ?? project(m.point), width, height, foot, inset, m.rows.length > 1 ? 40 + 19 * Math.min(4, m.rows.length) : 112)
         return <div className="mx-peek float" style={{ left: place.left, top: place.top, zIndex: 4 * markers.length + 2 }}
-          data-below={place.below ? '' : undefined} aria-hidden="true">
+          data-below={place.side === 'below' ? '' : undefined} data-side={place.side === 'left' || place.side === 'right' ? place.side : undefined} aria-hidden="true">
           {m.rows.length > 1 ? <>
             <b>{building(m.rows[0]) || m.rows.length + ' offices'}</b>
             {m.rows.slice(0, 4).map(r => <span key={r.office.id}>{r.office.provider_name}</span>)}
@@ -423,7 +429,7 @@ export default function Overlay({ map, scene, fitKey, styleVersion = 0 }: { map:
         </div>
       })()}
       {listed && (() => {
-        const place = popPlace(project(listed.point), width, height)
+        const place = popPlace(project(listed.point), width, height, foot, inset)
         return <div ref={pop} className="mx-pop float" role="dialog" aria-label={listed.rows.length + ' offices at ' + (building(listed.rows[0]) || 'one point')}
           style={{ left: place.left, top: place.top, maxHeight: place.maxHeight, zIndex: markers.length + 2 }}
           data-below={place.below ? '' : undefined}
