@@ -9,6 +9,7 @@ import { formatAgeRange, formatRanges } from '../lib/ages'
 import { ENGINE_NAME } from '../lib/systemActor'
 import { addDaysISO, easternTodayISO } from '../lib/dates'
 import { TICKET_CATEGORIES, TICKET_CATEGORY_LABEL } from '../lib/tickets'
+import { STATE_FIPS } from '../map/placeIndex'
 import sampleData from './sampleData/offices.json'
 import samplePlaces from './sampleData/places.json'
 
@@ -958,7 +959,12 @@ const GEO_BY_ID = new Map(GEO_ALL.map((g) => [g.id, g]))
 export function fixtureLocationMatch(o: Office, value: string): boolean {
   const geo = GEO_BY_ID.get(value)
   if (geo) return geo.texts.includes(o.location.toLowerCase())
-  if (/^(town|county|place|area):/.test(value)) return false
+  // A whole state (the demo's search box): its offices by their state.
+  if (/^state:\d{2}$/.test(value)) {
+    const postal = Object.entries(STATE_FIPS).find(([, fips]) => fips === value.slice(6))?.[0]
+    return Boolean(postal) && o.location.endsWith(', ' + postal)
+  }
+  if (/^(town|county|place|area|city|zip):/.test(value)) return false
   const v = value.toLowerCase()
   return o.region.toLowerCase() === v || o.location.toLowerCase() === v
 }

@@ -1,3 +1,5 @@
+import { STATE_NAMES, plain, stateAfter } from '../map/placeIndex'
+
 /**
  * A typed phrase ("cardiologist in Milwaukee taking new patients") read into
  * the search's own filters: one specialty, one town or county, one plan, and
@@ -8,9 +10,17 @@
 
 export interface PhraseVocabulary {
   specialties: readonly string[]
-  /** Towns and counties: the location id and the name a person types. */
-  places: readonly { id: string; label: string }[]
+  /** Towns and counties: the location id, the name a person types and its state's postal code. */
+  places: readonly { id: string; label: string; state?: string }[]
   plans: readonly string[]
+  /**
+   * Any other place, read from the words left once the lists have been
+   * read (plain, lower case): its id and the words it took. The search page
+   * passes the U.S. place index (map/placeIndex.ts).
+   */
+  findPlace?: (words: readonly string[], filler: ReadonlySet<string>) => { id: string; from: number; to: number } | null
+  /** The name, with its state, of a place findPlace gave: "Cleveland, OH". */
+  placeLabel?: (id: string) => string | undefined
 }
 
 export interface PhraseFilters {
@@ -25,9 +35,9 @@ export interface PhraseReading extends PhraseFilters {
   rest: string[]
 }
 
-const FILLER = new Set(('a an and any are at by doctor doctors find for from i in is me near nearby of office offices on ' +
+export const FILLER = new Set(('a an and any are at by doctor doctors find for from i in is me near nearby of office offices on ' +
   'please practice practices show some specialist specialists that the to who with which takes take taking accepts accept ' +
-  'accepting covers cover covered insurance plan plans around close').split(' '))
+  'accepting covers cover covered insurance plan plans around close zip').split(' '))
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
@@ -63,14 +73,17 @@ function planWords(name: string, all: readonly string[]): string[] {
   return unique && first.length > 3 && first !== lower ? [lower, first] : [lower]
 }
 
-type Term = { kind: 'specialty' | 'location' | 'plan' | 'taking'; value: string; pattern: RegExp; length: number }
+type Term = { kind: 'specialty' | 'location' | 'plan' | 'taking'; value: string; pattern: RegExp; length: number; state?: string }
 
 function termsOf(vocabulary: PhraseVocabulary): Term[] {
   const terms: Term[] = []
-  const add = (kind: Term['kind'], value: string, word: string) =>
-    terms.push({ kind, value, length: word.length, pattern: new RegExp('(^|[^a-z0-9])' + escape(word).replace(/\\? /g, '[\\s,]+') + '(?=$|[^a-z0-9])', 'i') })
+  const add = (kind: Term['kind'], value: string, word: string, state?: string) => {
+    // A town of the sample's takes its own state after it too: "Columbus, Ohio".
+    const tail = state && STATE_NAMES[state] ? `(?:[\\s,]+(?:${state.toLowerCase()}|${escape(STATE_NAMES[state].toLowerCase()).replace(/ /g, '\\s+')}))?` : ''
+    terms.push({ kind, value, state, length: word.length, pattern: new RegExp('(^|[^a-z0-9])' + escape(word).replace(/\\? /g, '[\\s,]+') + tail + '(?=$|[^a-z0-9])', 'i') })
+  }
   for (const s of vocabulary.specialties) for (const w of specialtyWords(s)) add('specialty', s, w)
-  for (const p of vocabulary.places) for (const w of placeWords(p.label)) add('location', p.id, w)
+  for (const p of vocabulary.places) for (const w of placeWords(p.label)) add('location', p.id, w, p.state)
   for (const p of vocabulary.plans) for (const w of planWords(p, vocabulary.plans)) add('plan', p, w)
   for (const w of ['taking new patients', 'accepting new patients', 'new patients', 'new patient', 'taking new', 'open to new patients'])
     add('taking', '1', w)
@@ -88,20 +101,35 @@ export function readPhrase(text: string, vocabulary: PhraseVocabulary): PhraseRe
   const found: PhraseFilters = { specialty: null, location: null, plan: null, taking: false }
   for (const term of terms) {
     const taken = term.kind === 'taking' ? found.taking : found[term.kind] !== null
-    if (taken || !term.pattern.test(rest)) continue
+    const hit = taken ? null : term.pattern.exec(rest)
+    if (!hit) continue
+    // "Columbus, GA" is not the sample's Columbus, Ohio: another state named right after it.
+    if (term.kind === 'location' && term.state && vocabulary.findPlace) {
+      const named = stateAfter(rest.slice(hit.index + hit[0].length), FILLER)
+      if (named && named !== term.state) continue
+    }
     rest = rest.replace(term.pattern, '$1 ')
     if (term.kind === 'taking') found.taking = true
     else found[term.kind] = term.value
   }
-  const words = rest.split(/[^a-z0-9']+/).filter(w => w && !FILLER.has(w))
-  return { ...found, rest: words }
+  let words = plain(rest).split(' ').filter(Boolean)
+  if (!found.location && vocabulary.findPlace) {
+    const place = vocabulary.findPlace(words, FILLER)
+    if (place) {
+      found.location = place.id
+      words = [...words.slice(0, place.from), ...words.slice(place.to)]
+    }
+  }
+  return { ...found, rest: words.filter(w => !FILLER.has(w)) }
 }
 
 /** The phrase a set of filters reads as, for the box after a chip is removed or the page is reloaded. */
 export function writePhrase(filters: PhraseFilters, vocabulary: PhraseVocabulary): string {
   const lower = filters.specialty?.toLowerCase()
   const specialty = lower && (lower.endsWith('ology') ? lower.slice(0, -1) + 'ist' : lower === 'pediatrics' ? 'pediatrician' : lower === 'ent' ? 'ENT' : lower)
-  const place = filters.location && vocabulary.places.find(p => p.id === filters.location)?.label.replace(/,\s*[A-Z]{2}$/, '')
+  const own = filters.location ? vocabulary.places.find(p => p.id === filters.location)?.label.replace(/,\s*[A-Z]{2}$/, '') : undefined
+  // Any other place keeps its state ("Cleveland, OH"), so the words read back as the same place.
+  const place = own ?? (filters.location ? vocabulary.placeLabel?.(filters.location) : undefined)
   return [specialty, place && 'in ' + place, filters.plan && 'who takes ' + filters.plan, filters.taking && 'taking new patients']
     .filter(Boolean).join(' ')
 }

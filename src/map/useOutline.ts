@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl'
-import { NO_OUTLINES, OUTLINE_SOURCE, OUTSIDE, loadOutlines, outlinesFor, type OutlineFeatures } from './outlines'
+import { NO_OUTLINES, OUTLINE_SOURCE, OUTSIDE, loadOutlines, outlineOf, outlinesFor, type Outline, type OutlineFeatures } from './outlines'
+import { isIndexId, loadBorder } from './placeIndex'
 import type { ViewBounds } from './view'
 
 /**
- * Draws the borders of the towns and counties a search is filtered by, once
+ * Draws the borders of the places (towns, counties, states, ZIP areas) a search is filtered by, once
  * their file has loaded, and gives back the box that frames them (null while
  * loading, or when none is known). Drawn again after a theme change
  * (`styleVersion`), which brings the style's empty source back.
@@ -19,7 +20,16 @@ export function useOutline(map: Pick<MapLibreMap, 'getSource'>, ids: readonly st
   useEffect(() => {
     if (!key) return undefined
     let live = true
-    loadOutlines().then(file => { if (live) setShapes({ key, ...outlinesFor(file, key.split(',')) }) })
+    const ids = key.split(',')
+    loadOutlines().then(async file => {
+      // Any border the sample's file lacks comes from its state's or ZIP prefix's file.
+      const more: Record<string, Outline> = {}
+      await Promise.all(ids.filter(id => isIndexId(id) && !(file && outlineOf(file, id))).map(async id => {
+        const found = await loadBorder(id)
+        if (found) more[id] = found
+      }))
+      if (live) setShapes({ key, ...outlinesFor(file, ids, more) })
+    })
     return () => { live = false }
   }, [key])
   const across = (bbox: [number, number, number, number]) => Math.max(bbox[2] - bbox[0], bbox[3] - bbox[1]) / 360 * 512 * 2 ** step

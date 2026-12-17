@@ -37,13 +37,14 @@ export function resetOutlinesForTests() {
   pending = undefined
 }
 
-/** The ids of a search's locations the map outlines: its towns and counties. */
+/** The ids of a search's locations the map outlines: its towns and counties, and any U.S. state, town or ZIP area (placeIndex.ts). */
 export function outlineIds(locations: readonly string[]): string[] {
-  return locations.filter(id => /^(town:\d{10}|county:\d{5})$/.test(id))
+  return locations.filter(id => /^(town:\d{10}|county:\d{5}|state:\d{2}|city:\d{7}|zip:\d{5})$/.test(id))
 }
 
 /** One location's outline: a county by its code; a town by its full id, else its place (state + place code). */
 export function outlineOf(file: OutlineFile, id: string): Outline | undefined {
+  if (!id.startsWith('town:') && !id.startsWith('county:')) return undefined
   if (id.startsWith('county:')) return file.counties[id.slice(7)]
   const code = id.slice(5)
   return file.towns[code] ?? file.places[code.slice(0, 2) + code.slice(5)]
@@ -61,12 +62,12 @@ const WORLD: Ring = [[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]
 export const NO_OUTLINES: OutlineFeatures = { type: 'FeatureCollection', features: [] }
 
 /** The outlines to draw for these ids, and the box that frames them all (null when none is known). */
-export function outlinesFor(file: OutlineFile | null, ids: readonly string[]): { features: OutlineFeatures; bounds: ViewBounds | null } {
-  if (!file) return { features: NO_OUTLINES, bounds: null }
+export function outlinesFor(file: OutlineFile | null, ids: readonly string[], more: Readonly<Record<string, Outline>> = {}): { features: OutlineFeatures; bounds: ViewBounds | null } {
+  if (!file && !Object.keys(more).length) return { features: NO_OUTLINES, bounds: null }
   let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity
   const features: OutlineFeatures['features'] = []
   for (const id of ids) {
-    const outline = outlineOf(file, id)
+    const outline = more[id] ?? (file ? outlineOf(file, id) : undefined)
     if (!outline) continue
     features.push({ type: 'Feature', properties: { id, bbox: outline.bbox }, geometry: { type: 'MultiPolygon', coordinates: outline.shape } })
     w = Math.min(w, outline.bbox[0]); s = Math.min(s, outline.bbox[1])

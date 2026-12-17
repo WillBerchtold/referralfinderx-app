@@ -53,9 +53,10 @@ export function frame(map: MapLibreMap, scene: Pick<Scene, 'origin' | 'rows' | '
   const { clientWidth: width, clientHeight: height } = map.getContainer()
   if (!height || !width) return
   const offices = boundsOf(points)
-  if (!offices) return
-  const whole = outline && !selected && area(outline) <= WHOLE_BORDER * area(offices)
-  const bounds = whole ? boundsOf([...points, { id: -2, lon: outline[0][0], lat: outline[0][1] }, { id: -3, lon: outline[1][0], lat: outline[1][1] }])! : offices
+  // A place with no offices in it: its border alone.
+  if (!offices && !(outline && !selected)) return
+  const whole = outline && !selected && (!offices || area(outline) <= WHOLE_BORDER * area(offices))
+  const bounds = whole ? boundsOf([...points, { id: -2, lon: outline[0][0], lat: outline[0][1] }, { id: -3, lon: outline[1][0], lat: outline[1][1] }])! : offices!
   const clear = controlsClear(map.getContainer())
   const edge = width < 500 ? 36 : 64
   const padding = {
