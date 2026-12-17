@@ -98,7 +98,7 @@ describe('fixture: office points', () => {
     expect(on.map_view).toBe(true)
   })
 
-  it('measures a town from its Census place’s internal point, and a neighborhood with no Census place from nowhere', async () => {
+  it('measures a town from its own center (downtown), and a place with none from nowhere', async () => {
     const all = placed(await points({ limit: 5000 }))
     const byId = new Map(offices.map((o) => [o.id, o.location]))
     const milwaukee = all.points.find((p) => byId.get(p.id) === 'Milwaukee, WI')!

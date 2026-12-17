@@ -182,13 +182,13 @@ describe('Search with the map', () => {
 
   it('restores the map query on browser Back after a plan is cleared in the directory', async () => {
     renderSearch('/?locations=town%3A5507953000&insurances=3#within=2')
-    await waitFor(() => expect(countLine()).toBe('4 offices'))
+    await waitFor(() => expect(countLine()).toBe('8 offices'))
     fireEvent.click(screen.getByRole('button', { name: 'Back to directory' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Clear Insurance' }))
     await waitFor(() => expect(listCall().insurances).toBeUndefined())
     fireEvent.click(screen.getByRole('button', { name: 'Browser back' }))
     await screen.findByRole('button', { name: 'Remove Northfield Health Plan' })
-    await waitFor(() => expect(countLine()).toBe('4 offices'))
+    await waitFor(() => expect(countLine()).toBe('8 offices'))
     expect(screen.getByRole('button', { name: 'Remove Within 2 mi' })).toBeVisible()
   })
 
