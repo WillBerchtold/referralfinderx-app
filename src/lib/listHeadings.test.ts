@@ -171,7 +171,7 @@ describe('two columns that answer one plan', () => {
       ['B Example', 'Miami', 'FL', 'N', 'Medicaid'],
       ['C Example', 'Ocala', 'FL', 'N', 'Aetna'],
       ['D Example', 'Doral', 'FL', '', 'Self pay only']]
-    const list = buildList(rows, 0, readColumns(rows, 0))
+    const list = buildList(rows, 0, readColumns(rows, 0, { insurers: insurerWords([]) }))
     expect(list.problem).toBeNull()
     expect(list.columns.filter((c) => c.startsWith('insurer:'))).toEqual(['insurer:Medicaid', 'insurer:Aetna'])
     expect(list.combined).toEqual([{ plan: 'Medicaid', columns: ['Takes Medicaid?', 'Ins. Accepted'] }])
@@ -186,9 +186,11 @@ describe('two columns that answer one plan', () => {
 
 describe('headings such as __proto__ and constructor', () => {
   it('are only headings', () => {
-    // In a run of plan columns, so read as plans.
+    // Asked, and answered as plans by the person.
     const rows = [['Name', 'Town', 'State', 'Aetna', '__proto__', 'constructor', 'Medicaid', 'Ins'], ['A Example', 'Tampa', 'FL', 'Y', 'Y', 'N', 'N', 'toString, __proto__']]
-    const list = buildList(rows, 0, readColumns(rows, 0))
+    const cols = readColumns(rows, 0, { insurers: insurerWords([]) })
+    expect(cols.filter((c) => !c.sure).map((c) => c.header)).toEqual(['__proto__', 'constructor'])
+    const list = buildList(rows, 0, cols.map((c) => (!c.sure ? { ...c, field: 'insurer' as const } : c)))
     expect(list.problem).toBeNull()
     expect(list.columns).toEqual(['name', 'town', 'state', 'insurer:Aetna', 'insurer:__proto__', 'insurer:constructor', 'insurer:Medicaid', 'insurer:toString'])
     expect(list.rows[0].slice(3)).toEqual(['Y', 'Y', 'N', 'N', 'Y'])
@@ -203,7 +205,7 @@ describe('two header rows, with insurer groups above', () => {
       ['A Example', 'Boston', 'MA', 'Y', 'N', 'Y', 'Y', 'N']]
     const header = findHeader(rows)
     expect(header).toBe(1)
-    const cols = readColumns(rows, header)
+    const cols = readColumns(rows, header, { insurers: insurerWords(['Tufts']) })
     expect(cols.map((c) => [c.header, c.field])).toEqual([['Practice', 'name'], ['City', 'town'], ['State', 'state'],
       ['Aetna Commercial', 'insurer'], ['Aetna Medicare', 'insurer'], ['Tufts Commercial', 'insurer'], ['Tufts Medicaid', 'insurer'],
       ['Neighborhood Example Health', 'insurer']])

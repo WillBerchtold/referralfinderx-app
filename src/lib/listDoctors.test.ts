@@ -34,19 +34,19 @@ describe('a list kept by doctor', () => {
     const fields = fieldsOf(OHIO)
     expect(fields).toMatchObject({
       Specialist: 'doctor', Group: 'name', 'Type of Doctor': 'specialty', 'City/State/Zip': 'townState', 'Office #': 'phone',
-      'Fax #': 'fax', 'New Pts': 'newPatients', Peds: 'children', 'Interpreter/Spanish': 'spanish', Medicare: 'insurer',
+      'Fax #': 'fax', 'New Pts': 'newPatients', Peds: 'children', 'Interpreter/Spanish': 'skip', Medicare: 'insurer',
       Medicaid: 'insurer', 'Med Mutual': 'insurer', CareSource: 'insurer', 'What they do': 'tags', 'Last Called': 'skip',
     })
     // "Referral needed?" is never a plan: it is asked, "Do not load" first.
     expect(fields['Referral needed?']).toBe('skip')
-    // "Interpreter/Spanish" is not a plain Spanish heading: asked, Spanish chosen first.
+    // "Interpreter/Spanish" is not a plain Spanish heading: asked, nothing chosen.
     expect(unsureOf(OHIO)).toEqual(['Interpreter/Spanish', 'Referral needed?'])
     expect(readColumns(OHIO, 0, evidence).find((c) => c.header === 'Referral needed?')?.likely?.slice(0, 2)).toEqual(['skip', 'insurer'])
   })
 
   it('reads a heading in any case and line break', () => {
     expect(fieldsOf([['TYPE OF DOCTOR', 'what  they\ndo', 'interpreter / spanish', 'Name'], ['Cardiology', 'EKG', 'Y', 'A Example']]))
-      .toMatchObject({ 'TYPE OF DOCTOR': 'specialty', 'what they do': 'tags', 'interpreter / spanish': 'spanish' })
+      .toMatchObject({ 'TYPE OF DOCTOR': 'specialty', 'what they do': 'tags', 'interpreter / spanish': 'skip' })
   })
 
   it('a column of people under an office heading is the doctor; a doctor heading over offices is asked', () => {
@@ -106,15 +106,14 @@ describe('a person, by the cell', () => {
 })
 
 describe('a Y/N column is a plan only when it says so', () => {
-  it('by its heading, or standing in a run of plan columns', () => {
-    const rows = [['Name', 'Specialty', 'Tarn Example', 'Aetna', 'Medicaid', 'Glimmer Example', 'Wheelchair access', 'Same day?'],
-      ['A Example', 'Cardiology', 'Y', 'N', 'Y', 'Y', 'N', 'Y']]
+  it('only by a whole heading the standard list knows; a name of its own beside one is asked, nothing chosen', () => {
+    const rows = [['Name', 'Specialty', 'Tarn Example', 'Aetna', 'Medicaid', 'Glimmer Example', 'Medicaid termed', 'Wheelchair access', 'Same day?'],
+      ['A Example', 'Cardiology', 'Y', 'N', 'Y', 'Y', 'Y', 'N', 'Y']]
     const fields = fieldsOf(rows)
-    // Beside a plan its heading names: read as plans, and sure.
-    expect([fields['Tarn Example'], fields.Aetna, fields.Medicaid, fields['Glimmer Example']]).toEqual(['insurer', 'insurer', 'insurer', 'insurer'])
-    // Further along the run, or a question: asked, "Do not load" first.
-    expect(fields['Wheelchair access']).toBe('skip')
-    expect(unsureOf(rows)).toEqual(['Wheelchair access', 'Same day?'])
+    expect([fields.Aetna, fields.Medicaid]).toEqual(['insurer', 'insurer'])
+    // A plan of the clinic's own, a known plan with more words, or anything else: asked, "Do not load" first.
+    expect([fields['Tarn Example'], fields['Glimmer Example'], fields['Medicaid termed'], fields['Wheelchair access']]).toEqual(['skip', 'skip', 'skip', 'skip'])
+    expect(unsureOf(rows)).toEqual(['Tarn Example', 'Glimmer Example', 'Medicaid termed', 'Wheelchair access', 'Same day?'])
   })
 
   it('a full text column it cannot match is asked about, never just left out', () => {

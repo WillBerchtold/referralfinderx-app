@@ -199,6 +199,10 @@ describe('Load a spreadsheet', () => {
 
   it('an insurance column is the clinic’s own plan by its heading, with no list to pick from', async () => {
     await chooseFile(`Name,Town,State,Tarn Mutual,Glimmer Medicare\nExample Clinic,Providence,RI,Y,N\n`, 'offices.csv')
+    // Headings the standard list does not know: asked, nothing chosen, until the person says what a Y means.
+    await screen.findByRole('list', { name: 'Columns to check' })
+    pick(screen.getByRole('combobox', { name: 'What Tarn Mutual fills' }), 'Y is loaded as: “Tarn Mutual” taken')
+    pick(screen.getByRole('combobox', { name: 'What Glimmer Medicare fills' }), 'Y is loaded as: “Glimmer Medicare” taken')
     const plan = await screen.findByRole('combobox', { name: 'The plan Tarn Mutual answers' })
     expect(shown(plan)).toBe('Your plan “Tarn Mutual”')
     fireEvent.click(plan)
@@ -306,10 +310,13 @@ describe('Load a spreadsheet', () => {
       ],
     }))
     await chooseFile(`Name,Town,State,Specialty,Tarn Mutual,constructor,__proto__,Medicaid\nHarbor Example,Warwick,RI,__proto__,Y,Y,N,Y\n`, 'offices.csv')
+    await screen.findByRole('list', { name: 'Columns to check' })
+    for (const name of ['Tarn Mutual', 'constructor', '__proto__']) {
+      pick(screen.getByRole('combobox', { name: `What ${name} fills` }), `Y is loaded as: “${name}” taken`)
+    }
     await review()
     const choice = await screen.findByRole('region', { name: 'Your choice' })
-    // In a run of plan columns, so a plan; asked its lines like any plan heading, with nothing chosen: never a
-    // function's "length".
+    // Answered as a plan; asked its lines like any plan heading, with nothing chosen: never a function's "length".
     expect(within(choice).getByRole('group', { name: 'Lines constructor covers' })).toBeInTheDocument()
     expect(within(choice).getByText('Kept as one plan, “constructor”.')).toBeInTheDocument()
     pick(within(choice).getByRole('combobox', { name: '__proto__: use' }), 'Use Cardiology')
@@ -463,8 +470,30 @@ describe('Load a spreadsheet', () => {
     const sent: ListLoadBody = h.previewList.mock.calls[0][0]
     const at = sent.columns.indexOf('new patients')
     expect(sent.rows.map((r) => r[at])).toEqual(['No', 'Yes', ''])
-    expect((await screen.findByText(/not a plain yes or no/)).textContent)
-      .toBe('3 answers were not a plain yes or no and are left unknown: ‘N/A’, ‘Not sure’.')
+    // No Spanish cell is a plain answer: none is sent until the person answers them in the review.
+    expect(sent.columns).not.toContain('Spanish')
+    const choice = await screen.findByRole('region', { name: 'Your choice' })
+    const toCheck = within(choice).getByRole('list', { name: 'Answers to check' })
+    expect(within(toCheck).getAllByRole('listitem').map((li) => li.querySelector('p')?.textContent))
+      .toEqual(['Spanish: ‘N/A’, 2 offices', 'Spanish: ‘Not sure’, 1 office'])
+    const na = within(toCheck).getByRole('combobox', { name: 'Spanish: N/A' })
+    expect(shown(na)).toBe('Leave unknown')
+    pick(na, 'Yes')
+    await waitFor(() => expect(h.previewList).toHaveBeenCalledTimes(2))
+    const again: ListLoadBody = h.previewList.mock.calls[1][0]
+    expect(again.rows.map((r) => r[again.columns.indexOf('Spanish')])).toEqual(['Yes', '', 'Yes'])
+  })
+
+  it('shows the first 8 values to check, most offices first, and the rest on request', async () => {
+    const lines = Array.from({ length: 10 }, (_, i) => `Office ${i} Example,Cardiology,Warwick,RI,Y - note ${i % 10}`)
+    await chooseFile(`Name,Specialty,Town,State,New patients\n${lines.join('\n')}\nOffice X Example,Cardiology,Warwick,RI,Y - note 3\n`, 'offices.csv')
+    await review()
+    const asked = await screen.findByRole('list', { name: 'Answers to check' })
+    const items = within(asked).getAllByRole('listitem')
+    expect(items).toHaveLength(8)
+    expect(items[0].querySelector('p')?.textContent).toBe('New patients: ‘Y - note 3’, 2 offices')
+    fireEvent.click(screen.getByRole('button', { name: 'Show the rest (2)' }))
+    expect(within(asked).getAllByRole('listitem')).toHaveLength(10)
   })
 
   it('a row that added a doctor to an office above is said as joined, not as a repeat', async () => {

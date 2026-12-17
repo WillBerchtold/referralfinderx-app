@@ -5,7 +5,7 @@ import type { ListImportState, ListLoadBody, ListLoadName, ListLoadResult, Stand
 import { SpreadsheetError, readWorkbook, type Workbook } from '../../lib/spreadsheet'
 import {
   FIELD_LABEL, FIELD_ORDER, FORMAT_LABEL, MANY, MAX_BODY_BYTES, STATE_NAMES, allSheets, buildList, findHeader, insurerWords,
-  jsonBytes, leftOutCsv, looksLikePatientInformation, missingColumns, planOfColumn, readColumns, senseLabel, unclearWords, YES_NO, tagWords, rowWords, sampleCsv, type Column, type Evidence,
+  jsonBytes, leftOutCsv, looksLikePatientInformation, missingColumns, planOfColumn, readColumns, senseLabel, YES_NO, yesMeans, type Doubtful, tagWords, rowWords, sampleCsv, type Column, type Evidence,
   type Field, type Note,
 } from '../../lib/listColumns'
 import Button from '../../ui/Button'
@@ -88,6 +88,10 @@ interface ReviewProps {
   onAnswers: (picked: ListLoadName[]) => void
   onLines: (name: string, lines: Line[]) => void
   onLineRefs: (name: string, refs: string[]) => void
+  /** Values that were not a plain yes or no, and the person's answers to them. */
+  doubtful: Doubtful[]
+  decided: ReadonlyMap<string, 'Y' | 'N'>
+  onDecide: (key: string, value: 'Y' | 'N' | '') => void
 }
 
 /** Insurer rows shown before "Show the rest". */
@@ -126,8 +130,10 @@ function ValueLine({ n }: { n: ListLoadName }) {
  * accepted); an insurer's lines are one compact row each, a tick per line, the most common insurer first. The
  * defaults are already chosen, so a person can load without touching any of it.
  */
-function Choices({ names, answers, askLines, lineChoice, lineRefs, onAnswer, onAnswers, onLines, onLineRefs }: ReviewProps) {
+function Choices({ names, answers, askLines, lineChoice, lineRefs, onAnswer, onAnswers, onLines, onLineRefs, doubtful, decided, onDecide }: ReviewProps) {
   const [all, setAll] = useState(false)
+  const [allDoubts, setAllDoubts] = useState(false)
+  const doubts = allDoubts ? doubtful : doubtful.slice(0, FIRST_INSURERS)
   const suggest = names.filter((n) => n.outcome === 'suggest' && !n.ask_lines)
   const singles = suggest.filter((n) => n.suggestions.length === 1)
   const open = singles.filter((n) => answers.get(n.ref)?.choice !== n.suggestions[0].value)
@@ -137,7 +143,7 @@ function Choices({ names, answers, askLines, lineChoice, lineRefs, onAnswer, onA
     ...askLines.map((a) => ({ key: `lines-${a.name}`, name: a.name, offices: a.offices, known: null as ListLoadName | null })),
   ].sort((a, b) => b.offices - a.offices || a.name.localeCompare(b.name))
   const shown = all ? insurers : insurers.slice(0, FIRST_INSURERS)
-  const count = suggest.length + insurers.length
+  const count = suggest.length + insurers.length + doubtful.length
   if (!count) return null
   return (
     <section aria-label="Your choice" className="grid min-w-0 gap-2">
@@ -166,6 +172,31 @@ function Choices({ names, answers, askLines, lineChoice, lineRefs, onAnswer, onA
             )
           })}
         </ul>
+      )}
+      {doubtful.length > 0 && (
+        <div className="grid min-w-0 gap-1.5">
+          <p className="byline">These answers are not a plain yes or no. Each is left unknown unless you say what it means.</p>
+          <ul aria-label="Answers to check" className={LIST}>
+            {doubts.map((d) => (
+              <li key={d.key} className={ROW}>
+                <div className="min-w-0">
+                  <p className="min-w-0 text-[var(--ink)]">{`${d.column}: ‘${looksLikePatientInformation(d.text) ? '(hidden)' : d.text}’, ${plural(d.count, 'office', 'offices')}`}</p>
+                  <p className="byline">{`Yes means: ${yesMeans(d)}`}</p>
+                </div>
+                <Select aria-label={`${d.column}: ${d.text}`} value={decided.get(d.key) ?? ''} onChange={(e) => onDecide(d.key, e.target.value as 'Y' | 'N' | '')}>
+                  <option value="">Leave unknown</option>
+                  <option value="Y">Yes</option>
+                  <option value="N">No</option>
+                </Select>
+              </li>
+            ))}
+          </ul>
+          {doubtful.length > FIRST_INSURERS && (
+            <Button variant="ghost" size="sm" className="justify-self-start" onClick={() => setAllDoubts((x) => !x)}>
+              {allDoubts ? 'Show fewer' : `Show the rest (${doubtful.length - FIRST_INSURERS})`}
+            </Button>
+          )}
+        </div>
       )}
       {insurers.length > 0 && (
         <div className="grid min-w-0 gap-1.5">
@@ -318,6 +349,8 @@ export default function SpreadsheetTab() {
   // column headed by an insurer alone, the lines it covers ([]: not sure).
   // Maps, never plain objects: a value or heading such as "__proto__" or "constructor" is only a key.
   const [answers, setAnswers] = useState<ReadonlyMap<string, Answer>>(new Map())
+  /** The person's answers to values that were not a plain yes or no, by `doubtKey`. */
+  const [decided, setDecided] = useState<ReadonlyMap<string, 'Y' | 'N'>>(new Map())
   const [lineChoice, setLineChoice] = useState<ReadonlyMap<string, Line[]>>(new Map())
   // Per insurance column headed by an insurer the insurance list knows alone ("Aetna"): the lines it covers.
   const [lineRefs, setLineRefs] = useState<ReadonlyMap<string, string[]>>(new Map())
@@ -366,13 +399,15 @@ export default function SpreadsheetTab() {
   const openSheet = (wb: Workbook, at: number, header?: number) => {
     const r = wb.sheets[at].rows
     const h = header ?? findHeader(r)
-    const cols = readColumns(r, h, evidence)
+    // A plan heading is sure when the whole heading is a plan the standard list knows, or one of the clinic's own.
+    const cols = readColumns(r, h, { ...evidence, insurers: new Set([...(evidence.insurers ?? []), ...plans.map((x) => words(x.name))]) })
     setSheetAt(at)
     setHeaderRow(h)
     setColumns(cols)
     setPlanChoice(Object.fromEntries(cols.filter((c) => c.field === 'insurer').map((c) => [c.index, planFor(planOfColumn(c), plans)])))
     setAnswers(new Map())
     setLineChoice(new Map())
+    setDecided(new Map())
     setLineRefs(new Map())
     setStateChoice('')
     setNoSpecialty(false)
@@ -408,8 +443,8 @@ export default function SpreadsheetTab() {
     () => columns.map((c) => (c.field === 'insurer' && planChoice[c.index] === 'skip' ? { ...c, field: 'skip' as Field } : c)),
     [columns, planChoice],
   )
-  const built = useMemo(() => (book ? buildList(rows, headerRow, effective, sheet?.rowNumbers) : null),
-    [book, rows, headerRow, effective, sheet])
+  const built = useMemo(() => (book ? buildList(rows, headerRow, effective, sheet?.rowNumbers, { decided, insurers: evidence.insurers }) : null),
+    [book, rows, headerRow, effective, sheet, decided, evidence.insurers])
   const twice = FIELD_ORDER.filter((f) => !MANY.has(f) && columns.filter((c) => c.field === f).length > 1)
   const insurerCols = effective.filter((c) => c.field === 'insurer')
   // Columns matched to one of the clinic's plans: two matched to the same plan answer it together.
@@ -445,13 +480,13 @@ export default function SpreadsheetTab() {
   })
 
   const body = (given: ReadonlyMap<string, Answer> = answers, givenLines: ReadonlyMap<string, Line[]> = lineChoice,
-    givenRefs: ReadonlyMap<string, string[]> = lineRefs, givenState: string = stateFor): ListLoadBody | null => {
-    if (!built) return null
+    givenRefs: ReadonlyMap<string, string[]> = lineRefs, givenState: string = stateFor, list = built): ListLoadBody | null => {
+    if (!list) return null
     return {
-      columns: built.columns,
-      rows: built.rows,
+      columns: list.columns,
+      rows: list.rows,
       state: noState > 0 && givenState ? givenState : undefined,
-      plans: insurerNames.map((name) => {
+      plans: list.columns.filter((c) => c.startsWith('insurer:')).map((c) => c.slice(8)).map((name) => {
         const col = columnOf(name)
         const [kind, id] = ((col && planChoice[col.index]) ?? '').split(/:(.*)/)
         if (kind === 'plan') return { column: name, plan_id: Number(id) }
@@ -501,12 +536,16 @@ export default function SpreadsheetTab() {
   const asked = useRef(0)
   const [counting, setCounting] = useState(false)
   const answer = async (nextAnswers: ReadonlyMap<string, Answer>, nextLines: ReadonlyMap<string, Line[]> = lineChoice,
-    nextRefs: ReadonlyMap<string, string[]> = lineRefs, nextState: string = stateFor) => {
+    nextRefs: ReadonlyMap<string, string[]> = lineRefs, nextState: string = stateFor, nextDecided: ReadonlyMap<string, 'Y' | 'N'> = decided) => {
     setAnswers(nextAnswers)
     setLineChoice(nextLines)
     setLineRefs(nextRefs)
     setStateChoice(nextState)
-    const b = body(nextAnswers, nextLines, nextRefs, nextState)
+    setDecided(nextDecided)
+    // An answer to a value that was not plain changes the rows sent: they are built again with it.
+    const list = nextDecided === decided ? built
+      : (book ? buildList(rows, headerRow, effective, sheet?.rowNumbers, { decided: nextDecided, insurers: evidence.insurers }) : null)
+    const b = body(nextAnswers, nextLines, nextRefs, nextState, list)
     if (!b) return
     const mine = ++asked.current
     setCounting(true)
@@ -831,9 +870,6 @@ export default function SpreadsheetTab() {
                     ? `; they differ on ${rowWords((preview.disagree ?? []).filter((d) => d.plan === c.plan).map((d) => fileRow(d.row)))}, left unknown there` : ''}.`}
                 </li>
               ))}
-              {built.unclear.length > 0 && (
-                <li className="text-[var(--muted)]">{unclearWords(built.unclear)}</li>
-              )}
               {(preview.unread ?? []).map((u) => (
                 <li key={`unread-${u.kind}`} className="text-[var(--muted)]">
                   {`${plural(u.count, `more ${KIND_LABEL[u.kind].toLowerCase()} value is`, `more ${KIND_LABEL[u.kind].toLowerCase()} values are`)} kept as written: only the first ${'400'} different values are read one by one.`}
@@ -866,6 +902,13 @@ export default function SpreadsheetTab() {
               }}
               onLines={(name, chosen) => void answer(answers, new Map(lineChoice).set(name, chosen))}
               onLineRefs={(name, chosen) => void answer(answers, lineChoice, new Map(lineRefs).set(name, chosen))}
+              doubtful={built.doubtful} decided={decided}
+              onDecide={(key, value) => {
+                const next = new Map(decided)
+                if (value) next.set(key, value)
+                else next.delete(key)
+                void answer(answers, lineChoice, lineRefs, stateFor, next)
+              }}
             />
             <Tidied
               names={preview.names} formats={built.formats} answers={answers} askLines={askLines} lineChoice={lineChoice}
@@ -883,6 +926,13 @@ export default function SpreadsheetTab() {
               }}
               onLines={(name, chosen) => void answer(answers, new Map(lineChoice).set(name, chosen))}
               onLineRefs={(name, chosen) => void answer(answers, lineChoice, new Map(lineRefs).set(name, chosen))}
+              doubtful={built.doubtful} decided={decided}
+              onDecide={(key, value) => {
+                const next = new Map(decided)
+                if (value) next.set(key, value)
+                else next.delete(key)
+                void answer(answers, lineChoice, lineRefs, stateFor, next)
+              }}
             />
             {leftOut(preview).length > 0 && (
               <section aria-label="Rows that need a look" className="min-w-0">

@@ -175,6 +175,22 @@ describe('a file made to freeze or flood the reader', () => {
     expect(performance.now() - started).toBeLessThan(2000)
   })
 
+  it('the same merged range repeated stops early: the work is counted, not the cells filled', async () => {
+    const sheet = (times: number) => `<?xml version="1.0"?><worksheet xmlns="${MAIN}"><sheetData><row r="1">${inline('A1', 'x')}</row></sheetData>`
+      + `<mergeCells count="${times}">${'<mergeCell ref="A1:J100"/>'.repeat(times)}</mergeCells></worksheet>`
+    // 4,000 times a range of 1,000 cells: filled once, visited 4,000,000 times without the cap.
+    let started = performance.now()
+    expect(await refusal(bookOf(sheet(4000)), 'repeat.xlsx')).toBe(TOO_BIG)
+    expect(performance.now() - started).toBeLessThan(1500)
+    // 10,000 ranges: more than a sheet may have.
+    started = performance.now()
+    expect(await refusal(bookOf(sheet(10_000)), 'repeat-many.xlsx')).toBe(TOO_BIG)
+    expect(performance.now() - started).toBeLessThan(1500)
+    // A range repeated a few times is read as it always was.
+    const book = await readWorkbook(bookOf(sheet(3)), 'few.xlsx')
+    expect(book.sheets[0].rows.length).toBe(100)
+  })
+
   it('the row and column caps hold while the cells are built, not after', async () => {
     // 400 columns in one row: refused at the 301st cell, before the rest are built.
     const wide = Array.from({ length: 400 }, (_, i) => `<c t="inlineStr"><is><t>v${i}</t></is></c>`).join('')
