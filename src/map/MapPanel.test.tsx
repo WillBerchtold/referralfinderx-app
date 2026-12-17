@@ -48,6 +48,8 @@ const ml = vi.hoisted(() => {
       if (!this.sources.has(id)) this.sources.set(id, { setData: vi.fn() })
       return this.sources.get(id)
     }
+    bounds = { getWest: () => -90, getSouth: () => 42, getEast: () => -89, getNorth: () => 43 }
+    getBounds() { return this.bounds }
     isStyleLoaded() { return true }
     loaded() { return true }
   }
@@ -77,7 +79,7 @@ vi.mock('maplibre-gl', () => ({
 vi.mock('pmtiles', () => ({ Protocol: class { tile = vi.fn() } }))
 
 import MapPanel from './MapPanel'
-import { OVERVIEW } from './view'
+import { OVERVIEW, rememberView, rememberedView } from './view'
 import { FAIL_AFTER, FAIL_SPAN_MS, RETRY_AFTER_MS } from './tileHealth'
 import { resetMapEngineForTests } from './engine'
 
@@ -142,6 +144,53 @@ describe('MapPanel', () => {
     renderPanel({ points: [] })
     await waitFor(() => expect(ml.state.maps).toHaveLength(1))
     expect(lastMap().options.bounds).toEqual(OVERVIEW)
+  })
+
+  describe('with no search, it opens on the clinic’s own area', () => {
+    const HOME: [[number, number], [number, number]] = [[-88.13, 42.87], [-87.78, 43.22]]
+    afterEach(() => rememberView(null))
+
+    it('opens on the area when it is known before the map is built', async () => {
+      renderPanel({ points: [], fitKey: '', home: HOME })
+      await waitFor(() => expect(ml.state.maps).toHaveLength(1))
+      expect((lastMap().options as { bounds: unknown }).bounds).toEqual(HOME)
+    })
+
+    it('moves there once when the area arrives after the map opened on the country', async () => {
+      const { rerender, props } = renderPanel({ points: [], fitKey: '', home: undefined })
+      await waitFor(() => expect(ml.state.maps).toHaveLength(1))
+      expect((lastMap().options as { bounds: unknown }).bounds).toEqual(OVERVIEW)
+      rerender(<div style={{ width: 1000, height: 600 }}><MapPanel {...props} home={HOME} /></div>)
+      await waitFor(() => expect(lastMap().fitBounds).toHaveBeenCalledWith(HOME, expect.objectContaining({ duration: 0 })))
+      rerender(<div style={{ width: 1000, height: 600 }}><MapPanel {...props} home={[[-1, -1], [1, 1]]} /></div>)
+      expect(lastMap().fitBounds).toHaveBeenCalledTimes(1)
+    })
+
+    it('never moves a map the person already moved, and opens next time where they left it', async () => {
+      const { rerender, props } = renderPanel({ points: [], fitKey: '', home: undefined })
+      await waitFor(() => expect(ml.state.maps).toHaveLength(1))
+      lastMap().fire('moveend', { originalEvent: new MouseEvent('mouseup') })
+      rerender(<div style={{ width: 1000, height: 600 }}><MapPanel {...props} home={HOME} /></div>)
+      expect(lastMap().fitBounds).not.toHaveBeenCalled()
+      expect(rememberedView()).toEqual([[-90, 42], [-89, 43]])
+      cleanup()
+      renderPanel({ points: [], fitKey: '', home: HOME })
+      await waitFor(() => expect(ml.state.maps).toHaveLength(2))
+      expect((lastMap().options as { bounds: unknown }).bounds).toEqual([[-90, 42], [-89, 43]])
+    })
+
+    it('a move the app makes itself is not the person’s view', async () => {
+      renderPanel({ points: [], fitKey: '', home: HOME })
+      await waitFor(() => expect(ml.state.maps).toHaveLength(1))
+      lastMap().fire('moveend', {})
+      expect(rememberedView()).toBeNull()
+    })
+
+    it('a search’s pins still decide the first view', async () => {
+      renderPanel({ home: HOME })
+      await waitFor(() => expect(ml.state.maps).toHaveLength(1))
+      expect((lastMap().options as { bounds: unknown }).bounds).toEqual([[-88.02, 42.96], [-87.88, 43.08]])
+    })
   })
 
   it('follows the app’s theme switch onto the dark style', async () => {

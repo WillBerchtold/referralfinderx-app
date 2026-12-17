@@ -29,6 +29,8 @@ const { api, profileRef, panel, gl, engine } = vi.hoisted(() => ({
     listSavedFilters: vi.fn(() => Promise.resolve([])),
     listOffices: vi.fn(),
     listOfficePoints: vi.fn(),
+    // Where the map opens with no search (MapStage): none here, so the map opens on the country.
+    officeHome: vi.fn(async () => null),
     directorySearch: vi.fn(() => Promise.reject(new Error('not in this test'))),
     directoryLayerMatches: vi.fn(() => Promise.resolve({ rows: [], total: 0 })),
     getFilterCounts: vi.fn(() => Promise.reject(new Error('no counts here'))),

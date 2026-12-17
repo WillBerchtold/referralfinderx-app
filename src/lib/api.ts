@@ -21,7 +21,7 @@ import type {
 import { clearSearchReadCache } from './searchReadCache'
 import { cachedCatalogRead, clearCatalogCache } from './catalogCache'
 import type { AdditionRequest, InsurerLine, StandardNameMatch, StandardPlan } from './types'
-import type { ListImportState, ListLoadBody, ListLoadResult, MapPlaces, OfficePlace } from './types'
+import type { ListImportState, ListLoadBody, ListLoadResult, MapHome, MapPlaces, OfficePlace } from './types'
 
 const API_URL = import.meta.env.VITE_API_URL as string
 
@@ -750,6 +750,20 @@ export const api = {
   // The map's switch in Master settings: how many offices are on the map, and turning it on or off.
   mapPlaces: () => get<MapPlaces>('/map/places'),
   mapSwitch: (on: boolean) => put<MapPlaces>('/map/switch', { on }),
+  /**
+   * Where the search map opens before any search: the box around the
+   * clinic's own placed offices (`GET /offices/home`), or null when none is
+   * placed, the map is off (404) or the read fails: the map then opens on
+   * the whole country, as it did before.
+   */
+  officeHome: async (opts: ReadOptions = {}): Promise<MapHome['bounds']> => {
+    try {
+      const { data } = await requestWithHeaders<MapHome>('/offices/home', opts.signal)
+      return data.bounds ?? null
+    } catch {
+      return null
+    }
+  },
   officePlace: (id: number) => get<OfficePlace>(`/offices/${id}/place`),
   placeOffice: (id: number, body: { lat: number; lon: number } | { use_suggestion: true }) =>
     put<OfficePlace>(`/offices/${id}/place`, body),

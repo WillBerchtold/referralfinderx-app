@@ -50,6 +50,7 @@ function mockPanel() {
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import MapStage from './MapStage'
+import { api } from '../lib/api'
 import { MAP_UNAVAILABLE, MAP_NO_WEBGL, OSM_COPYRIGHT_URL, OSM_CREDIT_TEXT } from './words'
 
 class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -226,5 +227,24 @@ describe('MapStage', () => {
     expect(screen.queryByText('ERROR BOUNDARY')).toBeNull()
     await new Promise((r) => setTimeout(r, 30))
     expect(engine.loads).toBe(1)
+  })
+
+  it('reads the clinic’s own area once and hands it to the map, for opening with no search', async () => {
+    mockPanel()
+    const home: [[number, number], [number, number]] = [[-88.13, 42.87], [-87.78, 43.22]]
+    const read = vi.spyOn(api, 'officeHome').mockResolvedValue(home)
+    renderStage(pins({ points: [], key: '', total: 0 }))
+    await waitFor(() => expect(panel.props?.home).toEqual(home))
+    expect(read).toHaveBeenCalledTimes(1)
+    read.mockRestore()
+  })
+
+  it('asks for no area where no map can be drawn', async () => {
+    vi.stubEnv('VITE_MAP_TILES_URL', '')
+    const read = vi.spyOn(api, 'officeHome').mockResolvedValue(null)
+    renderStage()
+    expect(screen.getByText(MAP_UNAVAILABLE)).toBeInTheDocument()
+    expect(read).not.toHaveBeenCalled()
+    read.mockRestore()
   })
 })

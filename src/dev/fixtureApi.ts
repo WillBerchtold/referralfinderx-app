@@ -1,4 +1,5 @@
 import { ApiError, NO_MAP, api, type PointsReadOptions } from '../lib/api'
+import { fixtureHome } from './fixtureHome'
 import type { CatalogValueCount, StandardAddResult, StandardListEntry, StandardListKind } from '../lib/api'
 import {
   lowerRole, ROUTED_CATEGORIES, roleFromLabel, teamLabel,
@@ -1766,6 +1767,13 @@ export const fixtureApi: Partial<typeof api> = {
    * narrows the pins and leaves both counts alone. With the map switch off
    * (`?map=0`), the 404 answer.
    */
+  /** Where the map opens with no search, as `GET /offices/home` answers, for the sample's placed offices. */
+  officeHome: async () => {
+    await delay()
+    if (!fixtureMapOn()) return null
+    return fixtureHome(applyOfficeFilters(offices, {}).map((o) => fixturePointOf(o.id)).filter((p): p is OfficePoint => p !== null))
+  },
+
   listOfficePoints: async (filters: OfficeFilters = {}, opts: PointsReadOptions = {}): Promise<OfficePointsPage | NoMap> => {
     await delay()
     if (!fixtureMapOn()) return NO_MAP

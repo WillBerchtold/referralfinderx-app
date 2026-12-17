@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import type { ThemeKey } from '../lib/themes'
 import type { OfficePoint } from '../lib/types'
-import { OVERVIEW, boundsOf } from './view'
+import { type ViewBounds, boundsOf, openingView, rememberView, rememberedView } from './view'
 import { loadMapEngine } from './engine'
 import { BASEMAP_SOURCE, buildMapStyle } from './style'
 import { RETRY_AFTER_MS, createTileHealth, isTileEvent, tileOf } from './tileHealth'
@@ -22,6 +22,9 @@ export interface MapPanelProps {
   /** Whether the basemap file has anything to draw in view, after each move (cover.ts). */
   onCover?: (covered: boolean) => void
   scene?: Scene
+  /** The area of the clinic's own offices, where the map opens with no search (`GET /offices/home`); undefined
+   *  while it is being read, null when there is none. */
+  home?: ViewBounds | null
 }
 
 /** An error event for a glyph range: its request address or message names `/map/glyphs/`. */
@@ -52,6 +55,8 @@ export default function MapPanel(props: MapPanelProps) {
   // what it adds to the style (the searched place's border).
   const [styleVersion, setStyleVersion] = useState(0)
   const fitted = useRef('')
+  // The person moved the map themselves: the opening area no longer moves it.
+  const moved = useRef(false)
 
   useEffect(() => {
     let instance: MapLibreMap | undefined
@@ -74,7 +79,7 @@ export default function MapPanel(props: MapPanelProps) {
       instance = new maplibregl.Map({
         container: holder.current,
         style: style(now.theme, tilesUrl),
-        bounds: first ?? OVERVIEW,
+        bounds: openingView(first, now.home),
         fitBoundsOptions: { padding: 40, maxZoom: 13 },
         attributionControl: false,
         maplibreLogo: false,
@@ -122,6 +127,13 @@ export default function MapPanel(props: MapPanelProps) {
         fail('error')
       })
       instance.on('webglcontextlost', () => fail('engine'))
+      // A view the person moved to (a drag, a wheel, a pinch, a key): kept while the app is open (view.ts).
+      instance.on('moveend', (e) => {
+        if (disposed || !instance || !(e as { originalEvent?: unknown }).originalEvent) return
+        moved.current = true
+        const b = instance.getBounds()
+        rememberView([[b.getWest(), b.getSouth()], [b.getEast(), b.getNorth()]])
+      })
       instance.on('idle', () => {
         if (disposed || !instance) return
         latest.current.onCover?.(viewCovered(instance))
@@ -138,6 +150,16 @@ export default function MapPanel(props: MapPanelProps) {
     map.setStyle(style(theme, tilesUrl))
     map.once('idle', () => setStyleVersion(v => v + 1))
   }, [map, theme, tilesUrl])
+
+  // The clinic's area read after the map opened: the map moves there once, while no search has pins and the
+  // person has not moved it, and has no view of their own.
+  const homed = useRef(false)
+  useEffect(() => {
+    if (!map || !props.home || homed.current) return
+    homed.current = true
+    if (moved.current || points.length || rememberedView()) return
+    map.fitBounds(props.home, { padding: 40, maxZoom: 13, duration: 0 })
+  }, [map, props.home, points.length])
 
   useEffect(() => {
     if (!map || scene || fitted.current === fitKey) return
