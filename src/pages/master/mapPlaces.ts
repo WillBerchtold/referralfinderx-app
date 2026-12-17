@@ -9,7 +9,7 @@ export const SLOW_POLL_MS = 30000
 
 /** The one sentence beside the switch: what is sent, and to whom. */
 export const SENT_SENTENCE =
-  'When the map is on, the street addresses of your offices are sent to the U.S. Census Bureau to place them on the map. No names are sent.'
+  'When the map is on, the street addresses of your offices are sent to the U.S. Census Bureau to place them on the map. Office and doctor names are not sent.'
 
 export const count = (n: number) => n.toLocaleString('en-US')
 export const offices = (n: number) => `${count(n)} ${n === 1 ? 'office' : 'offices'}`

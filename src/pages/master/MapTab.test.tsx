@@ -46,7 +46,7 @@ describe('Master settings > Map', () => {
     show()
     const sw = await screen.findByRole('switch', { name: 'Show your offices on a map' })
     expect(sw).toHaveAttribute('aria-checked', 'false')
-    expect(screen.getByText('When the map is on, the street addresses of your offices are sent to the U.S. Census Bureau to place them on the map. No names are sent.')).toBeInTheDocument()
+    expect(screen.getByText('When the map is on, the street addresses of your offices are sent to the U.S. Census Bureau to place them on the map. Office and doctor names are not sent.')).toBeInTheDocument()
     expect(screen.queryByText(/are on the map/)).not.toBeInTheDocument()
     expect(h.mapSwitch).not.toHaveBeenCalled()
 
