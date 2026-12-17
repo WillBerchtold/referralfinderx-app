@@ -105,3 +105,12 @@ test('the site: security headers, cached assets, and noindex by the setting', as
   assert.equal(open.headers.get('X-Robots-Tag'), null)
   assert.equal((await get('/sign-in')).headers.get('X-Robots-Tag'), 'noindex, nofollow')
 })
+
+test('a missing file is a 404 nobody keeps, never the page in its place', async () => {
+  for (const path of ['/assets/gone-abc123.js', '/map/places/borders/nope.json', '/logo.svg']) {
+    const r = await get(path)
+    assert.equal(r.status, 404, path)
+    assert.equal(r.headers.get('Cache-Control'), 'no-store')
+  }
+  assert.equal((await get('/offices/12')).status, 200)
+})

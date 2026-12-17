@@ -1,3 +1,4 @@
+import { isIndexId } from './placeIndex'
 import type { ViewBounds } from './view'
 
 /**
@@ -39,7 +40,7 @@ export function resetOutlinesForTests() {
 
 /** The ids of a search's locations the map outlines: its towns and counties, and any U.S. state, town or ZIP area (placeIndex.ts). */
 export function outlineIds(locations: readonly string[]): string[] {
-  return locations.filter(id => /^(town:\d{10}|county:\d{5}|state:\d{2}|city:\d{7}|zip:\d{5})$/.test(id))
+  return locations.filter(id => /^(town:\d{10}|county:\d{5})$/.test(id) || isIndexId(id))
 }
 
 /** One location's outline: a county by its code; a town by its full id, else its place (state + place code). */

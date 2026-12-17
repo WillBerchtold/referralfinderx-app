@@ -68,6 +68,11 @@ export function rangeOf(header, size) {
   return { offset: start, length: end - start + 1 }
 }
 
+/** True for an address that names a file (a built asset, a map or place file), not a page. */
+export function isFile(path) {
+  return /^\/(assets|map)\//.test(path) || (/\.[a-z0-9]{2,6}$/i.test(path) && !path.endsWith('.html'))
+}
+
 async function mapFile(request, env) {
   const key = env.MAP_KEY
   const head = key ? await env.MAP.head(key) : null
@@ -113,6 +118,11 @@ export function createHandler({ siteHeaders = '' } = {}) {
         return new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD', 'Content-Type': 'text/plain; charset=utf-8' } })
       }
       const answer = url.pathname === MAP_PATH ? await mapFile(request, env) : await env.ASSETS.fetch(request)
+      // Any address opens the app, but a file that is not there is missing: the
+      // page in its place would be kept for a year under /assets/.
+      if (isFile(url.pathname) && (answer.headers.get('Content-Type') ?? '').startsWith('text/html')) {
+        return new Response('Not found', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } })
+      }
       const headers = new Headers(answer.headers)
       applyRules(rules, url.pathname, headers)
       // The map file keeps its own caching, not the hashed assets'.
