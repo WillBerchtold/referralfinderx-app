@@ -328,6 +328,27 @@ it('keeps the fitted offices clear of the map\'s own controls', () => {
   expect(padding.bottom).toBeGreaterThanOrEqual(30 + 21)
 })
 
+it('on a short map, gives the offices most of the visible height however much room the controls ask', () => {
+  const { rows } = candidates(list, points, center, new Map())
+  const holder = document.createElement('div')
+  const box = (left: number, top: number, width: number, height: number) =>
+    () => ({ left, top, width, height, right: left + width, bottom: top + height }) as DOMRect
+  const container = document.createElement('div')
+  container.getBoundingClientRect = box(0, 0, 390, 240)
+  holder.append(container)
+  // The starting point at the top, the switch at the foot: together more than half of 240 px.
+  for (const [name, b] of [['mx-from', box(12, 12, 197, 44)], ['mx-scope', box(12, 140, 274, 52)], ['mx-tools', box(334, 12, 44, 96)]] as const) {
+    const el = document.createElement('div'); el.className = name; el.getBoundingClientRect = b; holder.append(el)
+  }
+  const { map, cameraForBounds } = camera({ clientHeight: 240, clientWidth: 390, parentElement: holder, getBoundingClientRect: container.getBoundingClientRect })
+  frame(map, { rows, street: false, origin: center })
+  const { padding } = (cameraForBounds.mock.lastCall as unknown[])[1] as { padding: { top: number; bottom: number; left: number; right: number } }
+  expect(padding.top + padding.bottom).toBeLessThanOrEqual(240 * .45)
+  expect(padding.top).toBeGreaterThan(0)
+  expect(padding.bottom).toBeGreaterThan(padding.top)
+  expect(padding.left + padding.right).toBeLessThanOrEqual(390 * .45)
+})
+
 it('frames the offices, and shows a searched town\'s whole border only when it is close to their size (rule 9)', () => {
   const spread = points.map((p, i) => ({ ...p, lon: [0, .01, .02][i] }))
   const { rows } = candidates(list, spread, center, new Map())

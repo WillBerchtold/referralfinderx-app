@@ -98,6 +98,12 @@ export function frame(map: MapLibreMap, scene: Pick<Scene, 'origin' | 'rows' | '
     top: Math.max(Math.min(height / 3, height < 330 ? 76 : 94), clear.top),
     bottom: Math.max(Math.min(height / 4, height < 330 ? 38 : 103), clear.bottom),
   }
+  // On a short or narrow map the controls' room never takes more than 45% of
+  // either side: the offices keep the visible middle, as on a tall screen.
+  for (const [a, b, side] of [['top', 'bottom', height], ['left', 'right', width]] as const) {
+    const over = (padding[a] + padding[b]) / (side * .45)
+    if (over > 1) { padding[a] = Math.floor(padding[a] / over); padding[b] = Math.floor(padding[b] / over) }
+  }
   const camera = map.cameraForBounds(bounds, { padding, maxZoom: street ? 17 : selected ? 13.4 : 12.75 })
   if (!camera) return
   // At the true zoom that holds them: the markers are placed by the map itself at any zoom.

@@ -180,7 +180,7 @@ main:has(> .mx) > [data-notice-holder] {
 .mx :is(.mx-chip, .mx-pop button, .mx-menu button):focus-visible { outline-offset: -2px; }
 .mx .mx-intake[inert] { visibility: hidden; }
 .mx .mx-head p { font-size: var(--fs-13); color: var(--sub); }
-.mx .mx-distance, .mx .mx-mobile { display: none; }
+.mx .mx-distance, .mx .mx-mobile, .mx .mx-pos { display: none; }
 .mx .mx-skip { position: absolute; top: 8px; left: 8px; z-index: 6; padding: 12px; background: var(--paper); }
 .mx .mx-skip:not(:focus) { clip-path: inset(50%); width: 1px; height: 1px; padding: 0; overflow: hidden; }
 
@@ -690,9 +690,32 @@ main:has(> .mx) > [data-notice-holder] {
   .mx.mx-page .mx-summary h1 { font-size: 18px; }
   .mx.mx-page .mx-summary .mx-mobile { display: inline-flex; color: var(--strong); padding: 6px; }
   .mx.mx-page .mx-summary .mx-sort { margin-left: auto; margin-right: 12px; }
-  .mx.mx-page:not(.mx-listing) .mx-rows { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
-  .mx.mx-page:not(.mx-listing) .mx-row { min-width: 100%; scroll-snap-align: start; padding: 8px 17px 12px; }
+  /* One office at a time, swiped sideways: each card leaves 20 px for the next
+     one's edge (the last, for the one before), so the row reads as a row. A
+     vertical stroke on it still moves the page and the sheet. */
+  .mx.mx-page:not(.mx-listing) .mx-rows {
+    display: flex; gap: 8px; padding: 2px 12px 12px; scroll-padding-inline: 12px;
+    overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none;
+    touch-action: pan-x pan-y; overscroll-behavior-x: contain;
+  }
+  .mx.mx-page:not(.mx-listing) .mx-rows::-webkit-scrollbar { display: none; }
+  .mx.mx-page:not(.mx-listing) .mx-row {
+    flex: 0 0 calc(100% - 18px); min-width: 0; scroll-snap-align: start; scroll-snap-stop: always;
+    padding: 10px 13px 12px; gap: 11px; border: 1px solid var(--rule); border-radius: 14px; background: var(--paper);
+  }
   .mx.mx-page:not(.mx-listing) .mx-row:after { display: none; }
+  /* Cards of one height: the intake and numbers sit at each card's foot. */
+  .mx.mx-page:not(.mx-listing) .mx-row .mx-detail { align-self: stretch; }
+  .mx.mx-page:not(.mx-listing) .mx-row .mx-line { margin-top: auto; padding-top: 2px; gap: 2px 10px; }
+  /* One line each, so every card is as tall as the next: the open card has the rest. */
+  .mx.mx-page:not(.mx-listing) .mx-row .mx-name button { min-width: 0; overflow: hidden; }
+  .mx.mx-page:not(.mx-listing) .mx-row .mx-name b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mx.mx-page:not(.mx-listing) .mx-row .mx-addr { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mx.mx-page:not(.mx-listing) .mx-rows > :only-child { flex-basis: 100%; }
+  .mx.mx-page:not(.mx-listing) .mx-summary { gap: 10px; }
+  .mx.mx-page:not(.mx-listing) .mx-pos { display: block; font-size: var(--fs-13); font-weight: 600; color: var(--sub); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .mx.mx-page:not(.mx-listing) .mx-summary .mx-sort { margin-right: 4px; }
+  .mx.mx-page:not(.mx-listing) .mx-summary .mx-sort > svg:first-child { display: none; }
   .mx.mx-page .mx-from, .mx.mx-page .mx-menu-origin { left: var(--inset); }
   .mx.mx-page .mx-from { height: 37px; font-size: var(--fs-12); padding: 0 10px; }
   .mx.mx-page .mx-tools .mx-icon { width: 38px; height: 38px; }
@@ -714,6 +737,10 @@ main:has(> .mx) > [data-notice-holder] {
   .mx.mx-page .mx-filter-panel:before { content: ""; display: block; width: 40px; height: 4px; margin: 2px auto 10px; border-radius: 2px; background: var(--edge); }
   .mx.mx-page .mx-filter-title { position: sticky; top: -8px; z-index: 1; margin: 0 -16px 10px; padding: 6px 16px 8px; background: var(--paper); }
   .mx.mx-page.mx-open .mx-scope, .mx.mx-page.mx-open .mx-from { display: none; }
+  /* Short screens (landscape phones, small windows): the map is measured as a
+     box of its own, and its controls thin out as it shrinks so none overlaps
+     another. Zoom is a pinch or a wheel; the switch moves beside the tools. */
+  .mx.mx-page .mapx-map { container: mapx / size; }
   .mx.mx-page.mx-open .mapx-stage:not([data-unavailable]) .mx-search { display: block; }
   .mx.mx-page.mx-open .mapx-stage:not([data-unavailable]) .mx-chips { display: flex; }
   .mx.mx-page.mx-open .mapx-stage:not([data-unavailable]) .mx-head { justify-content: initial; }
@@ -733,3 +760,43 @@ main:has(> .mx) > [data-notice-holder] {
 }
 /* The hover card is for a mouse resting on a marker: never on touch. */
 @media (hover: none) { .mx .mx-markers > .mx-peek { display: none; } }
+
+/* The phone map when it is short: fewer controls, the switch at the left foot. */
+@container mapx (max-height: 330px) {
+  .mx.mx-page .mx-zoom, .mx.mx-page .mx-scale { display: none; }
+  .mx.mx-page .mx-tools { gap: 6px; }
+  .mx.mx-page .mx-scope { bottom: 46px; }
+}
+@container mapx (max-height: 330px) and (max-width: 560px) {
+  .mx.mx-page .mx-scope { left: 12px; translate: none; transform: none; }
+}
+@container mapx (max-height: 200px) {
+  .mx.mx-page .mx-tools > .mx-icon:first-child { display: none; }
+}
+@container mapx (max-height: 330px) and (min-width: 561px) {
+  .mx.mx-page .mx-scope { left: auto; right: 12px; bottom: 50px; translate: none; transform: none; }
+}
+@container mapx (max-height: 150px) {
+  .mx.mx-page .mx-scope { display: none; }
+}
+@container mapx (max-height: 120px) {
+  .mx.mx-page .mx-tools { display: none; }
+}
+/* A narrow card shows the fax, where referrals go; the open card has the phone too. */
+@media (max-width: 420px) {
+  .mx.mx-page:not(.mx-listing) .mx-row .mx-phone { display: none; }
+}
+/* Phones held sideways: the chips join the search's row, so the map keeps that height. */
+@media (min-width: 600px) and (max-width: 860px) and (max-height: 600px) {
+  .mx.mx-page .mx-head { grid-template-columns: auto minmax(0,1fr) auto auto auto; padding-bottom: 8px; }
+  .mx.mx-page .mx-chips { grid-column: 3; grid-row: 1; flex-wrap: nowrap; max-width: 40vw; overflow: hidden; }
+  .mx.mx-page .mx-also .mx-filter.mx-icon { grid-column: 4; }
+  .mx.mx-page .mx-brand > .mx-icon { grid-column: 5; }
+}
+/* Short phones: the sheet holds one office in fewer lines. */
+@media (max-width: 860px) and (max-height: 600px) {
+  .mx.mx-page .mx-summary { min-height: 40px; }
+  .mx.mx-page:not(.mx-listing) .mx-row { padding: 8px 12px 9px; }
+  .mx.mx-page:not(.mx-listing) .mx-row .mx-detail { gap: 3px; }
+  .mx.mx-page .mx-results { min-height: 0; }
+}
