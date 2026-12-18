@@ -452,3 +452,36 @@ export function signInChoice(): Plugin {
     },
   }
 }
+
+/**
+ * The public demo's build (Vite's `demo` mode) swaps these files for its own, the way signInChoice swaps the sign-in:
+ *
+ * - App.tsx for src/dev/DemoRoot.tsx, so none of the sign-in or the clinic app's routes are built into the demo;
+ * - src/lib/supabase.ts for src/dev/demoSupabase.ts, which answers in the page, so the demo carries none of the
+ *   Supabase client (the demo signs no one in and calls no server).
+ *
+ * `scripts/check-map-chunk.mjs --demo` then fails the demo build if any built file holds the Supabase client.
+ */
+export const DEMO_SWAPS: Record<string, string> = {
+  'src/App.tsx': 'src/dev/DemoRoot.tsx',
+  'src/lib/supabase.ts': 'src/dev/demoSupabase.ts',
+}
+
+export function demoBuild(): Plugin {
+  let on = false
+  let swaps = new Map<string, string>()
+  return {
+    name: 'rfx-demo-build',
+    enforce: 'pre',
+    configResolved(config) {
+      on = config.mode === 'demo'
+      swaps = new Map(Object.entries(DEMO_SWAPS).map(([from, to]) => [resolvePath(config.root, from), resolvePath(config.root, to)]))
+    },
+    async resolveId(source, importer, options) {
+      if (!on) return null
+      const found = await this.resolve(source, importer, { ...options, skipSelf: true })
+      if (!found || found.id.includes('?')) return null
+      return swaps.get(found.id) ?? null
+    },
+  }
+}
