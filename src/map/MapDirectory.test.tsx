@@ -52,7 +52,7 @@ function Back() {
 
 const rows = () => Array.from(document.querySelectorAll<HTMLElement>('[data-row]'))
 const ids = () => rows().map(row => Number(row.dataset.row))
-const letters = () => Object.fromEntries(rows().map(row => [row.dataset.row, row.querySelector('.letter')!.textContent]))
+const letters = () => Object.fromEntries(rows().map(row => [row.dataset.row, row.querySelector('.mx-letter')!.textContent]))
 
 function Where() {
   const location = useLocation()
@@ -62,7 +62,7 @@ function Where() {
 describe('the keyboard (rule 17)', () => {
   it('reaches the results in one stop; arrows move through the rows, light the marker, and Enter opens the card', async () => {
     await mount()
-    const buttons = () => rows().map(row => row.querySelector<HTMLButtonElement>('.name button')!)
+    const buttons = () => rows().map(row => row.querySelector<HTMLButtonElement>('.mx-name button')!)
     // One tab stop for the list: the first row's name. Nothing else in a row is reached by Tab.
     expect(buttons().map(b => b.tabIndex)).toEqual([0, -1, -1])
     for (const link of document.querySelectorAll('.mx-rows a')) expect((link as HTMLElement).tabIndex).toBe(-1)
@@ -70,7 +70,7 @@ describe('the keyboard (rule 17)', () => {
     fireEvent.keyDown(buttons()[0], { key: 'ArrowDown' })
     expect(document.activeElement).toBe(buttons()[1])
     expect(buttons().map(b => b.tabIndex)).toEqual([-1, 0, -1])
-    expect(rows()[1]).toHaveClass('hot')
+    expect(rows()[1]).toHaveClass('mx-hot')
     expect(screen.getByTestId('hot')).toHaveTextContent(String(list[1].id))
     fireEvent.keyDown(buttons()[1], { key: 'End' })
     expect(document.activeElement).toBe(buttons()[2])
@@ -87,7 +87,7 @@ describe('the keyboard (rule 17)', () => {
     await mount()
     const tabbable = [...document.querySelectorAll<HTMLElement>('.mx button, .mx a, .mx select, .mx input')]
       .filter(el => el.tabIndex >= 0 && !(el as HTMLButtonElement).disabled)
-    const list = tabbable.indexOf(rows()[0].querySelector('.name button')!)
+    const list = tabbable.indexOf(rows()[0].querySelector('.mx-name button')!)
     expect(tabbable[list + 1].closest('.mapx-map')).not.toBeNull()
     expect(screen.getByText('Skip to map controls')).toBeInTheDocument()
   })
@@ -190,13 +190,13 @@ describe('directory interactions', () => {
     await screen.findByText('Origin')
     rows().forEach((row, i) => {
       const office = records[i]
-      expect(row.querySelector('.name button')).toHaveTextContent(office.provider_name)
-      expect(row.querySelector('.specialty')).toHaveTextContent(office.specialty)
-      const fax = row.querySelector('.fax strong')!.textContent!
+      expect(row.querySelector('.mx-name button')).toHaveTextContent(office.provider_name)
+      expect(row.querySelector('.mx-specialty')).toHaveTextContent(office.specialty)
+      const fax = row.querySelector('.mx-fax strong')!.textContent!
       if (office.fax) expect(fax.replace(/\D/g, '')).toBe(office.fax.replace(/\D/g, ''))
       else expect(fax).toBe('Unknown')
-      if (office.phone) expect(row.querySelector('.phone a')?.getAttribute('href')).toContain(office.phone.replace(/\D/g, ''))
-      else expect(row.querySelector('.phone')).toHaveTextContent('Unknown')
+      if (office.phone) expect(row.querySelector('.mx-phone a')?.getAttribute('href')).toContain(office.phone.replace(/\D/g, ''))
+      else expect(row.querySelector('.mx-phone')).toHaveTextContent('Unknown')
     })
   })
 
@@ -208,12 +208,12 @@ describe('directory interactions', () => {
     expect(document.querySelector('.mx-distance')).toHaveTextContent('Custom point')
     rerender(<MemoryRouter><MapDirectory {...model} town="" /></MemoryRouter>)
     expect(document.querySelector('.mx-distance')).toHaveTextContent('Middle of results')
-    expect(rows()[0].querySelector('.dist')).toHaveTextContent('0.4 mi')
+    expect(rows()[0].querySelector('.mx-dist')).toHaveTextContent('0.4 mi')
   })
 
   it('uses unrounded miles on a ring and restores every office on removal', async () => {
     await mount()
-    expect(rows()[1].querySelector('.dist')).toHaveTextContent('1.0 mi')
+    expect(rows()[1].querySelector('.mx-dist')).toHaveTextContent('1.0 mi')
     fireEvent.click(screen.getByText('Within 1 mi'))
     expect(ids()).toEqual([list[0].id])
     fireEvent.click(screen.getByLabelText('Remove Within 1 mi'))
@@ -225,25 +225,25 @@ describe('directory interactions', () => {
     const initial = ids()
     const origin = screen.getByText('Origin')
     fireEvent.pointerMove(origin)
-    expect(rows()[2].querySelector('.dist')).toHaveTextContent('0.0 mi')
+    expect(rows()[2].querySelector('.mx-dist')).toHaveTextContent('0.0 mi')
     expect(ids()).toEqual(initial)
     fireEvent.pointerUp(origin)
     expect(ids()).toEqual(initial.reverse())
-    expect(rows().map(row => row.querySelector('.letter')!.textContent)).toEqual(['A', 'B', 'C'])
+    expect(rows().map(row => row.querySelector('.mx-letter')!.textContent)).toEqual(['A', 'B', 'C'])
   })
 
   it('shows a row\'s letter only while the map shows it; the rest get a plain dot', async () => {
     await mount()
     fireEvent.click(screen.getByText('Badge only the first'))
-    const shown = rows().map(row => row.querySelector('.letter')!)
+    const shown = rows().map(row => row.querySelector('.mx-letter')!)
     expect(shown.map(l => l.textContent)).toEqual(['A', '', ''])
-    expect(shown.slice(1).every(l => l.classList.contains('dot'))).toBe(true)
+    expect(shown.slice(1).every(l => l.classList.contains('mx-dot'))).toBe(true)
   })
 
   it('pairs suite numbers with distinct phone and fax details and opens the chosen record', async () => {
     await mount()
     fireEvent.click(screen.getByText('Two suites'))
-    const suites = document.querySelectorAll('.sibling')
+    const suites = document.querySelectorAll('.mx-sibling')
     expect(suites).toHaveLength(2)
     suites.forEach((suite, i) => {
       expect(suite).toHaveTextContent('Suite ' + (i + 1))
@@ -278,9 +278,9 @@ it('starts distances from the middle of the answer when the points carry no town
   await screen.findByText('Origin')
   expect(document.querySelector('.mx-distance')).toHaveTextContent('Straight-line miles from Middle of results')
   // The middle of 0.005, 0.0146 and 0.04 degrees north is about 0.0199: the nearest office is 0.4 mi off.
-  expect(rows()[0].querySelector('.name')).toHaveTextContent('0.4 mi')
+  expect(rows()[0].querySelector('.mx-name')).toHaveTextContent('0.4 mi')
   // The first letters follow distance from that point: the nearest office is A.
-  expect(rows().map(row => row.querySelector('.letter')!.textContent)).toEqual(['A', 'B', 'C'])
+  expect(rows().map(row => row.querySelector('.mx-letter')!.textContent)).toEqual(['A', 'B', 'C'])
 })
 
 it('fits actual results and keeps the last camera for an empty answer even with an origin', () => {
@@ -301,11 +301,11 @@ function camera(container: Partial<HTMLElement> = {}) {
   return { map, cameraForBounds, jumpTo, easeTo }
 }
 
-it('fits at the zoom step the markers are laid out at, never between (rule 1 of the letters)', () => {
+it('fits at the true zoom that holds the offices, never rounded out (the map places its own markers)', () => {
   const { rows } = candidates(list, points, center, new Map())
   const { map, jumpTo } = camera()
   frame(map, { rows, street: false, origin: center })
-  expect(jumpTo.mock.lastCall![0]).toMatchObject({ zoom: 12 })
+  expect(jumpTo.mock.lastCall![0]).toMatchObject({ zoom: 12.37 })
 })
 
 it('keeps the fitted offices clear of the map\'s own controls', () => {
@@ -323,9 +323,9 @@ it('keeps the fitted offices clear of the map\'s own controls', () => {
   frame(map, { rows, street: false, origin: center })
   const { padding } = (cameraForBounds.mock.lastCall as unknown[])[1] as { padding: { right: number; top: number; bottom: number } }
   // The tools column is 56 px in from the right: a badge's half and a gap more.
-  expect(padding.right).toBe(56 + 20)
-  expect(padding.top).toBeGreaterThanOrEqual(54 + 20)
-  expect(padding.bottom).toBeGreaterThanOrEqual(30 + 20)
+  expect(padding.right).toBe(56 + 21)
+  expect(padding.top).toBeGreaterThanOrEqual(54 + 21)
+  expect(padding.bottom).toBeGreaterThanOrEqual(30 + 21)
 })
 
 it('frames the offices, and shows a searched town\'s whole border only when it is close to their size (rule 9)', () => {
@@ -396,7 +396,7 @@ describe('what distances start from, when it is only the middle of the results',
     await screen.findByText('Origin')
     fireEvent.click(screen.getByRole('button', { name: 'Choose a town' }))
     expect(onBrowse).not.toHaveBeenCalled()
-    expect(document.querySelectorAll('.mx-chips .chip')).toHaveLength(0)
+    expect(document.querySelectorAll('.mx-chips .mx-chip')).toHaveLength(0)
     expect(rows()).toHaveLength(3)
   })
 })
@@ -429,8 +429,8 @@ describe('past the cap, and offices with no point', () => {
     expect(ids()).toEqual([list[0].id, list[2].id])
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('2 offices, 1 not on the map')
     const row = document.querySelector(`[data-row="${list[2].id}"]`)!
-    expect(row.querySelector('.dist')).toHaveTextContent('Not on the map')
-    expect(row.querySelector('.letter')).toHaveTextContent('')
+    expect(row.querySelector('.mx-dist')).toHaveTextContent('Not on the map')
+    expect(row.querySelector('.mx-letter')).toHaveTextContent('')
     fireEvent.click(screen.getByText('Map area'))
     expect(ids()).toContain(list[2].id)
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('1 not on the map')

@@ -14,26 +14,32 @@ describe('map.css', () => {
     expect(css).toContain('grid-template-columns: clamp(410px, 36vw, 556px) minmax(0,1fr);')
   })
 
-  it('fades and scales markers in over 140 ms, and drops all motion when reduced motion is asked for (rule 20)', () => {
-    expect(css).toMatch(/\.mx \.pin \{[^}]*animation: mx-in 140ms ease-out;/)
-    expect(css).toContain('@keyframes mx-in { from { opacity: 0; transform: translate(-50%,-50%) scale(.55); } }')
+  it('keeps the page\'s own map elements on their points with a transform, and drops all motion when reduced motion is asked for', () => {
+    expect(css).toContain('.mx .mx-markers > * { position: absolute; left: 0; top: 0; translate: -50% -50%;')
     expect(css).toContain('@media (prefers-reduced-motion:reduce) { .mx *, .mx *::before, .mx *::after { transition: none; animation: none;')
   })
 
   it('gives the phone map 46 percent of the screen, 320 px at least, with zoom buttons only once expanded', () => {
     const phone = css.slice(css.indexOf('@media (max-width: 860px)'))
     expect(phone).toContain('grid-template-rows: auto max(320px, 46dvh) minmax(0,1fr);')
-    expect(phone).toContain('.mx:not(.expanded) :is(.mx-zoom, .mx-fit) { display: none; }')
+    expect(phone).toContain('.mx:not(.mx-expanded) :is(.mx-zoom, .mx-fit) { display: none; }')
     expect(phone).toContain('.mx .mx-expand { display: inline-flex; }')
   })
 
-  it('writes a shared building\'s count in dark ink on its white plate in the dark theme', () => {
-    expect(css).toMatch(/\.mx \.pin i \{[^}]*background: #fff;/)
-    expect(css).toContain('.mx.dark .pin i { color: var(--on); }')
+  it('shows hover cards only to a mouse, and gives every control 44 px to a finger', () => {
+    expect(css).toContain('@media (hover: none) { .mx .mx-markers > .mx-peek { display: none; } }')
+    const touch = css.slice(css.indexOf('@media (pointer: coarse)'))
+    expect(touch).toMatch(/min-height: 44px;/)
+    expect(touch).toContain('.mx .mx-tools .mx-icon, .mx.mx-page .mx-tools .mx-icon { width: 44px; height: 44px; }')
   })
 
-  it('puts a ring\'s miles on a solid gap in the line, and dims outside a radius as clearly in dark as a town', () => {
-    expect(css).toMatch(/\.mx \.mile, \.mx span\.reach \{[^}]*background: var\(--land\);/)
-    expect(css).toContain('.mx.dark { --land: #1c283c; --dim: rgb(0 0 0 / .55); }')
+  it('sizes the phone sheets to what they hold, above the home bar, and makes Filters a sheet that scrolls inside itself', () => {
+    const phone = css.slice(css.lastIndexOf('@media (max-width: 860px)'))
+    expect(phone).toContain('.mx.mx-page .mx-results { height: auto; min-height: 132px; max-height: 46dvh; padding-bottom: env(safe-area-inset-bottom); }')
+    expect(phone).toMatch(/\.mx-filter-panel:has\(\.pop-surface\) \{[^}]*bottom: 0;[^}]*overflow-y: auto;[^}]*env\(safe-area-inset-bottom\)/)
+  })
+
+  it('prefixes the map page\'s classes, so no global rule reaches them', () => {
+    for (const bare of ['.icon', '.chip', '.empty', '.nav', '.full', '.dot', '.home', '.float']) expect(css).not.toMatch(new RegExp('\\' + bare + '(?![\\w-])'))
   })
 })

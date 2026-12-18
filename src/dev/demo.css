@@ -68,7 +68,7 @@
 
 html.demo #root { padding-top: var(--demo-strip, 34px); }
 html.demo .h-dvh { height: calc(100dvh - var(--demo-strip, 34px)); }
-html.demo .mx.full,
+html.demo .mx.mx-page,
 html.demo .fixed.inset-0,
 html.demo .psheet-root { top: var(--demo-strip, 34px); }
 
@@ -77,7 +77,7 @@ html.demo .psheet-root { top: var(--demo-strip, 34px); }
    map lets it pass, cooperative gestures), so the frame's own document hands
    it on instead of stopping it; the results list still keeps its own. */
 /* The page around the frame carries the name and the theme switch. */
-html.demo-embed .mx.full .mx-brand { display: none; }
+html.demo-embed .mx.mx-page .mx-brand { display: none; }
 html.demo-embed, html.demo-embed body { overscroll-behavior: auto; }
 
 @media print { .demo-strip { position: static; } html.demo #root { padding-top: 0; } }
