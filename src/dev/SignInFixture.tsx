@@ -27,26 +27,27 @@ let mfaInstalled = false
 function installMfaFixture(): void {
   if (mfaInstalled) return
   mfaInstalled = true
-  const mfa = supabase.auth.mfa as unknown as Record<string, unknown>
-  mfa.listFactors = async () => ({ data: { all: [], totp: [] }, error: null })
-  mfa.enroll = async () => ({
-    data: {
-      id: 'fx-factor-new',
-      totp: {
-        // A real-looking data: URI so the enrol screen's <img> has
-        // something to paint -- `img-src 'self' data:` already permits it,
-        // the same note MfaEnrollForm.tsx's own comment makes.
-        qr_code: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNjAiIGhlaWdodD0iMTYwIj48cmVjdCB3aWR0aD0iMTYwIiBoZWlnaHQ9IjE2MCIgZmlsbD0iI2ZmZiIvPjx0ZXh0IHg9IjgwIiB5PSI4NCIgZm9udC1zaXplPSIxMiIgdGV4dC1hbmNob3I9Im1pZGRsZSI+Zml4dHVyZSBRUjwvdGV4dD48L3N2Zz4=',
-        secret: 'FIXTURE2FASECRET',
+  Object.assign(supabase.auth.mfa, {
+    listFactors: async () => ({ data: { all: [], totp: [] }, error: null }),
+    enroll: async () => ({
+      data: {
+        id: 'fx-factor-new',
+        totp: {
+          // A real-looking data: URI so the enrol screen's <img> has
+          // something to paint -- `img-src 'self' data:` already permits it,
+          // the same note MfaEnrollForm.tsx's own comment makes.
+          qr_code: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNjAiIGhlaWdodD0iMTYwIj48cmVjdCB3aWR0aD0iMTYwIiBoZWlnaHQ9IjE2MCIgZmlsbD0iI2ZmZiIvPjx0ZXh0IHg9IjgwIiB5PSI4NCIgZm9udC1zaXplPSIxMiIgdGV4dC1hbmNob3I9Im1pZGRsZSI+Zml4dHVyZSBRUjwvdGV4dD48L3N2Zz4=',
+          secret: 'FIXTURE2FASECRET',
+        },
       },
-    },
-    error: null,
+      error: null,
+    }),
+    unenroll: async () => ({ data: {}, error: null }),
+    challengeAndVerify: async () => ({ data: {}, error: null }),
   })
-  mfa.unenroll = async () => ({ data: {}, error: null })
-  mfa.challengeAndVerify = async () => ({ data: {}, error: null })
   // SetPassword sets the password through the sign-in service and then tells the API; both answer
   // here (`?told=fail` for the dropped-connection path), so the fixture never calls a real host.
-  supabase.auth.updateUser = (async () => ({ data: { user: null }, error: null })) as unknown as typeof supabase.auth.updateUser
+  Object.assign(supabase.auth, { updateUser: async () => ({ data: { user: null }, error: null }) })
   api.passwordChanged = fixtureApi.passwordChanged!
   supabase.auth.refreshSession = (async () => ({ data: { session: null }, error: null })) as typeof supabase.auth.refreshSession
 }

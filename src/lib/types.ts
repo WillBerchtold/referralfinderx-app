@@ -511,11 +511,23 @@ export interface ChangeRequestSite {
 }
 
 /**
+ * One site as the app sends it in an `add_offices` payload: the town by id,
+ * with the street and website only when typed. The API fills in the rest.
+ */
+export interface ChangeRequestSiteIn {
+  location: string
+  town: TownId
+  place?: PlaceAliasId
+  address_line?: string
+  website?: string
+}
+
+/**
  * Field values, plus the site list an `add_offices` request adds. Everything
  * the server doesn't recognize as an office field is read as an insurance plan
  * name, so `locations` is the one reserved key.
  */
-export type ChangeRequestPayload = Record<string, string | number | ChangeRequestSite[] | AgeRangeIn[] | boolean>
+export type ChangeRequestPayload = Record<string, string | number | string[] | ChangeRequestSite[] | ChangeRequestSiteIn[] | AgeRangeIn[] | boolean>
 
 /**
  * One target office's proposed age set (the API's

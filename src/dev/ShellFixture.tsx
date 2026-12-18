@@ -274,18 +274,17 @@ export function applyCrFixtureFromQuery(search: string = window.location.search)
  * `?layout=cards|list` on the fixture URL sets the account's
  * `ui_prefs.search_layout` the way a real account that chose that layout
  * would; absent (or anything else) removes the key so the app's default
- * applies. Idempotent, called every render. It writes through a cast local
- * to this fixture helper.
+ * applies. Idempotent, called every render.
  */
 export function applySearchLayoutFromQuery(search: string = window.location.search): void {
   const layout = new URLSearchParams(search).get('layout')
-  const prefs = (fixtureProfile.ui_prefs ?? {}) as unknown as Record<string, unknown>
+  const prefs: UiPrefs = fixtureProfile.ui_prefs ?? {}
   if (layout === 'cards' || layout === 'list') {
-    fixtureProfile.ui_prefs = { ...prefs, search_layout: layout } as unknown as UiPrefs
+    fixtureProfile.ui_prefs = { ...prefs, search_layout: layout }
   } else if ('search_layout' in prefs) {
     const { search_layout: _dropped, ...rest } = prefs
     void _dropped
-    fixtureProfile.ui_prefs = rest as unknown as UiPrefs
+    fixtureProfile.ui_prefs = rest
   }
 }
 

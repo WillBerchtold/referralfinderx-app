@@ -214,13 +214,13 @@ function FiltersSectionTab() {
 }
 
 /** Four offices built from ROWS' own shape -- only the fields CommandPalette
- *  reads are real; the rest are cast away, since nothing here looks at them. */
+ *  reads are real; the rest are left out, since nothing here looks at them. */
 const GALLERY_OFFICES: Office[] = ROWS.map((r) => ({
   id: r.id,
   provider_name: r.name,
   specialty: r.specialty,
   location: r.town,
-}) as unknown as Office)
+}) as Office)
 
 function gallerySearch(query: string): Promise<Office[]> {
   const q = query.trim().toLowerCase()

@@ -66,7 +66,7 @@ function wrapPickerSearch(): void {
     if (filters?.name && filters.limit === 25 && keys.every((k) => k === 'name' || k === 'limit')) {
       const words = filters.name.toLowerCase().split(/\s+/).filter(Boolean)
       const rows = PICKER_ROWS.filter((r) => words.every((w) => `${r.provider_name} ${r.location}`.toLowerCase().includes(w)))
-      return { rows: rows as unknown as Office[], total: rows.length }
+      return { rows: rows as Office[], total: rows.length }
     }
     return original(filters)
   }) as typeof api.listOffices
@@ -86,6 +86,7 @@ const UNCHECKED: Check = { state: 'returned', checked_at: null, credit_date: nul
 const LATE: Check = { state: 'queued', checked_at: null, credit_date: null, late: true, fields: [] }
 const RETURNED = { state: 'returned', checked_at: '2026-10-15T14:05:00Z', credit_date: '2026-10-15', late: false }
 
+// The requests and rows below carry only the fields these screens read, so each is cast once to its full type.
 function request(
   id: string, who: string, name: string, payload: Record<string, unknown>, check: Check | null,
   extra: Partial<ChangeRequest> = {},
@@ -115,14 +116,14 @@ function request(
     changed_count: entries.length,
     ...(check ? { verification: check } : {}),
     ...extra,
-  } as unknown as ChangeRequest
+  } as ChangeRequest
 }
 
 const newOffice = (id: string, who: string, name: string, payload: Record<string, unknown>, check: Check | null, extra: Partial<ChangeRequest> = {}) => ({
   ...request(id, who, name, { provider_name: name, ...payload }, check, extra),
   change_type: 'add_office', office_id: null, offices: [], affected: [],
   changes_summary: `New office: ${name}`,
-}) as unknown as ChangeRequest
+}) as ChangeRequest
 
 /** Three locations: one checked, one with nothing to compare, one late (one box per site). */
 const SITES_ID = 'cl-panel-sites'
@@ -143,10 +144,10 @@ function threeSites(who: string): ChangeRequest {
         { location: 'Muskego', region: 'Waukesha' },
         { location: 'Fort Atkinson', region: 'Jefferson' },
       ],
-    }, { ...sites[0].verification, sites } as unknown as Check, { created_at: '2026-10-16T17:55:00Z' }),
+    }, { ...sites[0].verification, sites } as Check, { created_at: '2026-10-16T17:55:00Z' }),
     change_type: 'add_offices', office_id: null, offices: [], affected: [],
     changes_summary: `New practice: ${LONG_NAME} — 3 locations`,
-  } as unknown as ChangeRequest
+  } as ChangeRequest
 }
 
 function reviewerRequests(): ChangeRequest[] {

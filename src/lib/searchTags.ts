@@ -87,12 +87,14 @@ export function emptyTitle(type: TagType | 'all', query: string): string {
   return `No ${TYPE_PLURAL[type]} match “${query.trim()}”.`
 }
 
-/**
- * A saved filter's tag wires. `SavedFilterPayload` does not declare `tags`,
- * so this reads through a narrow local shape.
- */
+/** A saved filter's `tags`, as stored: `SavedFilterPayload` does not declare it. */
+function storedTags(payload: SavedFilterPayload): unknown {
+  return 'tags' in payload ? payload.tags : undefined
+}
+
+/** A saved filter's tag wires. */
 export function savedTagWires(payload: SavedFilterPayload): string[] {
-  const tags = (payload as unknown as { tags?: unknown }).tags
+  const tags = storedTags(payload)
   return Array.isArray(tags) ? tags.filter((t): t is string => typeof t === 'string') : []
 }
 
@@ -102,7 +104,7 @@ export function savedTagWires(payload: SavedFilterPayload): string[] {
  */
 export function payloadTagWires(payload: SavedFilterPayload): string[] {
   const tags = savedTagWires(payload)
-  if (tags.length > 0 || (payload as unknown as { tags?: unknown }).tags !== undefined) return tags
+  if (tags.length > 0 || storedTags(payload) !== undefined) return tags
   return (payload.subspecialties ?? []).map((name) => `any:${name}`)
 }
 

@@ -1512,21 +1512,21 @@ function withTourCheck(cr: ChangeRequest): ChangeRequest {
   const base = cr.id.startsWith('cr-own-') ? cr.id.replace('cr-own-', 'cr-') : cr.id
   const check = TOUR_CHECKS[base]
   if (!check || cr.status !== 'Pending') return cr
-  return { ...cr, verification: check } as unknown as ChangeRequest
+  return { ...cr, verification: check }
 }
 
 /** The sender's one line (the API sends it on their own requests that have a check). */
 function withSenderLine(cr: ChangeRequest): ChangeRequest {
-  const check = (cr as unknown as { verification?: TourCheck }).verification
+  const check = cr.verification
   const line = cr.status === 'Approved'
     ? SENDER_LINE.approved
     : cr.status !== 'Pending'
       ? null
       : !check ? SENDER_LINE.received
-        : (check as { unchecked?: boolean }).unchecked ? SENDER_LINE.unchecked
+        : check.unchecked ? SENDER_LINE.unchecked
         : check.late ? SENDER_LINE.late
           : check.state === 'returned' ? SENDER_LINE.checked : SENDER_LINE.received
-  return line ? ({ ...cr, state_line: line } as unknown as ChangeRequest) : cr
+  return line ? { ...cr, state_line: line } : cr
 }
 
 /** Whether the fixture is signed in as its own Master (`/ui-shell`, or `?role=owner`), not a previewed

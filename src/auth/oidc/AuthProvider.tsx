@@ -47,6 +47,7 @@ function sessionOf(user: User | null): Session | null {
       id: user.profile.sub,
       last_sign_in_at: typeof started === 'number' ? new Date(started * 1000).toISOString() : undefined,
     },
+    // Only the fields the app reads; Supabase's Session type requires many this sign-in does not have.
   } as unknown as Session
 }
 

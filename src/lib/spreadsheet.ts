@@ -256,7 +256,8 @@ async function inflate(data: Uint8Array, limit: number): Promise<Uint8Array> {
       controller.close()
     },
   })
-  const stream = source.pipeThrough(new DecompressionStream('deflate-raw') as unknown as ReadableWritablePair<Uint8Array, Uint8Array>)
+  // The DOM types take only ArrayBuffer-backed chunks here; these bytes come from a file read, which is one.
+  const stream = source.pipeThrough(new DecompressionStream('deflate-raw') as ReadableWritablePair<Uint8Array, Uint8Array>)
   const reader = stream.getReader()
   const parts: Uint8Array[] = []
   let total = 0

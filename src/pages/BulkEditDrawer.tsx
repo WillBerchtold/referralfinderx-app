@@ -381,9 +381,8 @@ export default function BulkEditDrawer({
     try {
       // The ages go as the request shape: `[]` with the flag for "Clear all
       // ages", the new list otherwise. The `specialties` list travels as names
-      // (the API's `validate_specialties`); `ChangeRequestPayload` predates the
-      // list, so the one cast sits here.
-      const body = { ...payload, ...(townPick ? townWire(townPick) : {}) } as unknown as ChangeRequestPayload
+      // (the API's `validate_specialties`).
+      const body: ChangeRequestPayload = { ...payload, ...(townPick ? townWire(townPick) : {}) }
       if (agesChanged) {
         body.age_ranges = agesCleared ? [] : ageRangesPayload(ageRows)
         if (agesCleared) body.age_ranges_cleared = true

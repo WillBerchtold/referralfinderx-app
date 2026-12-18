@@ -91,8 +91,10 @@ export function installFixtureApi() {
   api.requestAddition = (body) => ('names' in body ? fixtureApi.requestAddition! : insuranceListFixtureApi.requestAddition!)(body)
   // Settings › Account › Password checks the current password and sets the new one through the
   // sign-in service; here both answer in the page, so the fixture never calls a real host.
-  supabase.auth.signInWithPassword = (async () => ({ data: { user: null, session: null }, error: null })) as unknown as typeof supabase.auth.signInWithPassword
-  supabase.auth.updateUser = (async () => ({ data: { user: null }, error: null })) as unknown as typeof supabase.auth.updateUser
+  Object.assign(supabase.auth, {
+    signInWithPassword: async () => ({ data: { user: null, session: null }, error: null }),
+    updateUser: async () => ({ data: { user: null }, error: null }),
+  })
   // The Tickets page, a ticket, Ask or report and the bell
   // read these two seams.
   Object.assign(ticketsApi, ticketsFixtureApi)

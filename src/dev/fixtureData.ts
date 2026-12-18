@@ -1266,7 +1266,8 @@ export const subspecialtyCounts: ValueCount[] = valueCounts(offices.map((o) => o
  * are never mutated by a held read.
  */
 export function stripHeldKeys<T>(value: T): T {
-  if (Array.isArray(value)) return value.map(stripHeldKeys) as unknown as T
+  // A clone of an array is the same array type; TypeScript cannot follow that through `map`.
+  if (Array.isArray(value)) return value.map(stripHeldKeys) as T
   if (value !== null && typeof value === 'object') {
     const out: Record<string, unknown> = {}
     for (const [k, v] of Object.entries(value as Record<string, unknown>)) {

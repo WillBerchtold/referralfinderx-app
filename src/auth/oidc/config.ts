@@ -39,7 +39,13 @@ let settings: OidcSettings | null = null
 let testNavigator: INavigator | undefined
 
 export function oidcSettings(): OidcSettings {
-  settings ??= settingsFrom(import.meta.env as unknown as Record<string, string | undefined>)
+  const env = import.meta.env
+  settings ??= settingsFrom({
+    VITE_OIDC_ISSUER: env.VITE_OIDC_ISSUER,
+    VITE_OIDC_CLIENT_ID: env.VITE_OIDC_CLIENT_ID,
+    VITE_OIDC_SCOPE: env.VITE_OIDC_SCOPE,
+    VITE_OIDC_BUTTON_LABEL: env.VITE_OIDC_BUTTON_LABEL,
+  })
   return settings
 }
 
