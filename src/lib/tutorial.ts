@@ -467,7 +467,7 @@ export const CHAPTERS: TourChapter[] = [
   {
     id: 'start',
     title: 'Getting around',
-    guide: ['signing-in', 'ch-1', 'ch-2', 'ch-3', 'ap-c', 'go-to-a-page'],
+    guide: ['signing-in', 'clinic-sign-in', 'ch-1', 'ch-2', 'ch-3', 'ap-c', 'go-to-a-page'],
     steps: [
       {
         key: 'welcome',
@@ -498,7 +498,7 @@ export const CHAPTERS: TourChapter[] = [
   {
     id: 'search',
     title: 'Searching',
-    guide: ['searching', 'ch-4', 'filter-reference', 'ap-a', 'no-results', 'ch-26', 'find-a-doctor'],
+    guide: ['searching', 'using-the-map', 'ch-4', 'filter-reference', 'ap-a', 'no-results', 'ch-26', 'find-a-doctor'],
     steps: [
       {
         key: 'open-specialty',
@@ -990,7 +990,7 @@ export const CHAPTERS: TourChapter[] = [
     title: 'Master settings',
     closeFirst: true,
     min: 'owner',
-    guide: ['security-overview', 'ch-27', 'master-people', 'master-teams', 'master-records-and-checks'],
+    guide: ['security-overview', 'ch-27', 'master-people', 'master-teams', 'master-records-and-checks', 'loading-a-spreadsheet'],
     steps: [
       {
         key: 'master-logs',

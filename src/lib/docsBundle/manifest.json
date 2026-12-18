@@ -14,7 +14,7 @@
       "id": "signing-in",
       "kind": "jobaid",
       "title": "Signing in and out",
-      "answers": "Signing in with your username and password, two-step codes, a forgotten password, and the automatic sign-out.",
+      "answers": "Signing in with a username and password, two-step codes, a forgotten password, and the automatic sign-out.",
       "minLevel": "lite",
       "updated": true,
       "to": "/docs/signing-in",
@@ -151,6 +151,16 @@
       "checked": true
     },
     {
+      "id": "clinic-sign-in",
+      "kind": "jobaid",
+      "title": "Signing in with your organization’s account",
+      "answers": "Signing in with the account your clinic already uses for work: the setup link, every day after, signing out, and how a clinic turns it on.",
+      "minLevel": "lite",
+      "updated": true,
+      "to": "/docs/clinic-sign-in",
+      "checked": true
+    },
+    {
       "id": "directory-records",
       "kind": "jobaid",
       "title": "Group, place and person records",
@@ -218,6 +228,16 @@
       "minLevel": "lite",
       "updated": false,
       "to": "/docs/results-by-group",
+      "checked": true
+    },
+    {
+      "id": "using-the-map",
+      "kind": "jobaid",
+      "title": "Using the map",
+      "answers": "Finding offices on the map, switching to the list, where distances start, the map on a phone, and opening an office.",
+      "minLevel": "lite",
+      "updated": true,
+      "to": "/docs/using-the-map",
       "checked": true
     },
     {
@@ -388,6 +408,16 @@
       "minLevel": "advanced",
       "updated": false,
       "to": "/docs/directory-history",
+      "checked": true
+    },
+    {
+      "id": "loading-a-spreadsheet",
+      "kind": "jobaid",
+      "title": "Loading your offices from a spreadsheet",
+      "answers": "The file it takes, matching its columns, the review before anything is added, and what happens to rows it can’t read.",
+      "minLevel": "master",
+      "updated": true,
+      "to": "/docs/loading-a-spreadsheet",
       "checked": true
     },
     {

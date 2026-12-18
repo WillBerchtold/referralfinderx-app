@@ -8,6 +8,7 @@ import PhiReviewTab from './PhiReviewTab'
 import SpreadsheetTab from './SpreadsheetTab'
 import MapTab from './MapTab'
 import { DEMO } from '../../lib/site'
+import { USES_SETUP_LINKS } from '../../auth/signInKind'
 
 /** The hosted sample (and the local sample build) never offer a spreadsheet load or the map's switch: their offices
  *  are invented, and no invented address is ever sent to the address service. */
@@ -33,17 +34,19 @@ type TabKey = (typeof ALL_TABS)[number]['key']
 
 const TABS = ALL_TABS.filter((t) => (t.key !== 'spreadsheet' && t.key !== 'map') || OFFERS_SPREADSHEET)
 
-/** The one "How do I…?" on each tab: Users -> master-people,
+/** The one "How do I…?" on each tab: Users -> master-people (and, where
+ *  people sign in with their organization's account, clinic-sign-in),
  *  Teams -> master-teams, Logs and Patient info check ->
- *  master-records-and-checks.
+ *  master-records-and-checks, Load a spreadsheet -> loading-a-spreadsheet,
+ *  Map -> loading-a-spreadsheet (its map section) and using-the-map.
  *  A Master aid is on the shelf only for a Master, which this page already is. */
 const HOW_DO_I_IDS: Record<TabKey, string[]> = {
-  users: ['master-people'],
+  users: USES_SETUP_LINKS ? ['master-people', 'clinic-sign-in'] : ['master-people'],
   teams: ['master-teams'],
   logs: ['master-records-and-checks'],
   phi: ['master-records-and-checks'],
-  spreadsheet: [],
-  map: [],
+  spreadsheet: ['loading-a-spreadsheet'],
+  map: ['loading-a-spreadsheet', 'using-the-map'],
 }
 
 const ID_BASE = 'master'

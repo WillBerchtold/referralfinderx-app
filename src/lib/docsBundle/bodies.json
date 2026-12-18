@@ -431,14 +431,35 @@
   "signing-in": {
     "id": "signing-in",
     "standfirst": [
-      "The guided tour's Getting around chapter shows your account menu, where you sign out. This page starts where it stops: signing in, the codes, and the automatic sign-out."
+      "The guided tour's Getting around chapter shows your account menu, where you sign out. This page starts where it stops: signing in with a password, the codes, and the automatic sign-out."
     ],
     "blocks": [
+      {
+        "type": "note",
+        "text": [
+          "Does your sign-in screen show one button, such as ",
+          {
+            "kind": "ui",
+            "text": "Sign in with Microsoft"
+          },
+          ", and no password box? Your clinic signs in with your organization’s account: see ",
+          {
+            "kind": "em",
+            "text": "Signing in with your organization’s account"
+          },
+          ". The automatic sign-out below works the same way."
+        ],
+        "claim": [
+          "oidc-microsoft",
+          "oidc-no-password",
+          "idle-both"
+        ]
+      },
       {
         "type": "steps",
         "items": [
           [
-            "On the sign-in screen, type the ",
+            "If your sign-in screen has a password box, type the ",
             {
               "kind": "ui",
               "text": "Email or username"
@@ -3578,6 +3599,351 @@
       }
     ],
     "standfirstClaim": "tour"
+  },
+  "clinic-sign-in": {
+    "id": "clinic-sign-in",
+    "standfirst": [
+      "Some clinics sign in to ReferralFinderX with the account their staff already use for work, such as Microsoft. Their sign-in screen has one button and no password box."
+    ],
+    "blocks": [
+      {
+        "type": "subsection",
+        "id": "your-first-sign-in",
+        "title": "Your first sign-in"
+      },
+      {
+        "type": "steps",
+        "items": [
+          [
+            "A Master adds you with your work address and gives you a one-time setup link. Open it."
+          ],
+          [
+            "The screen reads ",
+            {
+              "kind": "ui",
+              "text": "Set up your account"
+            },
+            ". Press the button, such as ",
+            {
+              "kind": "ui",
+              "text": "Sign in with Microsoft"
+            },
+            ", and sign in with your work account at that same address."
+          ],
+          [
+            "You come back signed in. Your account is now linked to that work account, and the link is used up."
+          ]
+        ],
+        "claims": [
+          "add-work-address",
+          [
+            "link-title",
+            "link-lead",
+            "oidc-microsoft"
+          ],
+          [
+            "link-redeemed",
+            "add-work-address"
+          ]
+        ]
+      },
+      {
+        "type": "subsection",
+        "id": "every-day",
+        "title": "Signing in after that"
+      },
+      {
+        "type": "p",
+        "text": [
+          "On ",
+          {
+            "kind": "ui",
+            "text": "Sign in"
+          },
+          ", press the same button. Your password and your second step are asked for by your organization’s own sign-in page, not by ReferralFinderX. If you are already signed in there, it is usually one click."
+        ],
+        "claim": [
+          "link-title",
+          "idp-checks",
+          "sso-plain"
+        ]
+      },
+      {
+        "type": "p",
+        "text": [
+          "After you are signed out (by ",
+          {
+            "kind": "ui",
+            "text": "Sign out"
+          },
+          ", by the automatic sign-out, or by a sign-in on another computer), the next sign-in asks for your work account again, once."
+        ],
+        "claim": [
+          "sign-out-label",
+          "ended-codes",
+          "fresh-once"
+        ]
+      },
+      {
+        "type": "p",
+        "text": [
+          {
+            "kind": "ui",
+            "text": "Sign out"
+          },
+          " also signs you out of your organization’s sign-in page, so the next person at a shared computer has to sign in there too."
+        ],
+        "claim": [
+          "sign-out-label",
+          "signout-idp"
+        ]
+      },
+      {
+        "type": "p",
+        "text": [
+          "In Settings, on ",
+          {
+            "kind": "ui",
+            "text": "Account"
+          },
+          ", ",
+          {
+            "kind": "ui",
+            "text": "How you sign in"
+          },
+          " says your password and two-step sign-in are set by your organization, not in this app. Changing your email address needs a sign-in in the last 10 minutes: press ",
+          {
+            "kind": "ui",
+            "text": "Sign in again"
+          },
+          " first, and you come back to the same page."
+        ],
+        "claim": [
+          "account-tab",
+          "settings-card",
+          "idp-checks",
+          "card-lead",
+          "sign-in-again",
+          "sign-in-again-button"
+        ]
+      },
+      {
+        "type": "terms",
+        "caption": "When sign-in goes wrong",
+        "items": [
+          {
+            "term": "Not connected yet",
+            "text": [
+              "“You're signed in, but this sign-in isn't connected to a ReferralFinderX account yet. If you have a setup link, sign out and open it again. If you don't, ask a Master for one.”"
+            ],
+            "claim": "err-not-connected"
+          },
+          {
+            "term": "The link did not work",
+            "text": [
+              "“Your account couldn't be linked. Try the link again, or ask a Master for a new one.”"
+            ],
+            "claim": "err-link"
+          },
+          {
+            "term": "The sign-in page did not open",
+            "text": [
+              "“The sign-in page couldn't be reached. Check the connection and try again.”"
+            ],
+            "claim": "err-start"
+          },
+          {
+            "term": "The sign-in did not finish",
+            "text": [
+              "“Signing in didn't finish. Try again.”"
+            ],
+            "claim": "err-finish"
+          },
+          {
+            "term": "The setup page was reloaded",
+            "text": [
+              "“To set up your account, open your setup link again. If your account is already set up, sign in here.”"
+            ],
+            "claim": "err-link-lost"
+          }
+        ]
+      },
+      {
+        "type": "note",
+        "text": [
+          "Lost your setup link, or changed your work address? A Master can give you a new setup link from your card on the ",
+          {
+            "kind": "ui",
+            "text": "Users"
+          },
+          " tab, with the new address."
+        ],
+        "claim": [
+          "new-link",
+          "new-address",
+          "users-tab"
+        ]
+      },
+      {
+        "type": "subsection",
+        "id": "turning-it-on",
+        "title": "For Masters and IT: turning it on"
+      },
+      {
+        "type": "p",
+        "text": [
+          "A clinic uses either this or passwords, not both. It is chosen when your clinic’s copy of the app is built, not on a screen in the app. Whoever runs that copy sets ",
+          {
+            "kind": "code",
+            "text": "VITE_AUTH_PROVIDER"
+          },
+          " to ",
+          {
+            "kind": "code",
+            "text": "oidc"
+          },
+          " and three settings, then builds the app again:"
+        ],
+        "claim": [
+          "oidc-build",
+          "oidc-replaces",
+          "build-settings"
+        ]
+      },
+      {
+        "type": "terms",
+        "caption": "",
+        "items": [
+          {
+            "term": "VITE_OIDC_ISSUER",
+            "text": [
+              "Your identity system’s issuer, exactly as its tokens name it. It must be https."
+            ],
+            "claim": [
+              "set-issuer",
+              "issuer-checked"
+            ]
+          },
+          {
+            "term": "VITE_OIDC_CLIENT_ID",
+            "text": [
+              "The web app’s own client id in your identity system."
+            ],
+            "claim": "set-client"
+          },
+          {
+            "term": "VITE_OIDC_SCOPE",
+            "text": [
+              "Your server’s permission for the app, such as ",
+              {
+                "kind": "code",
+                "text": "api://<application id>/access_as_user"
+              },
+              "."
+            ],
+            "claim": "set-scope"
+          },
+          {
+            "term": "VITE_OIDC_BUTTON_LABEL",
+            "text": [
+              "Optional: the button’s words. Without it, “Sign in with Microsoft” for Microsoft Entra ID, otherwise “Sign in with your organization”."
+            ],
+            "claim": "set-label"
+          }
+        ]
+      },
+      {
+        "type": "list",
+        "items": [
+          [
+            "In your identity system, register the app as a public client with no secret, with two redirect addresses: ",
+            {
+              "kind": "code",
+              "text": "https://<your app>/sign-in/callback"
+            },
+            " and ",
+            {
+              "kind": "code",
+              "text": "https://<your app>/"
+            },
+            "."
+          ],
+          [
+            "Require the second step for this app there: a sign-in without it is refused."
+          ]
+        ],
+        "claims": [
+          [
+            "public-client",
+            "callback",
+            "redirect-uri",
+            "logout-uri"
+          ],
+          "second-step"
+        ]
+      },
+      {
+        "type": "p",
+        "text": [
+          "Then, on the ",
+          {
+            "kind": "ui",
+            "text": "Users"
+          },
+          " tab, ",
+          {
+            "kind": "ui",
+            "text": "How they'll sign in"
+          },
+          " offers ",
+          {
+            "kind": "ui",
+            "text": "Setup link"
+          },
+          " or ",
+          {
+            "kind": "ui",
+            "text": "Emailed invite"
+          },
+          ", and ",
+          {
+            "kind": "ui",
+            "text": "Email"
+          },
+          " must be the person’s work address."
+        ],
+        "claim": [
+          "users-tab",
+          "users-signin-field",
+          "users-choices",
+          "users-email-field",
+          "users-work-address"
+        ]
+      },
+      {
+        "type": "p",
+        "text": [
+          "The app’s ",
+          {
+            "kind": "code",
+            "text": "docs/hosting.md"
+          },
+          " and the server’s ",
+          {
+            "kind": "code",
+            "text": "docs/sign-in-with-microsoft-entra.md"
+          },
+          " hold every step for Microsoft Entra ID, including the Conditional Access policy that asks for the second step."
+        ],
+        "claim": "advice"
+      }
+    ],
+    "standfirstClaim": [
+      "oidc-build",
+      "oidc-microsoft",
+      "oidc-one-button",
+      "oidc-no-password"
+    ]
   },
   "proposals": {
     "id": "proposals",
@@ -6972,6 +7338,398 @@
     ],
     "standfirstClaim": "tour"
   },
+  "loading-a-spreadsheet": {
+    "id": "loading-a-spreadsheet",
+    "standfirst": [
+      "Master settings has a Load a spreadsheet tab for the list of offices your clinic already keeps. You see what each column fills and what will be added before anything changes."
+    ],
+    "blocks": [
+      {
+        "type": "subsection",
+        "id": "the-file",
+        "title": "The file it takes"
+      },
+      {
+        "type": "list",
+        "items": [
+          [
+            "An Excel workbook (.xlsx) or a CSV file, as it is. An older .xls file, or one with a password, has to be saved again as .xlsx or .csv first; the screen says how."
+          ],
+          [
+            "Up to 15 MB, and up to 5,000 offices in one load. Split a longer list into two files."
+          ],
+          [
+            "A column with each office’s name (the practice, or the doctor seen there), and one with its specialty. If the file has no specialty column, you can say so. Every other column is optional."
+          ],
+          [
+            {
+              "kind": "ui",
+              "text": "Download a sample"
+            },
+            " saves a short CSV with the usual columns."
+          ]
+        ],
+        "claims": [
+          [
+            "file-kinds",
+            "file-old-xls",
+            "file-password"
+          ],
+          [
+            "file-size",
+            "max-rows",
+            "split"
+          ],
+          [
+            "need-name",
+            "need-specialty",
+            "no-specialty",
+            "only-two-needed"
+          ],
+          [
+            "sample",
+            "sample-button"
+          ]
+        ]
+      },
+      {
+        "type": "p",
+        "text": [
+          "The file is read on this computer. Only the columns you choose are sent, and notes columns never are. Offices already in your directory are never changed."
+        ],
+        "claim": [
+          "read-here",
+          "never-changed"
+        ]
+      },
+      {
+        "type": "subsection",
+        "id": "load-it",
+        "title": "Load it"
+      },
+      {
+        "type": "steps",
+        "items": [
+          [
+            "Open ",
+            {
+              "kind": "ui",
+              "text": "Master settings"
+            },
+            ", then ",
+            {
+              "kind": "ui",
+              "text": "Load a spreadsheet"
+            },
+            ". Press ",
+            {
+              "kind": "ui",
+              "text": "Choose a spreadsheet"
+            },
+            " and pick the file."
+          ],
+          [
+            "On ",
+            {
+              "kind": "ui",
+              "text": "Match the columns"
+            },
+            ", each column it is not sure of is a question, such as “Type of Doctor”: is this the specialty? Pick what it holds, or ",
+            {
+              "kind": "ui",
+              "text": "Do not load"
+            },
+            ". The matched columns are under the line that counts them; open it to check them."
+          ],
+          [
+            "If the column names are not in the first row, or the workbook has several sheets, set ",
+            {
+              "kind": "ui",
+              "text": "Column names are in"
+            },
+            " and ",
+            {
+              "kind": "ui",
+              "text": "Sheet"
+            },
+            "."
+          ],
+          [
+            "Press ",
+            {
+              "kind": "ui",
+              "text": "Review"
+            },
+            ". ",
+            {
+              "kind": "ui",
+              "text": "Review, then load"
+            },
+            " says how many offices will be added and how many rows need a look. Each value under ",
+            {
+              "kind": "ui",
+              "text": "Your choice"
+            },
+            " already has an answer, so you can load without changing any."
+          ],
+          [
+            "Press the load button. It names the number of offices it adds."
+          ]
+        ],
+        "claims": [
+          [
+            "route-master",
+            "tab-spreadsheet",
+            "choose-button"
+          ],
+          [
+            "columns-title",
+            "columns-question",
+            "columns-skip",
+            "columns-matched"
+          ],
+          [
+            "header-row",
+            "sheet-pick"
+          ],
+          [
+            "review-button",
+            "review-title",
+            "review-counts",
+            "choice-label",
+            "choice-defaults"
+          ],
+          "load-button"
+        ]
+      },
+      {
+        "type": "p",
+        "text": [
+          "The new offices are marked not checked yet. To take a load back, open ",
+          {
+            "kind": "ui",
+            "text": "Undo history"
+          },
+          " in Advanced settings and restore “Added from a spreadsheet”. It removes those offices, except any someone has changed since."
+        ],
+        "claim": [
+          "loaded-unchecked",
+          "undo-link",
+          "undo-load"
+        ]
+      },
+      {
+        "type": "call",
+        "tone": "caution",
+        "title": "Patient information",
+        "body": [
+          [
+            "If rows look like they hold patient information (a birth date, a record number or a Social Security number), nothing is sent. Remove it from those rows, save the file and choose it again."
+          ]
+        ],
+        "claims": [
+          "patient-rows"
+        ]
+      },
+      {
+        "type": "subsection",
+        "id": "rows-it-cannot-read",
+        "title": "Rows it can’t read"
+      },
+      {
+        "type": "p",
+        "text": [
+          "A row it cannot add is left out. ",
+          {
+            "kind": "ui",
+            "text": "Need a look"
+          },
+          " lists each one by its row in your file, with the reason:"
+        ],
+        "claim": [
+          "need-a-look",
+          "row-numbers"
+        ]
+      },
+      {
+        "type": "terms",
+        "caption": "",
+        "items": [
+          {
+            "term": "A totals row",
+            "text": [
+              "“A totals row, not an office.”"
+            ],
+            "claim": "skip-totals"
+          },
+          {
+            "term": "The headings again",
+            "text": [
+              "“The column names again, not an office.”"
+            ],
+            "claim": "skip-header"
+          },
+          {
+            "term": "A name and nothing else",
+            "text": [
+              "“Only a name: nothing else (town, phone, specialty, street) to add the office by.”"
+            ],
+            "claim": "skip-name-only"
+          },
+          {
+            "term": "An address it cannot split",
+            "text": [
+              "“The location could not be split into street, town, state and ZIP.”"
+            ],
+            "claim": "skip-unsplit"
+          },
+          {
+            "term": "A very long cell",
+            "text": [
+              "More than 200 characters, or 400 in a tags column."
+            ],
+            "claim": [
+              "skip-long",
+              "cell-cap",
+              "tags-cap"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "p",
+        "text": [
+          {
+            "kind": "ui",
+            "text": "Download the rows to fix"
+          },
+          " saves those rows as a CSV, each with its reason. Fix them and load that file: offices already added are found and not added twice."
+        ],
+        "claim": [
+          "download-fix",
+          "fix-csv",
+          "reload-safe"
+        ]
+      },
+      {
+        "type": "list",
+        "items": [
+          [
+            "A cell it cannot read, on a row that is otherwise fine, is left out of that office, and the row is listed under ",
+            {
+              "kind": "ui",
+              "text": "Added, with a note"
+            },
+            ". A phone cell with two numbers keeps the first."
+          ],
+          [
+            "An answer that is not a plain yes or no stays unknown unless you say what it means under ",
+            {
+              "kind": "ui",
+              "text": "Your choice"
+            },
+            "."
+          ],
+          [
+            "Rows already in your directory, or repeating an office above them, are listed under ",
+            {
+              "kind": "ui",
+              "text": "Not added again"
+            },
+            "."
+          ]
+        ],
+        "claims": [
+          [
+            "blanked",
+            "added-note",
+            "two-numbers"
+          ],
+          [
+            "doubtful",
+            "choice-label"
+          ],
+          [
+            "already",
+            "repeats"
+          ]
+        ]
+      },
+      {
+        "type": "subsection",
+        "id": "on-the-map",
+        "title": "Your offices on the map"
+      },
+      {
+        "type": "p",
+        "text": [
+          "Once the load is done, ",
+          {
+            "kind": "ui",
+            "text": "The map"
+          },
+          " holds the ",
+          {
+            "kind": "ui",
+            "text": "Show your offices on a map"
+          },
+          " switch; it is also on the ",
+          {
+            "kind": "ui",
+            "text": "Map"
+          },
+          " tab. When it is on, your offices’ street addresses are sent to the U.S. Census Bureau to place them. Office and doctor names are not sent."
+        ],
+        "claim": [
+          "done-map",
+          "map-switch",
+          "map-tab",
+          "map-sent"
+        ]
+      },
+      {
+        "type": "p",
+        "text": [
+          "The ",
+          {
+            "kind": "ui",
+            "text": "Map"
+          },
+          " tab lists the offices that could not be placed, under ",
+          {
+            "kind": "ui",
+            "text": "Not on the map"
+          },
+          ". Fix an office’s address and it is placed again by itself."
+        ],
+        "claim": [
+          "map-tab",
+          "not-on-map",
+          "not-on-map-words",
+          "replaced"
+        ]
+      },
+      {
+        "type": "note",
+        "text": [
+          "The sample app has no ",
+          {
+            "kind": "ui",
+            "text": "Load a spreadsheet"
+          },
+          " tab: its offices are invented."
+        ],
+        "claim": [
+          "sample-no-tab",
+          "tab-spreadsheet"
+        ]
+      }
+    ],
+    "standfirstClaim": [
+      "tab-spreadsheet",
+      "sheet-lead"
+    ]
+  },
   "directory-records": {
     "id": "directory-records",
     "standfirst": [
@@ -9194,6 +9952,508 @@
       }
     ],
     "standfirstClaim": "tour"
+  },
+  "using-the-map": {
+    "id": "using-the-map",
+    "standfirst": [
+      "When your clinic has the map turned on, Search opens on a map of the offices your search finds, with the list of them beside it."
+    ],
+    "blocks": [
+      {
+        "type": "subsection",
+        "id": "find-offices",
+        "title": "Find offices"
+      },
+      {
+        "type": "steps",
+        "items": [
+          [
+            "Type a name in the name box, or press ",
+            {
+              "kind": "ui",
+              "text": "Filters"
+            },
+            " and choose a specialty, town or plan. ",
+            {
+              "kind": "ui",
+              "text": "Show results"
+            },
+            " closes the filters."
+          ],
+          [
+            "The offices show as pins on the map and as rows in the list. A pin’s letter is the letter on its row."
+          ],
+          [
+            "Change the order with ",
+            {
+              "kind": "ui",
+              "text": "Sort by"
+            },
+            ": ",
+            {
+              "kind": "ui",
+              "text": "Nearest first"
+            },
+            ", ",
+            {
+              "kind": "ui",
+              "text": "Name"
+            },
+            " or ",
+            {
+              "kind": "ui",
+              "text": "Taking first"
+            },
+            "."
+          ]
+        ],
+        "claims": [
+          [
+            "map-empty-line",
+            "map-filters",
+            "map-show-results"
+          ],
+          [
+            "map-pins",
+            "map-letters"
+          ],
+          [
+            "map-sort-label",
+            "map-sort"
+          ]
+        ]
+      },
+      {
+        "type": "p",
+        "text": [
+          {
+            "kind": "ui",
+            "text": "Taking new patients"
+          },
+          ", beside ",
+          {
+            "kind": "ui",
+            "text": "Filters"
+          },
+          ", keeps only the offices taking new patients. Each filter you choose shows as a chip; press a chip to remove that filter."
+        ],
+        "claim": [
+          "map-intake",
+          "intake-label",
+          "map-filters",
+          "map-chips"
+        ]
+      },
+      {
+        "type": "p",
+        "text": [
+          "The count above the list says how many offices were found. When some have no place on the map yet, it says how many, such as “16 offices, 4 not on the map”. Those offices stay in the list, marked ",
+          {
+            "kind": "ui",
+            "text": "Not on the map"
+          },
+          "."
+        ],
+        "claim": [
+          "map-count",
+          "map-unplaced",
+          "map-not-on-map"
+        ]
+      },
+      {
+        "type": "subsection",
+        "id": "map-or-list",
+        "title": "Switch between the map and the list"
+      },
+      {
+        "type": "p",
+        "text": [
+          {
+            "kind": "ui",
+            "text": "Back to directory"
+          },
+          " leaves the map for the usual results, with the same search. There, ",
+          {
+            "kind": "ui",
+            "text": "Show map"
+          },
+          " brings the map back. On a phone, ",
+          {
+            "kind": "ui",
+            "text": "Back to directory"
+          },
+          " is the arrow at the top left."
+        ],
+        "claim": [
+          "map-back",
+          "map-show",
+          "map-back-phone"
+        ]
+      },
+      {
+        "type": "subsection",
+        "id": "starting-point",
+        "title": "Where distances start"
+      },
+      {
+        "type": "p",
+        "text": [
+          "Distances are straight-line miles from one starting point. The button at the top of the map names it: ",
+          {
+            "kind": "ui",
+            "text": "From"
+          },
+          " a town’s center when you search one town, or the ",
+          {
+            "kind": "ui",
+            "text": "Middle of results"
+          },
+          " when you do not."
+        ],
+        "claim": [
+          "map-straight",
+          "map-from",
+          "map-from-town",
+          "map-from-middle"
+        ]
+      },
+      {
+        "type": "list",
+        "items": [
+          [
+            "Drag the dot on the map to start from somewhere else, or select it and use the arrow keys. The button then reads ",
+            {
+              "kind": "ui",
+              "text": "Custom point"
+            },
+            "."
+          ],
+          [
+            "Press the ",
+            {
+              "kind": "ui",
+              "text": "From"
+            },
+            " button for ",
+            {
+              "kind": "ui",
+              "text": "Use map center"
+            },
+            ", or for ",
+            {
+              "kind": "ui",
+              "text": "Reset starting point"
+            },
+            " after you moved it."
+          ],
+          [
+            "In ",
+            {
+              "kind": "ui",
+              "text": "Filters"
+            },
+            ", the miles buttons, from 0.5 to 25 miles, keep only the offices within that distance. Press the same one again to remove it."
+          ]
+        ],
+        "claims": [
+          [
+            "origin-drag",
+            "origin-custom"
+          ],
+          [
+            "map-from",
+            "origin-center",
+            "origin-reset"
+          ],
+          [
+            "map-filters",
+            "radius-buttons",
+            "radius-toggle"
+          ]
+        ]
+      },
+      {
+        "type": "note",
+        "text": [
+          "With no town chosen, a line under the count says distances are from the middle of the results. Its ",
+          {
+            "kind": "ui",
+            "text": "Choose a town"
+          },
+          " opens the town filter."
+        ],
+        "claim": [
+          "middle-note",
+          "middle-choose-town"
+        ]
+      },
+      {
+        "type": "subsection",
+        "id": "layers-and-size",
+        "title": "What the map shows, and its size"
+      },
+      {
+        "type": "p",
+        "text": [
+          "The top button at the map’s top right turns ",
+          {
+            "kind": "ui",
+            "text": "Office names"
+          },
+          " and ",
+          {
+            "kind": "ui",
+            "text": "Distance rings"
+          },
+          " on and off. A ring’s miles can be pressed to keep the offices within it. ",
+          {
+            "kind": "ui",
+            "text": "Search this map area"
+          },
+          " keeps only the offices the map shows now, as a ",
+          {
+            "kind": "ui",
+            "text": "Map area"
+          },
+          " chip."
+        ],
+        "claim": [
+          "tools-top-right",
+          "layers-first",
+          "layers-names",
+          "layers-rings",
+          "ring-miles",
+          "layers-area",
+          "area-chip"
+        ]
+      },
+      {
+        "type": "p",
+        "text": [
+          "At a desk, use the zoom buttons, or ",
+          {
+            "kind": "ui",
+            "text": "Fit results"
+          },
+          " to bring every office into view. On a phone, ",
+          {
+            "kind": "ui",
+            "text": "Expand map"
+          },
+          " gives the map the screen and adds the zoom buttons; ",
+          {
+            "kind": "ui",
+            "text": "Shrink map"
+          },
+          " brings the list back."
+        ],
+        "claim": [
+          "zoom-buttons",
+          "fit-results",
+          "expand-label",
+          "expand-phone",
+          "expand-hides-list",
+          "zoom-phone"
+        ]
+      },
+      {
+        "type": "p",
+        "text": [
+          "Past 1,000 matches the page shows the first 1,000, and the rings, the miles buttons and the map area wait until a filter brings every match onto the page."
+        ],
+        "claim": [
+          "map-cap",
+          "map-cap-waits",
+          "map-cap-rings"
+        ]
+      },
+      {
+        "type": "subsection",
+        "id": "on-a-phone",
+        "title": "On a phone"
+      },
+      {
+        "type": "list",
+        "items": [
+          [
+            "The map is at the top and the offices are under it. ",
+            {
+              "kind": "ui",
+              "text": "List"
+            },
+            " gives the list the whole screen; ",
+            {
+              "kind": "ui",
+              "text": "Map"
+            },
+            " brings the map back."
+          ],
+          [
+            "An office you open shows its card under the map, in place of the list."
+          ],
+          [
+            "On the demo’s own map page, the offices under the map are cards you swipe sideways, one at a time, with “3 of 12” above them. A switch on the map chooses ",
+            {
+              "kind": "ui",
+              "text": "All offices"
+            },
+            " or ",
+            {
+              "kind": "ui",
+              "text": "Taking new patients"
+            },
+            "."
+          ]
+        ],
+        "claims": [
+          [
+            "phone-stack",
+            "phone-list",
+            "phone-listing"
+          ],
+          "phone-card",
+          [
+            "demo-cards",
+            "demo-position",
+            "demo-switch",
+            "demo-switch-words"
+          ]
+        ]
+      },
+      {
+        "type": "subsection",
+        "id": "open-an-office",
+        "title": "Open an office"
+      },
+      {
+        "type": "steps",
+        "items": [
+          [
+            "Press an office’s name in the list, or its pin on the map. A pin for several offices at one address lists them first: pick one."
+          ],
+          [
+            "The card shows the address, ",
+            {
+              "kind": "ui",
+              "text": "Phone"
+            },
+            ", ",
+            {
+              "kind": "ui",
+              "text": "Fax"
+            },
+            " with ",
+            {
+              "kind": "ui",
+              "text": "Copy"
+            },
+            ", ",
+            {
+              "kind": "ui",
+              "text": "New patients"
+            },
+            ", ",
+            {
+              "kind": "ui",
+              "text": "Plans"
+            },
+            ", and when the office record was last checked. ",
+            {
+              "kind": "ui",
+              "text": "Street"
+            },
+            " zooms the map in on it; ",
+            {
+              "kind": "ui",
+              "text": "Area"
+            },
+            " zooms back out."
+          ],
+          [
+            {
+              "kind": "ui",
+              "text": "Previous office"
+            },
+            " and ",
+            {
+              "kind": "ui",
+              "text": "Next office"
+            },
+            ", beside ",
+            {
+              "kind": "ui",
+              "text": "Results"
+            },
+            ", move along the list; so do the arrow keys. ",
+            {
+              "kind": "ui",
+              "text": "Results"
+            },
+            " or Esc closes the card."
+          ],
+          [
+            {
+              "kind": "ui",
+              "text": "Open office"
+            },
+            " opens the office’s full record."
+          ]
+        ],
+        "claims": [
+          [
+            "open-row",
+            "open-building"
+          ],
+          [
+            "card-phone",
+            "card-fax",
+            "card-copy",
+            "card-np",
+            "card-plans",
+            "card-checked",
+            "card-street"
+          ],
+          [
+            "card-prev",
+            "card-next",
+            "card-results",
+            "card-keys",
+            "card-close"
+          ],
+          "card-open"
+        ]
+      },
+      {
+        "type": "note",
+        "text": [
+          "Search opens on the list, with no ",
+          {
+            "kind": "ui",
+            "text": "Show map"
+          },
+          "? The map is off for your clinic, or this browser cannot draw it. A Master turns it on in ",
+          {
+            "kind": "ui",
+            "text": "Master settings"
+          },
+          ", on the ",
+          {
+            "kind": "ui",
+            "text": "Map"
+          },
+          " tab."
+        ],
+        "claim": [
+          "map-show",
+          "map-allowed",
+          "map-webgl",
+          "route-master",
+          "master-map-tab",
+          "map-switch"
+        ]
+      }
+    ],
+    "standfirstClaim": "map-opens"
   },
   "working-tickets": {
     "id": "working-tickets",
