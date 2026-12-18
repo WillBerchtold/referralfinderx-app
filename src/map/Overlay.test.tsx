@@ -47,6 +47,7 @@ function fakeMap() {
     resize: vi.fn(),
     easeTo: vi.fn(),
     jumpTo: vi.fn(),
+    panBy: vi.fn(),
     cameraForBounds: vi.fn(() => ({ center: { lng: 0, lat: 0 }, zoom: 14.37 })),
     getSource: (id: string) => ({ setData: (d: never) => { data.set(id, d) }, getClusterExpansionZoom: async () => 15 }),
     getLayer: () => ({}),
@@ -138,6 +139,30 @@ describe('Overlay', () => {
       expect(document.querySelector('.mx-peek')).toBeNull()
       expect(onHover).toHaveBeenLastCalledWith(null)
     } finally { vi.useRealTimers() }
+  })
+
+  it('hides a name that meets the map\'s controls or edge, and shows it again once clear', () => {
+    const map = fakeMap()
+    render(<Overlay map={map} scene={scene()} fitKey="one" />)
+    map.under([feature(alone())])
+    act(() => map.fire('idle'))
+    expect(map.states.get(OFFICE_SOURCE + ':' + alone())).toMatchObject({ masked: true })
+    map.under([])
+    act(() => map.fire('idle'))
+    expect(map.states.get(OFFICE_SOURCE + ':' + alone())).toMatchObject({ masked: false })
+  })
+
+  it('moves the map so the open office\'s name shows whole', () => {
+    const map = fakeMap()
+    const { rows } = candidates(list, points, origin, new Map())
+    const open = rows.find(r => r.office.id === alone())!
+    render(<Overlay map={map} scene={scene({ selected: open })} fitKey="one" />)
+    map.under([{ id: alone(), properties: { key: alone(), open: true } }])
+    // The office sits right of the middle: its name first turns to read leftward.
+    act(() => map.fire('idle'))
+    expect(map.setLayoutProperty).toHaveBeenCalledWith('office-selected-name', 'text-variable-anchor-offset', expect.anything())
+    act(() => map.fire('idle'))
+    expect(map.panBy).toHaveBeenCalled()
   })
 
   it('moves the view once to the new ring when the starting point is dropped with a radius on', () => {

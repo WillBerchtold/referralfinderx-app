@@ -75,6 +75,8 @@ describe('buildMapStyle', () => {
     const { layers, sources } = buildMapStyle('light', OPTS)
     const ids = layers.map(l => l.id)
     expect(ids.at(-1)).toBe('office-selected')
+    expect(ids.indexOf('origin-room')).toBeLessThan(ids.indexOf('office-badge'))
+    expect(ids.indexOf('origin-room')).toBeGreaterThan(ids.indexOf('office-name'))
     expect(ids.indexOf('office-badge')).toBeGreaterThan(ids.indexOf('town'))
     expect(ids.indexOf('ring-picked')).toBeLessThan(layers.findIndex(l => l.type === 'symbol'))
     expect(sources.crowd).toMatchObject({ type: 'geojson', cluster: true })

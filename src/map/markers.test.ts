@@ -98,8 +98,8 @@ describe('the rings', () => {
 
   it('dims outside a picked radius, draws guide rings, and the miles on the line to the open office', () => {
     const kinds = (f: ReturnType<typeof ringData>) => f.features.map(x => x.properties.kind)
-    expect(kinds(ringData({ origin, radius: 2, guides: [], target: { lat: 43.01, lon: -87.9 }, miles: '0.7 mi' }))).toEqual(['dim', 'picked', 'reach', 'reach-label'])
-    expect(kinds(ringData({ origin, radius: null, guides: [1, 2] }))).toEqual(['guide', 'guide'])
+    expect(kinds(ringData({ origin, radius: 2, guides: [], target: { lat: 43.01, lon: -87.9 }, miles: '0.7 mi' }))).toEqual(['origin', 'dim', 'picked', 'reach', 'reach-label'])
+    expect(kinds(ringData({ origin, radius: null, guides: [1, 2] }))).toEqual(['origin', 'guide', 'guide'])
     expect(ringData({ origin: null, radius: 2, guides: [1] }).features).toEqual([])
   })
 })

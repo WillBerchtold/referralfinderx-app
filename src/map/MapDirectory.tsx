@@ -263,10 +263,30 @@ export default function MapDirectory(props: Props) {
   // it has closed, however it closed (Escape, Results, the browser's Back),
   // unless focus has already gone somewhere else on purpose.
   const wasOpen = useRef(false)
+  // Whether the last thing the person did was a tap or a click: focus the
+  // page moves for them then draws no ring (the ring is for the keyboard).
+  const pointing = useRef(false)
+  useEffect(() => {
+    const tap = () => { pointing.current = true }
+    const key = () => { pointing.current = false }
+    document.addEventListener('pointerdown', tap, true)
+    document.addEventListener('keydown', key, true)
+    return () => { document.removeEventListener('pointerdown', tap, true); document.removeEventListener('keydown', key, true) }
+  }, [])
+  const moveFocus = (el: HTMLElement | null | undefined) => {
+    if (!el) return
+    if (pointing.current) {
+      el.setAttribute('data-quiet', '')
+      const loud = () => { el.removeAttribute('data-quiet'); el.removeEventListener('blur', loud); el.removeEventListener('keydown', loud) }
+      el.addEventListener('blur', loud)
+      el.addEventListener('keydown', loud)
+    }
+    el.focus({ preventScroll: true, focusVisible: !pointing.current } as FocusOptions)
+  }
   useLayoutEffect(() => {
     if (open) {
       wasOpen.current = true
-      results.current?.focus({ preventScroll: true })
+      moveFocus(results.current)
       return
     }
     if (!wasOpen.current) return
@@ -277,7 +297,7 @@ export default function MapDirectory(props: Props) {
     const source = trigger.current
     const pin = source?.dataset.pin
     const target = source?.isConnected ? source : root.current?.querySelector<HTMLElement>('[data-pin="' + pin + '"]')
-    ;(target ?? filterButton.current)?.focus({ preventScroll: true })
+    moveFocus(target ?? filterButton.current)
   }, [open])
   useLayoutEffect(() => {
     if (!filtersOpen) return

@@ -32,7 +32,21 @@ export const LAYER = {
   selectedName: 'office-selected-name',
   selected: 'office-selected',
   searched: 'searched-town',
+  origin: 'origin-room',
 } as const
+
+/** The open office's name: its badge's radius in ems, for the side its name takes. */
+export const OPEN_RADIUS = 1.7
+
+/**
+ * Where a name may go around its badge, in the order tried: beside it on
+ * `side` first ('left' anchors the text's left edge, so the name reads to the
+ * right of the badge), then the other side, then above and below.
+ */
+export function anchorOffsets(radius: number, side: 'left' | 'right' = 'left'): ExpressionSpecification {
+  const left = ['left', [radius, 0]], right = ['right', [-radius, 0]]
+  return ['literal', [...(side === 'left' ? [...left, ...right] : [...right, ...left]), 'top', [0, radius * .85], 'bottom', [0, -radius * .85]]] as unknown as ExpressionSpecification
+}
 
 /** The layers a click or the mouse can land on, top first. */
 export const HIT_LAYERS = [LAYER.selected, LAYER.badge, LAYER.crowdCount, LAYER.dot, LAYER.crowdDot] as const
@@ -150,6 +164,7 @@ export function ringData({ origin, radius, guides, target, miles }: {
 }) {
   const features: { type: 'Feature'; geometry: object; properties: Record<string, string> }[] = []
   if (origin) {
+    features.push({ type: 'Feature', properties: { kind: 'origin' }, geometry: { type: 'Point', coordinates: [origin.lon, origin.lat] } })
     if (radius) {
       const ring = circle(origin, radius)
       features.push({ type: 'Feature', properties: { kind: 'dim' },
@@ -245,7 +260,7 @@ export function markerLayers(ink: Ink): LayerSpecification[] {
     'text-max-width': 9,
     'text-line-height': 1.15,
     'text-justify': 'auto',
-    'text-variable-anchor-offset': ['literal', ['left', [radius, 0], 'right', [-radius, 0], 'top', [0, radius * .85], 'bottom', [0, -radius * .85]]],
+    'text-variable-anchor-offset': anchorOffsets(radius),
     'symbol-sort-key': ['get', 'rank'],
     'text-padding': 2,
   })
@@ -258,7 +273,13 @@ export function markerLayers(ink: Ink): LayerSpecification[] {
         'text-variable-anchor': ['top', 'bottom', 'left', 'right'], 'text-radial-offset': 1.3, 'text-padding': 6 },
       paint: { 'text-color': ink.label, ...halo, 'text-halo-width': 2 } },
     { id: LAYER.name, type: 'symbol', source: OFFICE_SOURCE, filter: ['!', isOpen], layout: nameText(1.4),
-      paint: { 'text-color': ['case', lit, ink.strong, ink.label], ...halo } },
+      // A name over the map's own controls or its edge is hidden (useLabelZones.ts): never shown cut.
+      paint: { 'text-color': ['case', lit, ink.strong, ink.label], 'text-opacity': ['case', state('masked'), 0, 1], ...halo } },
+    // The starting point is drawn by the page (OriginHandle): this invisible disk at its
+    // place, placed before the names, keeps every name, the town's too, off it;
+    // the markers themselves are placed before it and stay.
+    { id: LAYER.origin, type: 'symbol', source: RING_SOURCE, filter: ['==', ['get', 'kind'], 'origin'],
+      layout: { ...disk(30), 'icon-allow-overlap': true }, paint: { 'icon-opacity': 0 } },
     { id: LAYER.crowdDot, type: 'symbol', source: CROWD_SOURCE, filter: ['!', ['has', 'point_count']],
       layout: { ...disk(DOT), 'icon-allow-overlap': true, 'symbol-sort-key': ['get', 'rank'] },
       paint: { 'icon-color': ink.pin, 'icon-halo-color': ink.ring, 'icon-halo-width': ['case', lit, 4, 1.5] } },
@@ -279,7 +300,7 @@ export function markerLayers(ink: Ink): LayerSpecification[] {
       layout: { 'text-field': ['get', 'label'], 'text-font': [ink.medium], 'text-size': 12, 'text-padding': 4 },
       paint: { 'text-color': ink.strong, ...halo, 'text-halo-width': 2.5 } },
     { id: LAYER.selectedName, type: 'symbol', source: OFFICE_SOURCE, filter: isOpen,
-      layout: { ...nameText(1.7), 'text-size': 14, 'text-allow-overlap': true, 'text-max-width': 11 },
+      layout: { ...nameText(OPEN_RADIUS), 'text-size': 14, 'text-allow-overlap': true, 'text-max-width': 11 },
       paint: { 'text-color': ink.strong, ...halo, 'text-halo-width': 2.2 } },
     { id: LAYER.selected, type: 'symbol', source: OFFICE_SOURCE, filter: isOpen,
       layout: { ...disk(SELECTED), 'icon-allow-overlap': true, 'text-allow-overlap': true, 'text-field': ['get', 'letter'],

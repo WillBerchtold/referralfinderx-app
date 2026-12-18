@@ -65,6 +65,8 @@ main:has(> .mx) > [data-notice-holder] {
 }
 .mx button:disabled { opacity: .45; cursor: default; }
 .mx :is(button,select,a):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--ds-radius-s); }
+/* Focus the page moved after a tap or a click draws no ring: the ring is for the keyboard. */
+.mx [data-quiet]:focus-visible, .mx .mx-row:has([data-quiet]:focus-visible) { outline: none; }
 .mx a { text-decoration: none; }
 .mx a:hover, .mx .mx-back:hover { text-decoration: underline; }
 .mx [hidden] { display: none !important; }

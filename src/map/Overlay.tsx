@@ -5,6 +5,7 @@ import { RING_SOURCE, SEARCHED_SOURCE, ringData, searchedData } from './markers'
 import { frame, minorResize, pixelsPerMile, stillCamera, type ViewBounds } from './view'
 import { useOutline } from './useOutline'
 import { useMarkerLayer } from './useMarkerLayer'
+import { useLabelZones } from './useLabelZones'
 import { MapControls } from './MapControls'
 import { HoverCard } from './HoverCard'
 import { BuildingList } from './BuildingList'
@@ -129,6 +130,7 @@ export default function Overlay({ map, scene, fitKey, styleVersion = 0 }: { map:
     } else fit()
   }, [map, fitKey, openId, scene.street, showingSuites, outline, radius, dropped, fit])
 
+  useLabelZones(map, selected?.point, styleVersion)
   const { peek, listed, setList } = useMarkerLayer(map, {
     rows, selected: selected?.office.id, hot: scene.hot, names, wide: scene.wide, styleVersion, onOpen, onHover, onBadged: scene.onBadged,
   })
