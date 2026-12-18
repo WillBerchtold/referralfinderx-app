@@ -34,9 +34,21 @@ describe('map.css', () => {
   })
 
   it('sizes the phone sheets to what they hold, above the home bar, and makes Filters a sheet that scrolls inside itself', () => {
-    const phone = css.slice(css.lastIndexOf('@media (max-width: 860px)'))
+    const phone = css.slice(css.indexOf('@media (max-width: 860px) {'))
     expect(phone).toContain('.mx.mx-page .mx-results { height: auto; min-height: 132px; max-height: 46dvh; padding-bottom: env(safe-area-inset-bottom); }')
     expect(phone).toMatch(/\.mx-filter-panel:has\(\.pop-surface\) \{[^}]*bottom: 0;[^}]*overflow-y: auto;[^}]*env\(safe-area-inset-bottom\)/)
+  })
+
+  it('runs the phone\'s office cards sideways with the next one\'s edge in view, never trapping a vertical stroke', () => {
+    const phone = css.slice(css.indexOf('@media (max-width: 860px) {'))
+    expect(phone).toMatch(/:not\(\.mx-listing\) \.mx-rows \{[^}]*scroll-snap-type: x mandatory;[^}]*touch-action: pan-x pan-y;/)
+    expect(phone).toMatch(/:not\(\.mx-listing\) \.mx-row \{[^}]*flex: 0 0 calc\(100% - 18px\)/)
+  })
+
+  it('thins the phone map\'s controls as the map gets short, so none overlaps another', () => {
+    expect(css).toContain('.mx.mx-page .mapx-map { container: mapx / size; }')
+    expect(css).toMatch(/@container mapx \(max-height: 330px\) \{[^}]*\.mx-zoom/)
+    expect(css).toMatch(/@container mapx \(max-height: 150px\) \{\s*\.mx\.mx-page \.mx-scope \{ display: none; \}/)
   })
 
   it('prefixes the map page\'s classes, so no global rule reaches them', () => {

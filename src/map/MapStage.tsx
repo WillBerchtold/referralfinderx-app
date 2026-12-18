@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState, type ComponentType, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import type { ThemeKey } from '../lib/themes'
 import type { MapFailure, MapPanelProps } from './MapPanel'
 import type { MapPins } from './useMapPins'
 import type { ViewBounds } from './view'
 import { mapTilesUrl } from './config'
 import { webglSupported } from './webgl'
+import { RETRY_MS } from './recovery'
 import { api } from '../lib/api'
 import { MAP_NO_WEBGL, MAP_OUTSIDE, MAP_OUTSIDE_SAMPLE, MAP_UNAVAILABLE, OSM_COPYRIGHT_URL, OSM_CREDIT_TEXT, mapLabel } from './words'
 
@@ -21,8 +22,11 @@ import { MAP_NO_WEBGL, MAP_OUTSIDE, MAP_OUTSIDE_SAMPLE, MAP_UNAVAILABLE, OSM_COP
  *  - Failure: with no tile address, no WebGL, or a failure after (the code
  *    failing to load, maplibre failing to start, a style or tile error), the
  *    map area is one plain line. The points still arrive, so the rail keeps
- *    its letters and distances. Nothing reaches the error boundary and nothing
- *    tries again by itself.
+ *    its letters and distances. Nothing reaches the error boundary. A failure
+ *    is never kept for the visit: the map tries again a few times on its own
+ *    (RETRY_MS), whenever the page is shown again or the network comes back,
+ *    and on every new mount. The browser taking the drawing context away is
+ *    not a failure at all (MapPanel).
  *  - Opening: with no search, the map opens on the area of the clinic's own
  *    offices (`GET /offices/home`, read once per mount), unless the person
  *    moved the map to a view of their own while the app is open (view.ts).
@@ -91,6 +95,28 @@ export default function MapStage({ pins, theme, children, onDrawn, scene }: MapS
     void cause
     setFailed(true)
   }, [])
+
+  // A failed map tries again: after a wait, when the page is shown again
+  // (a phone brings it back, the browser restores it from its history) and
+  // when the network returns.
+  const tries = useRef(0)
+  useEffect(() => {
+    if (!failed) return undefined
+    const again = () => { if (document.visibilityState !== 'hidden') setFailed(false) }
+    const wait = RETRY_MS[tries.current]
+    tries.current++
+    const timer = wait === undefined ? undefined : setTimeout(again, wait)
+    const shown = () => { if (document.visibilityState === 'visible') again() }
+    document.addEventListener('visibilitychange', shown)
+    window.addEventListener('pageshow', again)
+    window.addEventListener('online', again)
+    return () => {
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange', shown)
+      window.removeEventListener('pageshow', again)
+      window.removeEventListener('online', again)
+    }
+  }, [failed])
 
   const line = blocked === 'nowebgl' ? MAP_NO_WEBGL : !canDraw ? MAP_UNAVAILABLE : null
   const shown = pins.points.length

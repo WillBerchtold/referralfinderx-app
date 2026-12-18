@@ -10,6 +10,7 @@ import type { StyleSpecification } from 'maplibre-gl'
  *  - maplibre's worker served from our own origin (no blob:), the PMTiles protocol registered once;
  *  - no maplibre credit control: the stage shows the credit itself, always visible (MapStage.test.tsx);
  *  - a failure of the engine, the style or the tile file reported once, the map removed, no retry;
+ *  - the drawing context taken away is never a failure: the map waits for it, or is built anew on the same view;
  *  - one failed tile kept to its square and asked for again once; only tiles that keep failing fall back.
  */
 
@@ -34,6 +35,9 @@ const ml = vi.hoisted(() => {
     addControl = vi.fn()
     remove = vi.fn(() => { this.removed = true })
     resize = vi.fn()
+    triggerRepaint = vi.fn()
+    getCenter() { return { lng: -87.9, lat: 43.04 } }
+    getZoom() { return 11.5 }
     constructor(options: Record<string, unknown>) {
       if (state.throwOnConstruct) throw new Error('WebGL context lost')
       this.options = options
@@ -79,6 +83,7 @@ vi.mock('maplibre-gl', () => ({
 vi.mock('pmtiles', () => ({ Protocol: class { tile = vi.fn() } }))
 
 import MapPanel from './MapPanel'
+import { RESTORE_WAIT_MS } from './recovery'
 import { OVERVIEW, rememberView, rememberedView } from './view'
 import { FAIL_AFTER, FAIL_SPAN_MS, RETRY_AFTER_MS } from './tileHealth'
 import { resetMapEngineForTests } from './engine'
@@ -228,6 +233,64 @@ describe('MapPanel', () => {
     const { container } = renderPanel()
     await waitFor(() => expect(ml.state.maps).toHaveLength(1))
     for (const el of container.querySelectorAll('[tabindex]')) expect(Number(el.getAttribute('tabindex'))).toBeLessThanOrEqual(0)
+  })
+
+  it('keeps the map when the browser takes its drawing context away and gives it back', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const { onFail } = renderPanel()
+      await waitFor(() => expect(ml.state.maps).toHaveLength(1))
+      const map = lastMap()
+      map.fire('webglcontextlost')
+      map.fire('webglcontextrestored')
+      await vi.advanceTimersByTimeAsync(RESTORE_WAIT_MS * 2)
+      expect(onFail).not.toHaveBeenCalled()
+      expect(map.remove).not.toHaveBeenCalled()
+      expect(ml.state.maps).toHaveLength(1)
+      expect(map.triggerRepaint).toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('builds the map anew, on the same view, when the context is not given back', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const { onFail } = renderPanel()
+      await waitFor(() => expect(ml.state.maps).toHaveLength(1))
+      const first = lastMap()
+      first.fire('webglcontextlost')
+      await vi.advanceTimersByTimeAsync(RESTORE_WAIT_MS + 10)
+      await waitFor(() => expect(ml.state.maps).toHaveLength(2))
+      expect(first.remove).toHaveBeenCalled()
+      expect(lastMap().options).toMatchObject({ center: [-87.9, 43.04], zoom: 11.5 })
+      expect(onFail).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('builds it anew at once when a page left with a lost context is shown again', async () => {
+    const { onFail } = renderPanel()
+    await waitFor(() => expect(ml.state.maps).toHaveLength(1))
+    lastMap().fire('webglcontextlost')
+    window.dispatchEvent(new Event('pageshow'))
+    await waitFor(() => expect(ml.state.maps).toHaveLength(2))
+    expect(onFail).not.toHaveBeenCalled()
+  })
+
+  it('a map that was removed reports nothing later; a new mount builds its own map', async () => {
+    const first = renderPanel()
+    await waitFor(() => expect(ml.state.maps).toHaveLength(1))
+    const old = lastMap()
+    first.unmount()
+    old.fire('webglcontextlost')
+    old.fire('error', { error: new Error('late') })
+    expect(first.onFail).not.toHaveBeenCalled()
+    const second = renderPanel()
+    await waitFor(() => expect(ml.state.maps).toHaveLength(2))
+    expect(lastMap().removed).toBe(false)
+    expect(second.onFail).not.toHaveBeenCalled()
   })
 
   it('reports maplibre throwing as a failure, once, and throws nothing', async () => {

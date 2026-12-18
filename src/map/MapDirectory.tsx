@@ -21,6 +21,7 @@ import { OfficeCard, Status, SuitePicker, Telephone } from './OfficeCard'
 import { BASE, DEMO } from '../lib/site'
 import type { Scene } from './Overlay'
 import type { MapPins } from './useMapPins'
+import { useCarousel } from './useCarousel'
 import type { ViewBounds } from './view'
 
 interface Props {
@@ -165,6 +166,7 @@ export default function MapDirectory(props: Props) {
   const { offices, pins, active, pending, town, session } = props
   const [sort, setSort] = useState<Sort>('distance')
   const [list, setList] = useState(false)
+  const strip = useRef<HTMLDivElement>(null)
   const [expanded, setExpanded] = useState(false)
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [custom, setCustom] = useState<Position | null>(null)
@@ -341,6 +343,8 @@ export default function MapDirectory(props: Props) {
     props.onBrowse()
     setRadius(radius === value ? null : value)
   }
+  // The card in view on the phone's sideways row of offices.
+  const place = useCarousel(strip, rows.length, session)
   const intakeSwitch = props.full && active ? <div className="mx-scope mx-float" role="group" aria-label="Which offices">
     <button aria-pressed={!onlyTaking} onClick={() => setHash({ taking: false, card: [] })}>All offices <small>{eligible.length}</small></button>
     <button aria-pressed={onlyTaking} onClick={() => setHash({ taking: true, card: [] })}><Icon name="person" size={15} />Taking new patients <small>{eligible.filter(r => taking(r.office)).length}</small></button>
@@ -455,11 +459,12 @@ export default function MapDirectory(props: Props) {
             <select value={sort} aria-label="Sort by" title="Nearest uses straight-line miles" onChange={e => setSort(e.target.value as Sort)}>
               <option value="distance">Nearest first</option><option value="name">Name</option><option value="taking">Taking first</option>
             </select><Icon name="down" size={13} /></label>}
+          {active && rows.length > 1 && <small className="mx-pos" aria-hidden="true">{place + 1} of {rows.length}</small>}
           <button className="mx-mobile" onClick={() => setList(!list)}><Icon name={list ? 'map' : 'list'} size={15} />{list ? 'Map' : 'List'}</button>
         </div>
         <p className="mx-note" role="status" data-wide={middle?.wide && !capped && rows.length > 0 ? '' : undefined}>{capped && !pending ? cappedLine(offices.length, props.total)
           : middle && rows.length > 0 && <MiddleNote wide={middle.wide} onTown={chooseTown} />}</p>
-        <div className="mx-rows" key={session} onKeyDown={move} onFocus={e => {
+        <div className="mx-rows" ref={strip} key={session} onKeyDown={move} onFocus={e => {
           const id = Number((e.target as HTMLElement).closest('[data-row]')?.getAttribute('data-row'))
           if (id) setCursor(id)
         }}>
