@@ -573,7 +573,7 @@ export default function ReviewQueue() {
       .finally(() => setLoading(false))
   }
 
-  useEffect(load, [canReview]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(load, [canReview])
 
   useEffect(() => {
     if (!canReview) return

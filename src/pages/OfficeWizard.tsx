@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { api, ApiError } from '../lib/api'
 import { spellCount } from '../lib/history'
-import type { ChangeRequestPayload, InsuranceStatus, InsurancePlan, NewValue, Office, PlaceOption, SimilarOffice, ValueCount } from '../lib/types'
+import type { InsuranceStatus, InsurancePlan, NewValue, Office, PlaceOption, SimilarOffice, ValueCount } from '../lib/types'
 import { ageRangesPayload } from '../lib/types'
 import { formatRanges } from '../lib/ages'
 import { answerWord } from '../lib/columns'
@@ -550,8 +550,7 @@ export default function OfficeWizard({
        */
       // `specialties` travels as a list of names and each site carries its
       // own `address_line` (the API's `validate_specialties` and
-      // `normalized_sites`); `ChangeRequestPayload` predates the list, so the
-      // one cast sits here, where it is sent.
+      // `normalized_sites`).
       if (sites.length === 1) {
         await api.submitChangeRequest({
           change_type: 'add_office',
@@ -566,7 +565,7 @@ export default function OfficeWizard({
             ...(sites[0].address_line ? { address_line: sites[0].address_line } : {}),
             // The location's own website, only when typed.
             ...(sites[0].website ? { website: normaliseWebAddress(sites[0].website) ?? sites[0].website } : {}),
-          } as unknown as ChangeRequestPayload,
+          },
           changes_summary: `New office: ${providerName}`,
         })
       } else {
@@ -580,7 +579,7 @@ export default function OfficeWizard({
               ...(s.address_line ? { address_line: s.address_line } : {}),
               ...(s.website ? { website: normaliseWebAddress(s.website) ?? s.website } : {}),
             })),
-          } as unknown as ChangeRequestPayload,
+          },
           changes_summary: `New practice: ${providerName} — ${sites.length} locations`,
         })
       }

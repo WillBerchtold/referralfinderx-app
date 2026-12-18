@@ -1781,7 +1781,7 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
   const shortScreen = useMediaQuery('(min-width: 47.5625rem) and (max-height: 50rem)')
   const [headSlot, setHeadSlot] = useState<HTMLElement | null>(null)
   useLayoutEffect(() => {
-    // oxlint-disable-next-line react/set-state-in-effect -- the shell's title row is found once the page is in the document
+    // The shell's title row is found once the page is in the document
     setHeadSlot(pageRef.current?.closest('main')?.querySelector<HTMLElement>(':scope > .page-head') ?? null)
   }, [])
   /* Not on a phone: there the three join the form's own tool row (the "More

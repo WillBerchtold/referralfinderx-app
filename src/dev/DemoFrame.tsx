@@ -34,6 +34,12 @@ export function DemoStrip() {
   const { pathname } = useLocation()
   const back = useBackToSearch()
   const [open, setOpen] = useState(false)
+  // A new page closes the note, adjusted while rendering rather than in an effect.
+  const [openOn, setOpenOn] = useState(pathname)
+  if (openOn !== pathname) {
+    setOpenOn(pathname)
+    setOpen(false)
+  }
   const strip = useRef<HTMLDivElement>(null)
   const box = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
@@ -57,8 +63,6 @@ export function DemoStrip() {
     document.addEventListener('pointerdown', close)
     return () => document.removeEventListener('pointerdown', close)
   }, [open])
-
-  useEffect(() => { setOpen(false) }, [pathname])
 
   return <div className="demo-strip" ref={strip} role="region" aria-label="About this demo">
     <div className="demo-strip-in" ref={box} onKeyDown={e => {

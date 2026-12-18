@@ -103,7 +103,7 @@ export function buildMapStyle(theme: ThemeKey, opts: MapStyleOptions): StyleSpec
       // A crisp halo, no blur: labels read sharp at every pixel ratio.
       paint: { 'text-color': color, 'text-halo-color': back, 'text-halo-width': 1.6, 'text-halo-blur': 0 },
       layout: {
-        'text-font': typeof weight === 'string' ? [weight] : weight as unknown as string[], 'text-field': get(field), 'text-size': size,
+        'text-font': typeof weight === 'string' ? [weight] : weight, 'text-field': get(field), 'text-size': size,
         'text-padding': 5, 'text-max-width': 9, ...extra
       },
     })

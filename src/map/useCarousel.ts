@@ -15,8 +15,8 @@ function swiped() {
 
 /** The distance from one card to the next, or 0 when the cards stand in a column. */
 function step(strip: HTMLElement) {
-  const [a, b] = strip.children as unknown as HTMLElement[]
-  return a && b ? b.offsetLeft - a.offsetLeft : 0
+  const [a, b] = strip.children
+  return a instanceof HTMLElement && b instanceof HTMLElement ? b.offsetLeft - a.offsetLeft : 0
 }
 
 /**

@@ -2,7 +2,7 @@ import type {
   DirectoryEntry, DirectoryLoaders, GroupRecordData, LayerMatch, OfficeDirectoryData, OfficeNode,
   PersonRecordData, PersonRef, PlaceRecordData,
 } from '../lib/directory'
-import type { Office, OfficeFilters } from '../lib/types'
+import type { InsuranceStatus, Office, OfficeFilters } from '../lib/types'
 import {
   brindlecoveCardiologyMenomoneeFalls, brindlecoveCardiologyWaukesha, corrowmereCardiologyGroup,
   hollowmereCancerCenter,
@@ -1002,12 +1002,19 @@ function layerMatches(specialty: string): LayerMatch[] {
  * a tag or with "show unknown" off, as the server's rule does.
  */
 function treeRows(entries: DirectoryEntry[]): Office[] {
+  const status = (v: string): InsuranceStatus => (v === 'accepted' || v === 'declined' ? v : 'unknown')
   const nodes = entries.flatMap((e) => [...e.places.flatMap((p) => p.offices), ...(e.offices ?? []), ...(e.office ? [e.office] : [])])
-  return nodes.map((n) => NODE_ROWS.get(n.id) ?? ({
-    id: n.id, provider_name: n.name, specialty: n.specialty, subspecialty: '', location: n.location, region: '',
-    insurance: {}, spanish: 'unknown', new_patients: n.new_patients || 'unknown', pedi: 'unknown',
-    is_closed: n.is_closed, age_ranges: [],
-  } as unknown as Office))
+  return nodes.map((n) => {
+    const known = NODE_ROWS.get(n.id)
+    if (known) return known
+    const row: Partial<Office> = {
+      id: n.id, provider_name: n.name, specialty: n.specialty, subspecialty: '', location: n.location, region: '',
+      insurance: {}, spanish: 'unknown', new_patients: status(n.new_patients), pedi: 'unknown',
+      is_closed: n.is_closed, age_ranges: [],
+    }
+    // The fields the filters read; the rest of a full row is not needed here.
+    return row as Office
+  })
 }
 
 // ─── `DirectoryLoaders`, for mounting the panel/page directly ──────────────

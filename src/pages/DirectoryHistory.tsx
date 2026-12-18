@@ -173,7 +173,7 @@ export default function DirectoryHistory() {
       .catch(() => setError('Couldn’t load the directory history. Try again.'))
       .finally(() => setLoading(false))
   }
-  useEffect(load, [changeType, outcome, officeId, offset]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(load, [changeType, outcome, officeId, offset])
 
   const filtered = Boolean(changeType || outcome || officeId !== undefined)
   const clearFilters = () => setParams(new URLSearchParams())

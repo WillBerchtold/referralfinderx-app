@@ -173,7 +173,7 @@ export default function LogsTab() {
       .catch((e) => setError(e instanceof Error ? e.message : "Couldn't load the log. Try again."))
       .finally(() => setLoading(false))
   }
-  useEffect(load, [eventType, userId, days, offset]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(load, [eventType, userId, days, offset])
 
   const exportCsv = async () => {
     setExporting(true)

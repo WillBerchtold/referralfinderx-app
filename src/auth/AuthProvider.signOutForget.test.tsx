@@ -107,10 +107,11 @@ describe('signing out forgets recent searches', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     renderApp(true)
     await screen.findByRole('button', { name: 'Sign out' })
+    // The async form lets the sign-out's promises settle between timers, so the result does not race the machine's load.
     await act(async () => {
-      vi.advanceTimersByTime(15 * 60_000 + 2_000)
+      await vi.advanceTimersByTimeAsync(15 * 60_000 + 2_000)
     })
-    await screen.findByText('signed out')
-    await waitFor(expectForgotten, { timeout: 1500 })
+    await screen.findByText('signed out', {}, { timeout: 5000 })
+    await waitFor(expectForgotten, { timeout: 5000 })
   })
 })

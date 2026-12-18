@@ -3,6 +3,26 @@
   "plugins": ["react", "typescript", "oxc"],
   "rules": {
     "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
+    "react/exhaustive-deps": "warn",
+    "react/set-state-in-effect": "warn",
+    "react/refs": "warn",
+    "react/immutability": "warn",
+    "react/purity": "warn",
+
+    "typescript/no-explicit-any": "error",
+    "typescript/ban-ts-comment": "error",
+    "typescript/prefer-ts-expect-error": "error",
+    "typescript/no-unsafe-function-type": "error",
+    "typescript/no-wrapper-object-types": "error",
+    "typescript/no-empty-object-type": "warn",
+    "typescript/no-namespace": "error",
+    "typescript/no-require-imports": "error",
+    "typescript/no-non-null-asserted-nullish-coalescing": "error",
+    "typescript/no-confusing-non-null-assertion": "warn",
+    "typescript/no-unnecessary-type-constraint": "error",
+    "typescript/no-import-type-side-effects": "warn",
+
+    // Fast refresh in the dev server only; many files keep a small helper beside the component that uses it.
+    "react/only-export-components": "off"
   }
 }

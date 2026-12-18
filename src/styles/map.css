@@ -628,7 +628,7 @@ main:has(> .mx) > [data-notice-holder] {
 .mx.mx-page .mx-row .mx-name b { font-size: var(--fs-16); font-weight: 650; letter-spacing: -.015em; }
 .mx.mx-page .mx-row .mx-addr { display: block; font-size: var(--fs-13); }
 .mx.mx-page .mx-row .mx-line { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; }
-.mx.mx-page .mx-row .mx-line .mx-status { margin: 0; flex: 1 0 auto; }
+.mx.mx-page .mx-row .mx-line .mx-status { margin: 0; }
 .mx.mx-page .mx-row .mx-line .mx-status { flex: 1 1 auto; white-space: nowrap; }
 .mx.mx-page .mx-row .mx-line .mx-fax { margin-left: auto; }
 .mx.mx-page .mx-row .mx-fax { color: var(--sub); }

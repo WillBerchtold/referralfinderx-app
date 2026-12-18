@@ -14,7 +14,7 @@ import { TutorialContext, useTutorial } from './tutorialContext'
 
 // Re-exported (rather than updating the import) because AppearanceTab.tsx
 // imports `useTutorial` from this file, and its test mocks this path.
-// oxlint-disable-next-line react/only-export-components -- pass-through re-export; real definition lives in ./tutorialContext
+// Pass-through re-export; real definition lives in ./tutorialContext
 export { useTutorial }
 
 /**

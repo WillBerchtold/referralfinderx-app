@@ -18,4 +18,5 @@ export const supabase = {
     signOut: async () => ({ error: null }),
     onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
   },
+  // A stand-in for the few calls above, not a whole client.
 } as unknown as SupabaseClient

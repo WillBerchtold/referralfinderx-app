@@ -45,7 +45,7 @@ export const OPEN_RADIUS = 1.7
  */
 export function anchorOffsets(radius: number, side: 'left' | 'right' = 'left'): ExpressionSpecification {
   const left = ['left', [radius, 0]], right = ['right', [-radius, 0]]
-  return ['literal', [...(side === 'left' ? [...left, ...right] : [...right, ...left]), 'top', [0, radius * .85], 'bottom', [0, -radius * .85]]] as unknown as ExpressionSpecification
+  return ['literal', [...(side === 'left' ? [...left, ...right] : [...right, ...left]), 'top', [0, radius * .85], 'bottom', [0, -radius * .85]]]
 }
 
 /** The layers a click or the mouse can land on, top first. */

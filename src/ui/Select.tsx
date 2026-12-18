@@ -182,6 +182,7 @@ export default function Select({
     onChange?.({
       target: { value: next, name },
       currentTarget: { value: next, name },
+      // The fields a native select's change event gives its handler; callers read `target.value`.
     } as unknown as ChangeEvent<HTMLSelectElement>)
   }
 

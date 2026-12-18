@@ -21,7 +21,7 @@ import { createFlipGuard } from './noticeFlipGuard'
 // refresh there; this file still exports Toast/ToastProvider components plus
 // this one pass-through, which fast refresh can't cleanly separate further
 // without touching those call sites.
-// oxlint-disable-next-line react/only-export-components -- pass-through re-export; real definition lives in ./toastContext, kept here so out-of-scope pages/* importers keep working
+// Pass-through re-export; real definition lives in ./toastContext, kept here so out-of-scope pages/* importers keep working
 export { useToast } from './toastContext'
 
 /** The toast hold (`--ds-motion-toastHold`, 2600 ms). The pointer or

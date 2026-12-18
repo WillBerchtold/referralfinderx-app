@@ -37,7 +37,7 @@ import { Table, THead, TBody, TR, TH, TD, SortableTH } from '../ui/Table'
 import RfxMark from '../ui/RfxMark'
 import { HowDoILinks, type HowDoIAid } from '../components/HowDoI'
 import FiltersSection from '../components/FiltersSection'
-import { type FilterClause, type SentenceField } from '../components/FilterChips'
+import type { FilterClause, SentenceField } from '../components/FilterChips'
 import AgePicker from './search/AgePicker'
 import Glyph from './search/glyphs'
 import { BAND_RANGE, parsePatientAge, type AgeQuery, type AgeUnit } from './search/age'
@@ -214,13 +214,13 @@ function FiltersSectionTab() {
 }
 
 /** Four offices built from ROWS' own shape -- only the fields CommandPalette
- *  reads are real; the rest are cast away, since nothing here looks at them. */
+ *  reads are real; the rest are left out, since nothing here looks at them. */
 const GALLERY_OFFICES: Office[] = ROWS.map((r) => ({
   id: r.id,
   provider_name: r.name,
   specialty: r.specialty,
   location: r.town,
-}) as unknown as Office)
+}) as Office)
 
 function gallerySearch(query: string): Promise<Office[]> {
   const q = query.trim().toLowerCase()

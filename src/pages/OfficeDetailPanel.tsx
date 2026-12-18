@@ -901,6 +901,7 @@ function FaxLineNamesOffice({ name }: { name: string }) {
  * setter is a no-op and so is this).
  */
 function FaxLineSuggests({ office, changes }: { office: Office; changes: number }) {
+  // The context is typed for a plain value; this caller hands it an updater (faxLine.ts).
   const publish = useContext(FaxLineContext) as unknown as Dispatch<SetStateAction<FaxLineSay | null>>
   const before = useRef<FaxLineSay | null | undefined>(undefined)
   const words = `Suggest a change: ${office.provider_name}${office.location ? `, ${office.location}` : ''}`
@@ -1216,6 +1217,7 @@ const OfficeDetailBody = memo(function OfficeDetailBody({
   // this record is already open: the form opens now. (An office still to load
   // opens it from `load`, above.) Search clears `editOnLoad` when the form closes.
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- the setter is the parent's; a request from outside opens the form
     if (editOnLoad !== undefined && office?.id === editOnLoad && !editing) setEditing(true)
   }, [editOnLoad, office?.id, editing, setEditing])
   /** The prompt's "Go to notes" focuses the form's notes box. */
@@ -1340,7 +1342,7 @@ const OfficeDetailBody = memo(function OfficeDetailBody({
    */
   const resetCopy = (o: Office) => {
     setForm({
-      ...Object.fromEntries(STATIC_FIELDS.map((f) => [f, formStart(f, String((o as unknown as Record<string, unknown>)[f] ?? ''))])),
+      ...Object.fromEntries(STATIC_FIELDS.map((f) => [f, formStart(f, String(o[f] ?? ''))])),
       [NAME_FIELD]: o.provider_name ?? '',
     })
     setSpecNames(specialtyList(o).map((s) => s.name))
@@ -1471,6 +1473,7 @@ const OfficeDetailBody = memo(function OfficeDetailBody({
   // cleared the prop in response to load()'s own reset.
   useEffect(() => {
     if (editOnLoad !== undefined && office !== null && office.id === editOnLoad && editOnLoad === officeId) {
+      // oxlint-disable-next-line react/set-state-in-effect -- the setter is the parent's; a request from outside opens the form
       setEditing(true)
     }
   }, [editOnLoad, office, officeId, setEditing])
@@ -1779,7 +1782,7 @@ const OfficeDetailBody = memo(function OfficeDetailBody({
     for (const f of STATIC_FIELDS) {
       // Release 1 edits specialties as a list; the single text never sends.
       if (release1 && f === 'specialty') continue
-      const current = String((office as unknown as Record<string, unknown>)[f] ?? '')
+      const current = String(office[f] ?? '')
       // A town picked from the list is a change when it is not the town the office is filed
       // under (an office with no town yet gains one even when the words are the same).
       if (f === 'location' && townPick) {
@@ -1856,10 +1859,9 @@ const OfficeDetailBody = memo(function OfficeDetailBody({
     if (sentSite) payload.group_website = sentSite
     if (samePick) payload.same_group_office_id = samePick.id
     // The list travels as names with the main first, beside the single
-    // key (the API's `validate_specialties`); `ChangeRequestPayload` predates
-    // the list, so the one cast sits here, where it is sent.
+    // key (the API's `validate_specialties`).
     if (pendingChanges.some((c) => c.key === 'specialties')) {
-      ;(payload as unknown as Record<string, unknown>).specialties = [...specNames]
+      payload.specialties = [...specNames]
       payload.specialty = specNames[0] ?? ''
     }
     // A town picked from the list travels by id beside its text.
