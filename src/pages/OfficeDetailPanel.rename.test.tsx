@@ -106,7 +106,7 @@ describe('the Office name box in Suggest a change', () => {
   })
 
   for (const flag of [false, undefined]) {
-    it(`is not offered when the record says name_editable ${String(flag)} (matched, or not this clinic\'s to rename)`, async () => {
+    it(`is not offered when the record says name_editable ${String(flag)} (matched, or not this clinic's to rename)`, async () => {
       api.getOffice.mockResolvedValue({ ...office, ...(flag === undefined ? {} : { name_editable: flag }) })
       await openForm()
       expect(nameBox()).toBeNull()

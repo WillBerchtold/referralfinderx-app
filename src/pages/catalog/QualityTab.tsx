@@ -290,6 +290,7 @@ function Worklists() {
   }
 
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- reads the worklist from the server for the chosen section and page
     load(section, offset)
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- load is stable enough for this effect's purpose
   }, [section, offset])

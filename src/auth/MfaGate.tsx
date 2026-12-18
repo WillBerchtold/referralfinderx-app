@@ -142,6 +142,7 @@ function Challenge({ onVerified, onGiveUp }: { onVerified: () => Promise<void>; 
   // Enter still work -- they call the same `verify`, which `verifying` keeps
   // from running twice for the one check already in flight.
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- auto-submit: a complete code starts its check, whichever way it arrived
     if (code.length === CODE_LENGTH) void verify(code)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code])

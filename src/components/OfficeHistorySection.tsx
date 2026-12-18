@@ -155,6 +155,7 @@ export default function OfficeHistorySection({ officeId, reloadKey = 0 }: { offi
   useEffect(() => {
     if (seenReload.current === reloadKey) return
     seenReload.current = reloadKey
+    // oxlint-disable-next-line react/set-state-in-effect -- a new reload key reads the history again from the server
     if (data !== null) load(0)
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- only a new key reads again; data and load as they stand then
   }, [reloadKey])

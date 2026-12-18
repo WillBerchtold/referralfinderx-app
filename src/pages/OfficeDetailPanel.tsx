@@ -1216,6 +1216,7 @@ const OfficeDetailBody = memo(function OfficeDetailBody({
   // this record is already open: the form opens now. (An office still to load
   // opens it from `load`, above.) Search clears `editOnLoad` when the form closes.
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- the setter is the parent's; a request from outside opens the form
     if (editOnLoad !== undefined && office?.id === editOnLoad && !editing) setEditing(true)
   }, [editOnLoad, office?.id, editing, setEditing])
   /** The prompt's "Go to notes" focuses the form's notes box. */
@@ -1471,6 +1472,7 @@ const OfficeDetailBody = memo(function OfficeDetailBody({
   // cleared the prop in response to load()'s own reset.
   useEffect(() => {
     if (editOnLoad !== undefined && office !== null && office.id === editOnLoad && editOnLoad === officeId) {
+      // oxlint-disable-next-line react/set-state-in-effect -- the setter is the parent's; a request from outside opens the form
       setEditing(true)
     }
   }, [editOnLoad, office, officeId, setEditing])

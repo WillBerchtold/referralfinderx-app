@@ -163,7 +163,7 @@ class CDP {
         this.failAll(why)  // a browser that went silent this long is stuck: stop the run here, not after every poll
         rej(new Error(why))
       }, CDP_CALL_MS)
-      this.pending.set(id, (m) => { clearTimeout(limit); m.error ? rej(new Error(m.error.message)) : res(m.result) })
+      this.pending.set(id, (m) => { clearTimeout(limit); if (m.error) rej(new Error(m.error.message)); else res(m.result) })
     })
   }
   async evaluate(expression) {

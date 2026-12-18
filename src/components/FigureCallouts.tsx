@@ -280,7 +280,9 @@ export default function FigureCallouts({ figure, still, frameRatio, children }: 
      it, focus moves to the active row. */
   const fitHasFocus = useRef(false)
   const litIndex = useRef(-1)
-  litIndex.current = callouts.findIndex((callout) => callout.n === focused?.n)
+  useLayoutEffect(() => {
+    litIndex.current = callouts.findIndex((callout) => callout.n === focused?.n)
+  })
   useLayoutEffect(() => {
     if (showFit || !fitHasFocus.current) return
     fitHasFocus.current = false

@@ -160,6 +160,7 @@ export default function MfaEnrollForm({
   // (so cannot reach six digits) until the QR/secret finish loading, but the
   // effect still needs re-checking once that flips true.
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- auto-submit: a complete code starts its check, whichever way it arrived
     if (code.length === CODE_LENGTH) void verify(code)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code, ready])

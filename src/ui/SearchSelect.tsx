@@ -669,6 +669,7 @@ export default function SearchSelect({
             {shown.length === 0 && extra.length === 0 && !creatable && !pending && (
               <p className="pop-empty">
                 No matches for “{query}”.
+                {/* oxlint-disable-next-line react/refs -- `done` is only called from the action's own click, never while drawing */}
                 {emptyAction && query.trim() && emptyAction(query.trim(), () => { setQuery(''); closeList() })}
               </p>
             )}
