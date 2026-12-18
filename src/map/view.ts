@@ -1,7 +1,7 @@
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import type { Scene } from './Overlay'
 import type { OfficePoint } from '../lib/types'
-import { BADGE, zoomStep } from './placement'
+import { BADGE } from './markers'
 
 /** The map's first view: `[[west, south], [east, north]]` in degrees. */
 export type ViewBounds = [[number, number], [number, number]]
@@ -46,6 +46,21 @@ function area([[w, s], [e, n]]: ViewBounds) {
   return Math.max(e - w, 1e-6) * Math.max(y(n) - y(s), 1e-6) * 180 / Math.PI
 }
 
+/** A resize that only changes the height by less than this (a phone's address bar showing or hiding) never moves the view. */
+export function minorResize(before: { width: number; height: number }, after: { width: number; height: number }) {
+  return before.width === after.width && Math.abs(before.height - after.height) < Math.max(140, before.height * .25)
+}
+
+/** Pixels per mile at a zoom and latitude (512-pixel tiles). */
+export function pixelsPerMile(zoom: number, lat: number) {
+  return 512 * 2 ** zoom / (24901.46 * Math.cos(lat * Math.PI / 180))
+}
+
+/** A device whose main pointer is a finger. */
+export function touchFirst() {
+  return typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
+}
+
 /** Whether people would rather not see the camera move (no easing then). */
 export function stillCamera() {
   return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -85,8 +100,8 @@ export function frame(map: MapLibreMap, scene: Pick<Scene, 'origin' | 'rows' | '
   }
   const camera = map.cameraForBounds(bounds, { padding, maxZoom: street ? 17 : selected ? 13.4 : 12.75 })
   if (!camera) return
-  // Down to the zoom step the markers are laid out at, so what is drawn is what was decided.
-  const view = { center: camera.center, zoom: zoomStep(camera.zoom ?? map.getZoom()), bearing: 0 }
+  // At the true zoom that holds them: the markers are placed by the map itself at any zoom.
+  const view = { center: camera.center, zoom: camera.zoom ?? map.getZoom(), bearing: 0 }
   if (ease && !stillCamera()) map.easeTo({ ...view, duration: 450 })
   else map.jumpTo(view)
 }

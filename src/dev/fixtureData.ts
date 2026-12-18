@@ -13,6 +13,7 @@ import { STATE_FIPS, placeById, plain } from '../map/placeIndex'
 import sampleData from './sampleData/offices.json'
 import samplePlaces from './sampleData/places.json'
 import moreTowns from './sampleData/more-towns.json'
+import moreOfficesUrl from './sampleData/more-offices.json?url'
 
 /**
  * Static data behind `/ui-shell` (see ShellFixture.tsx). Everything here is
@@ -1098,10 +1099,25 @@ function moreStandIns(): Office[] {
   return moreOn && !moreDone ? standIns : []
 }
 
+/**
+ * The later cities' offices (about 1 MB). A built app fetches them as a plain
+ * JSON file, cached with the other built files, and parsed as data rather than
+ * compiled as code; development and tests read the module.
+ */
+function readMoreOffices(): Promise<{ offices: unknown[] }> {
+  if (import.meta.env.PROD) {
+    return fetch(moreOfficesUrl).then((r) => {
+      if (!r.ok) throw new Error(`the sample offices did not load (${r.status})`)
+      return r.json() as Promise<{ offices: unknown[] }>
+    })
+  }
+  return import('./sampleData/more-offices.json').then((m) => m.default)
+}
+
 /** Loads the later cities' offices once; they join `offices` (ids from 10,000), with their streets and points. */
 export function loadMoreSample(): Promise<void> {
   if (!moreOn) return Promise.resolve()
-  moreLoad ??= import('./sampleData/more-offices.json').then(({ default: more }) => {
+  moreLoad ??= readMoreOffices().then((more) => {
     const before = nextOfficeId
     const rows = (more.offices as SampleRow[]).map((s) => {
       const t = MORE_TOWNS.find((m) => m.town === s.town && m.state === s.state)!
@@ -1112,6 +1128,10 @@ export function loadMoreSample(): Promise<void> {
     nextOfficeId = before
     offices.push(...rows)
     moreDone = true
+  }, (err: unknown) => {
+    // A failed read is tried again by the next search that needs it.
+    moreLoad = null
+    throw err
   })
   return moreLoad
 }

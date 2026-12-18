@@ -21,7 +21,10 @@ describe('buildMapStyle', () => {
     expect((style.sources[BASEMAP_SOURCE] as { url: string }).url).toBe('pmtiles://https://app.example/map/sample.pmtiles')
     expect(style.glyphs).toBe('https://app.example/map/glyphs/{fontstack}/{range}.pbf')
     expect(style.sprite).toBeUndefined()
-    const fonts = style.layers.flatMap((l) => ('layout' in l && l.layout && 'text-font' in l.layout ? (l.layout['text-font'] as string[]) : []))
+    // Every face named anywhere in a layer's text-font, plain or chosen by an expression.
+    const fonts = style.layers.flatMap((l) => ('layout' in l && l.layout && 'text-font' in l.layout
+      ? JSON.stringify(l.layout['text-font']).match(/Familjen[^"]*/g) ?? [] : []))
+    expect(fonts.length).toBeGreaterThan(10)
     for (const f of fonts) expect(MAP_FONT_STACKS).toContain(f)
   })
 
@@ -34,7 +37,6 @@ describe('buildMapStyle', () => {
     const ids = layers.map(l => l.id)
     expect(ids.indexOf('express-case')).toBeLessThan(ids.indexOf('grid'))
     expect(layers.find(l => l.id === 'footprint')).toMatchObject({ minzoom: 15 })
-    expect(layers.some(l => l.type === 'circle')).toBe(false)
   })
 
   it('draws a searched place\'s border under every label, from an empty source the overlay fills', () => {
@@ -69,11 +71,26 @@ describe('buildMapStyle', () => {
     expect(land).toMatchObject({ type: 'fill', 'source-layer': 'earth', paint: { 'fill-opacity': 0 } })
   })
 
-  it('ends with an invisible layer of room for the offices, placed first, so the base map\'s names give way to them', () => {
-    const style = buildMapStyle('light', { tilesUrl: '/t.pmtiles', glyphsBase: 'https://example.test/map/glyphs' })
-    const room = style.layers.at(-1)!
-    expect(room).toMatchObject({ id: 'room', type: 'symbol', source: 'room', paint: { 'icon-opacity': 0 } })
-    expect((room as { layout: Record<string, unknown> }).layout['icon-allow-overlap']).toBe(true)
-    expect(style.sources.room).toEqual({ type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
+  it('ends with the offices, placed first, so the base map\'s names give way to them; the rings sit under every label', () => {
+    const { layers, sources } = buildMapStyle('light', OPTS)
+    const ids = layers.map(l => l.id)
+    expect(ids.at(-1)).toBe('office-selected')
+    expect(ids.indexOf('origin-room')).toBeLessThan(ids.indexOf('office-badge'))
+    expect(ids.indexOf('origin-room')).toBeGreaterThan(ids.indexOf('office-name'))
+    expect(ids.indexOf('office-badge')).toBeGreaterThan(ids.indexOf('town'))
+    expect(ids.indexOf('ring-picked')).toBeLessThan(layers.findIndex(l => l.type === 'symbol'))
+    expect(sources.crowd).toMatchObject({ type: 'geojson', cluster: true })
+    expect(sources.offices).toMatchObject({ type: 'geojson' })
+    expect(ids).not.toContain('room')
+  })
+
+  it('labels the states and the big cities when zoomed out, ranked by size, in crisp regular and medium weights', () => {
+    const layers = buildMapStyle('light', OPTS).layers as { id: string; minzoom?: number; maxzoom?: number; layout?: Record<string, unknown>; paint?: Record<string, unknown> }[]
+    const state = layers.find(l => l.id === 'state')!
+    expect(state).toMatchObject({ minzoom: 3, maxzoom: 7, 'source-layer': 'places' })
+    expect(layers.find(l => l.id === 'city')).toMatchObject({ minzoom: 3, maxzoom: 7 })
+    expect(JSON.stringify(layers.find(l => l.id === 'city')!.layout!['text-font'])).toContain('population_rank')
+    expect(layers.find(l => l.id === 'street')!.layout!['text-font']).toEqual(['Familjen Grotesk Regular'])
+    for (const l of layers.filter(l => l.paint && 'text-halo-blur' in l.paint)) expect(l.paint!['text-halo-blur']).toBe(0)
   })
 })

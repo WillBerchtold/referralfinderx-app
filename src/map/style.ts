@@ -1,6 +1,6 @@
 import type { ExpressionSpecification, FilterSpecification, LayerSpecification, LineLayerSpecification, StyleSpecification, SymbolLayerSpecification } from 'maplibre-gl'
 import { OUTLINE_SOURCE, OUTSIDE } from './outlines'
-import { ROOM_LAYER, ROOM_SOURCE } from './room'
+import { markerLayers, markerSources, ringLayers, type Ink } from './markers'
 import type { ThemeKey } from '../lib/themes'
 
 export const MAP_FONT_STACKS = ['Familjen Grotesk Regular', 'Familjen Grotesk Medium'] as const
@@ -29,6 +29,12 @@ export function buildMapStyle(theme: ThemeKey, opts: MapStyleOptions): StyleSpec
   const land = ink('#efede6', '#1c283c'), sea = ink('#93cfec', '#08182e'),
     shore = ink('#77b9da', '#32638b'), park = ink('#a9dbb6', '#205043'),
     label = ink('#434d5d', '#d4dfef'), halo = ink('#faf9f5', '#152031')
+  const [regular, medium] = MAP_FONT_STACKS
+  const marks: Ink = {
+    pin: ink('#11763c', '#77c86d'), strong: ink('#0c6231', '#8bd77f'), on: ink('#f5fff7', '#0d1b10'),
+    tint: ink('#dcf1e2', '#1d3522'), label: ink('#1f2a37', '#eef3fa'), halo: ink('#ffffff', '#152031'),
+    ring: ink('#ffffff', '#101a29'), dim: ink('#faf9f5', '#000000'), regular, medium,
+  }
   const layers: LayerSpecification[] = [{ id: 'paper', type: 'background', paint: { 'background-color': land } }]
   function fill(id: string, src: string, filter: FilterSpecification, minzoom: number, color: string, opacity: Size = 1) {
     layers.push({
@@ -89,14 +95,15 @@ export function buildMapStyle(theme: ThemeKey, opts: MapStyleOptions): StyleSpec
   }
 
   function text(id: string, src: string, filter: ExpressionSpecification, minzoom: number,
-    size: Size, color: string, extra: SymbolLayerSpecification['layout'] = {}, maxzoom = 24, back = halo) {
+    size: Size, color: string, extra: SymbolLayerSpecification['layout'] = {}, maxzoom = 24, back = halo, weight: string | ExpressionSpecification = regular) {
     const field = id === 'address' ? 'addr_housenumber' : id === 'interstate' ? 'shield_text' : 'name'
     layers.push({
       id, type: 'symbol', source: BASEMAP_SOURCE, 'source-layer': src, minzoom, maxzoom,
       filter: ['all', filter, ['has', field]],
-      paint: { 'text-color': color, 'text-halo-color': back, 'text-halo-width': 1.4, 'text-halo-blur': .5 },
+      // A crisp halo, no blur: labels read sharp at every pixel ratio.
+      paint: { 'text-color': color, 'text-halo-color': back, 'text-halo-width': 1.6, 'text-halo-blur': 0 },
       layout: {
-        'text-font': [MAP_FONT_STACKS[1]], 'text-field': get(field), 'text-size': size,
+        'text-font': typeof weight === 'string' ? [weight] : weight as unknown as string[], 'text-field': get(field), 'text-size': size,
         'text-padding': 5, 'text-max-width': 9, ...extra
       },
     })
@@ -114,26 +121,36 @@ export function buildMapStyle(theme: ThemeKey, opts: MapStyleOptions): StyleSpec
     { id: 'outline', type: 'line', source: OUTLINE_SOURCE, filter: inside, layout: { 'line-join': 'round' },
       paint: { 'line-color': border, 'line-width': 1.5 } },
   )
+  // The starting point's rings and the line to the open office, under every label.
+  layers.push(...ringLayers(marks))
+  const rank = ['coalesce', get('population_rank'), 0] as ExpressionSpecification
+  // Major places in the medium weight, the rest regular.
+  const placeWeight = (major: number): ExpressionSpecification => ['case', ['>=', rank, major], ['literal', [medium]], ['literal', [regular]]]
   text('address', 'buildings', kind('address'), 17.5, 11, ink('#73716a', '#acbaca'))
   text('street', 'roads', kind('minor_road'), 14.25, at(14, 10, 16, 13, 19, 16), label, { 'symbol-placement': 'line', 'symbol-spacing': 285 })
-  text('avenues', 'roads', kind('major_road'), 12.45, at(12, 10, 14, 12, 17, 15), label, { 'symbol-placement': 'line', 'symbol-spacing': 395 })
+  text('avenues', 'roads', kind('major_road'), 12.45, at(12, 10, 14, 12, 17, 15), label, { 'symbol-placement': 'line', 'symbol-spacing': 395 }, 24, halo, medium)
   text('campus', 'pois', kind('college', 'university', 'hospital'), 13.2, at(13, 12, 16, 14), ink('#816462', '#edbda8'))
   text('green-label', 'pois', kind('park', 'cemetery', 'zoo'), 13.6, 12, ink('#397651', '#84cca4'), {}, 24, ink('#e1f2dc', '#15372e'))
   text('inlet', 'water', geom('Point'), 10, 13, ink('#1c5876', '#6099be'), { 'text-letter-spacing': .08 }, 24, sea)
-  text('hood', 'places', kind('neighbourhood', 'macrohood'), 11.8, at(12, 10, 15, 13), ink('#8a8986', '#8796ad'),
+  text('hood', 'places', kind('neighbourhood', 'macrohood'), 11.8, at(12, 10, 15, 13), ink('#77766f', '#8796ad'),
     { 'text-letter-spacing': .12, 'text-transform': 'uppercase', 'text-max-width': 12, 'text-padding': 20 }, 16)
-  // Place names sit under the markers, quieter than the offices' names.
+  // The whole country: states, spaced capitals in a quiet ink, and the big cities, ranked by population.
+  text('state', 'places', kind('region'), 3, at(3, 10, 6, 13), ink('#6f6c80', '#9aa6c4'),
+    { 'text-letter-spacing': .14, 'text-transform': 'uppercase', 'text-max-width': 7, 'text-padding': 8, 'symbol-sort-key': get('sort_key') }, 7)
+  text('city', 'places', ['all', kind('locality'), ['>=', rank, ['-', 16, ['zoom']]]], 3,
+    ['interpolate', ['linear'], ['zoom'], 3, ['step', rank, 11, 13, 13], 6.9, ['step', rank, 12, 11, 13.5, 13, 15]], label,
+    { 'text-padding': 6, 'symbol-sort-key': get('sort_key') }, 7, halo, placeWeight(12))
+  // Place names sit under the markers, quieter than the offices' names, larger towns first.
   text('town', 'places', ['all', kind('locality'), ['<=', get('min_zoom'), 10]], 7,
-    at(8, 11, 11, 14, 13, 16), ink('rgba(67,77,93,.78)', 'rgba(212,223,239,.78)'), { 'text-padding': 18, 'symbol-sort-key': get('sort_key') }, 14.5)
+    ['interpolate', ['linear'], ['zoom'], 7, ['step', rank, 10.5, 10, 12.5], 11, ['step', rank, 13, 10, 15], 13, ['step', rank, 15, 10, 17]],
+    ink('#4b5464', '#c9d4e6'), { 'text-padding': 18, 'symbol-sort-key': get('sort_key') }, 14.5, halo, placeWeight(10))
   text('interstate', 'roads', ['all', kind('highway'), ['==', get('network'), 'US:I']], 8, 10.5, '#fff',
     {
       'symbol-placement': 'line', 'text-rotation-alignment': 'viewport', 'symbol-spacing': 410,
       'text-padding': 14
-    }, 16, '#42618d')
-  // On top, so placed first: the base map's names give way to the offices' (room.ts).
-  layers.push({ id: ROOM_LAYER, type: 'symbol', source: ROOM_SOURCE, layout: {
-    'icon-image': get('box'), 'icon-offset': get('offset') as unknown as [number, number], 'icon-allow-overlap': true, 'icon-padding': 2,
-  }, paint: { 'icon-opacity': 0 } })
+    }, 16, '#42618d', medium)
+  // On top, so placed first: the base map's names give way to the offices and their names (markers.ts).
+  layers.push(...markerLayers(marks))
 
   return {
     version: 8,
@@ -143,7 +160,7 @@ export function buildMapStyle(theme: ThemeKey, opts: MapStyleOptions): StyleSpec
       [BASEMAP_SOURCE]: { type: 'vector', url: pmtilesUrl(opts.tilesUrl, new URL(opts.glyphsBase).origin) },
       // Not simplified: a hole simplified away leaves a sliver across the dimmed world.
       [OUTLINE_SOURCE]: { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, tolerance: 0 },
-      [ROOM_SOURCE]: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+      ...markerSources(),
     },
     layers,
   }

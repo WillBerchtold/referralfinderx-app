@@ -1,0 +1,3 @@
+# Findings that were looked at and are not secrets, one a line (commit:file:rule:line).
+# The test names a map file (MAP_KEY is the stored file's name, not a key).
+71079f973efa88f561a9441178cf4896ba5a6a95:deploy/cloudflare/handler.node-test.mjs:generic-api-key:257

@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import type { ThemeKey } from '../lib/themes'
 import type { OfficePoint } from '../lib/types'
-import { type ViewBounds, boundsOf, openingView, rememberView, rememberedView } from './view'
+import { type ViewBounds, boundsOf, openingView, rememberView, rememberedView, touchFirst } from './view'
 import { loadMapEngine } from './engine'
 import { BASEMAP_SOURCE, buildMapStyle } from './style'
 import { RETRY_AFTER_MS, createTileHealth, isTileEvent, tileOf } from './tileHealth'
@@ -90,9 +90,11 @@ export default function MapPanel(props: MapPanelProps) {
         maxZoom: 18,
         // The world goes round, so Alaska can stand in the middle of the map.
         renderWorldCopies: true,
-        // In a frame on another page (the demo, ?embed=1), one wheel or one
-        // finger scrolls that page; zooming takes Ctrl or two fingers.
-        cooperativeGestures: EMBED,
+        // In a frame on another page (the demo, ?embed=1), a wheel scrolls
+        // that page and zooming takes Ctrl. On a touch screen one finger
+        // moves the map, as people expect of a map; the page still scrolls
+        // from anywhere outside it.
+        cooperativeGestures: EMBED && !touchFirst(),
       })
       shownTheme.current = now.theme
       fitted.current = first ? now.fitKey : ''

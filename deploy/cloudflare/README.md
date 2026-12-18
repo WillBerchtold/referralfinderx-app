@@ -64,8 +64,19 @@ link to any other page of the demo opens in the whole window.
 - `MAP_KEY`: the one object in the bucket the site gives out.
 
 The map file is cached for a week (`Cache-Control: public, max-age=604800`)
-and answers with its ETag, so a browser checks it cheaply. The site's
-hashed files under `/assets/` are cached for good.
+and answers with its ETag, so a browser checks it cheaply. It is also served
+at its object's own name, `/map/<MAP_KEY>` (for example
+`/map/us50-20261216.pmtiles`), cached for good
+(`public, max-age=31536000, immutable`): point `VITE_MAP_TILES_URL` there to
+let browsers keep it without checking. The site's hashed files under
+`/assets/` are cached for good.
+
+Each byte range the map reads is kept in Cloudflare's edge cache
+(`caches.default`), keyed by the object and the range, along with the
+object's size and ETag; the next reader near the same data center gets it
+without a trip to the bucket. Answers say `X-Map-Cache: hit` or `miss`.
+Ranges over 8 MB and the whole file are always read from the bucket. A new
+map is a new object, so nothing kept goes stale.
 
 ## Tests
 

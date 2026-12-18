@@ -1,13 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Session } from '@supabase/supabase-js'
-import { BrowserRouter, MemoryRouter, Navigate, Route, Routes, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
-import { SAMPLE_OPENING, initialRoute } from './sampleOpening'
-import { DemoStrip, EmbedOnlyMap, EmbedTheme, ROUTER_BASE } from './DemoFrame'
-import { AuthContext, type AuthState } from '../auth/authContext'
-import { api, directoryApiLoaders } from '../lib/api'
-import { supabase } from '../lib/supabase'
-import { ticketsApi } from '../lib/ticketsApi'
-import { teamsApi } from '../lib/teamsApi'
+import { MemoryRouter, Route, Routes, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
+import { initialRoute } from './sampleOpening'
+import { AuthContext } from '../auth/authContext'
+import { directoryApiLoaders } from '../lib/api'
+import { fixtureAuthState, installFixtureApi } from './fixtureInstall'
 import { NotificationsProvider } from '../lib/NotificationsProvider'
 import { ROLE_LABEL, ROLE_ORDER } from '../lib/roles'
 import type { Role } from '../lib/types'
@@ -33,13 +29,10 @@ import TicketsPage from '../pages/tickets/TicketsPage'
 import CatalogAdmin from '../pages/catalog/CatalogAdmin'
 import MasterSettings from '../pages/master/MasterSettings'
 import MasterDashboard from '../pages/master/MasterDashboard'
-import type { OfficeFilters, UiPrefs } from '../lib/types'
-import { fixtureApi, setFixtureTicketRole, shellProfile, teamsFixtureApi, ticketsFixtureApi } from './fixtureApi'
-import { enableMoreSample, fixtureProfile, fixtureTicketNotifications, setFixtureTeamRole } from './fixtureData'
-import { directoryFixtureApi } from './directoryFixture'
-import { insuranceListFixtureApi, insuranceListPlansRead } from './insuranceListFixture'
-import { COMPACT_FIXTURE_STATES, compactActiveState, compactGetOffice, compactListOffices, setCompactFixtureState, type CompactFixtureState } from './compactResultsFixture'
-import { wrapFixtureReads } from './fixtureReads'
+import type { UiPrefs } from '../lib/types'
+import { setFixtureTicketRole, shellProfile } from './fixtureApi'
+import { fixtureProfile, fixtureTicketNotifications, setFixtureTeamRole } from './fixtureData'
+import { COMPACT_FIXTURE_STATES, setCompactFixtureState, type CompactFixtureState } from './compactResultsFixture'
 import { applyChangeRequestFromQuery, useChangeRequestDriver } from './changeRequestFixture'
 
 /**
@@ -48,114 +41,6 @@ import { applyChangeRequestFromQuery, useChangeRequestDriver } from './changeReq
  * in App.tsx. Read App.tsx's `/ui-check` branch first; this follows the same
  * pattern one level deeper, with real pages instead of a component gallery.
  */
-
-/**
- * The directory fixture answers the two list routes with a bare list, the
- * way the server's body reads; the real `api` methods also read the routes' count headers and hand back a page. These
- * two wrap the fixture's lists into that page shape, and are assigned after
- * `directoryFixtureApi` so they win -- the record reads need no wrapping.
- */
-const directoryFixturePages = {
-  directorySearch: async (filters: OfficeFilters = {}) => {
-    // The whole office query: a `?fixture=` state applies its office
-    // filters; the plain fixture reads only specialty and name.
-    const all = await directoryFixtureApi.directorySearch(filters)
-    // Paged as the route pages (by entry), so By group's page and
-    // Pagination behave here as they do live.
-    const offset = filters.offset ?? 0
-    const rows = filters.limit ? all.slice(offset, offset + filters.limit) : all.slice(offset)
-    return { rows, total: all.length, siteTotal: all.reduce((n, e) => n + e.office_matches, 0) }
-  },
-  directoryLayerMatches: async (filters: OfficeFilters = {}) => {
-    const rows = await directoryFixtureApi.directoryLayerMatches({ specialty: filters.specialty })
-    return { rows, total: rows.length }
-  },
-  /* `GET /offices` rows carry their group's name (`group_name`).
-     The fixture's offices take it from the directory tree for the same
-     search, as the server reads it from the office's own group; an office
-     the tree does not reach has no key, so its card shows no line. */
-  listOffices: async (filters: OfficeFilters = {}) => {
-    const [page, tree] = await Promise.all([
-      // A `?fixture=` state serves its own every-office rows; with no state
-      // the rows come from the shell fixture.
-      compactActiveState() ? compactListOffices(filters) : fixtureApi.listOffices!(filters),
-      directoryFixtureApi.directorySearch(filters),
-    ])
-    const groupOf = new Map<number, string | null>()
-    for (const e of tree) {
-      if (e.kind === 'office') {
-        if (e.office) groupOf.set(e.office.id, null)
-        continue
-      }
-      const name = e.group?.name ?? null
-      for (const p of e.places) for (const o of p.offices) groupOf.set(o.id, name)
-      for (const o of e.offices ?? []) groupOf.set(o.id, name)
-    }
-    return { ...page, rows: page.rows.map((o) => (groupOf.has(o.id) ? { ...o, group_name: groupOf.get(o.id) ?? null } : o)) }
-  },
-  /* While a `?fixture=` state is active, full details come from the
-     state's own every-office rows; with no state `getOffice` answers from
-     the shell fixture. */
-  getOffice: async (id: number) => (compactActiveState() ? compactGetOffice(id) : fixtureApi.getOffice!(id)),
-}
-
-/**
- * Swaps every method fixtureApi (and the directory fixture) implements onto
- * the real `api` singleton, so the first fetch any mounted page makes already
- * hits fixture data rather than a network call that could only fail with no
- * backend running.
- *
- * Run from inside the component, not at module scope, and guarded so it only
- * ever runs once. App.tsx imports this module unconditionally (the same
- * tree-shaking pattern it uses for UiGallery), and that import must never by
- * itself touch the real `api` object -- only actually rendering ShellFixture
- * should.
- */
-let installed = false
-function installFixtureApi() {
-  if (installed) return
-  Object.assign(api, fixtureApi, directoryFixtureApi, directoryFixturePages)
-  // The Insurance tab's own reads and writes; `?sli=1` adds its insurers to the plan list.
-  Object.assign(api, insuranceListFixtureApi, { listInsurancePlans: insuranceListPlansRead(fixtureApi.listInsurancePlans!) })
-  // The multi-name request (`names`) answers from the main fixture; the single text stays as above.
-  api.requestAddition = (body) => ('names' in body ? fixtureApi.requestAddition! : insuranceListFixtureApi.requestAddition!)(body)
-  // Settings › Account › Password checks the current password and sets the new one through the
-  // sign-in service; here both answer in the page, so the fixture never calls a real host.
-  supabase.auth.signInWithPassword = (async () => ({ data: { user: null, session: null }, error: null })) as unknown as typeof supabase.auth.signInWithPassword
-  supabase.auth.updateUser = (async () => ({ data: { user: null }, error: null })) as unknown as typeof supabase.auth.updateUser
-  // The Tickets page, a ticket, Ask or report and the bell
-  // read these two seams.
-  Object.assign(ticketsApi, ticketsFixtureApi)
-  Object.assign(teamsApi, teamsFixtureApi)
-  // `?reads=slow|fail|ok` (stress pass only; a no-op without the query)
-  wrapFixtureReads(api, Object.keys({ ...fixtureApi, ...directoryFixtureApi, ...directoryFixturePages }))
-  wrapFixtureReads(api, Object.keys(insuranceListFixtureApi))
-  wrapFixtureReads(ticketsApi, Object.keys(ticketsFixtureApi))
-  wrapFixtureReads(teamsApi, Object.keys(teamsFixtureApi))
-  installed = true
-}
-
-/**
- * Nothing downstream reads `session` directly -- every gate that does
- * (App.tsx's `Gate`) is skipped here entirely, since this route mounts the
- * shell straight past sign-in. The cast satisfies the type for the handful of
- * places that pass it through without reading it.
- */
-const fixtureAuthState: AuthState = {
-  // A signed-in email, so Settings › Account › Password can be tried here (AccountTab reads it).
-  session: { user: { id: 'fx-shell-user', email: 'fixture.user@example.com' } } as Session,
-  profile: fixtureProfile,
-  loading: false,
-  unprovisioned: false,
-  passwordRecovery: false,
-  clearPasswordRecovery: () => {},
-  setupLinkError: null,
-  aal: { current: 'aal2', next: 'aal2' },
-  refreshAal: async () => {},
-  signOut: async () => {},
-  refreshProfile: async () => {},
-}
-
 /**
  * Where the harness handle can sit clear of both the frame and a standing
  * notice: the bottom of Toast.tsx's docked band (`[data-notice-dock]`) while
@@ -566,67 +451,6 @@ export default function ShellFixture() {
         {notice === 'release' && (
           <ReleaseNotice enabled own="/assets/index-fixture.js" fetchImpl={newerPage} reload={noReload} reloaded />
         )}
-      </NotificationsProvider>
-    </AuthContext.Provider>
-  )
-}
-
-/**
- * The map page's opening: arriving with no search opens on the sample town.
- * Only on arrival: a search cleared here stays cleared, with the map where it
- * was and the cursor still in the box.
- */
-export function DemoOpening() {
-  const { search, hash } = useLocation()
-  const empty = !search && !hash
-  const [arriving, setArriving] = useState(true)
-  if (arriving && !empty) setArriving(false)
-  if (arriving && empty) return <Navigate to={SAMPLE_OPENING} replace />
-  // Without WebGL the plain directory opens instead of the map, under the same strip.
-  return <Search full />
-}
-
-/**
- * The public demo (`npm run build:demo`): the sample app at real addresses.
- * `/` is the map page alone, filling the window; every other page opens in
- * the app's own frame, as a signed-in Master sees it. Nothing leaves the
- * browser: the sample answers every read and keeps every change in this tab.
- * No fixture controls.
- */
-export function DemoApp() {
-  installFixtureApi()
-  // The demo has every state: the later cities' towns now, their offices after the first map draws.
-  enableMoreSample()
-  setFixtureTicketRole(fixtureProfile.role)
-  const teams = setFixtureTeamRole(fixtureProfile.role)
-  const profile = shellProfile({ ...fixtureProfile, teams })
-  return (
-    <AuthContext.Provider value={{ ...fixtureAuthState, profile }}>
-      <NotificationsProvider>
-        <BrowserRouter basename={ROUTER_BASE}>
-          <DemoStrip />
-          <EmbedOnlyMap />
-          <EmbedTheme />
-          <Routes>
-            <Route path="/" element={<DemoOpening />} />
-            <Route element={<AppShell />}>
-              <Route path="/requests" element={<ReviewQueue />} />
-              <Route path="/history" element={<DirectoryHistory />} />
-              <Route path="/settings" element={<Settings />} />
-              <Route path="/docs" element={<Docs />} />
-              <Route path="/docs/:id" element={<DocsReader />} />
-              <Route path="/offices/:id" element={<OfficeDetail />} />
-              <Route path="/tickets" element={<TicketsPage />} />
-              <Route path="/tickets/:id" element={<TicketsPage />} />
-              <Route path="/directory/:kind/:id" element={<DirectoryRecordPage loaders={directoryApiLoaders} />} />
-              <Route path="/catalog" element={<CatalogAdmin />} />
-              <Route path="/master" element={<MasterSettings />} />
-              <Route path="/master-dashboard" element={<MasterDashboard />} />
-              <Route path="*" element={<NotFound />} />
-            </Route>
-          </Routes>
-        </BrowserRouter>
-        <UiPrefsMirror />
       </NotificationsProvider>
     </AuthContext.Provider>
   )

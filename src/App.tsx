@@ -49,13 +49,6 @@ import MasterDashboard from './pages/master/MasterDashboard'
 const UiGallery = import.meta.env.DEV ? lazy(() => import('./pages/UiGallery')) : null
 const ShellFixture = import.meta.env.DEV ? lazy(() => import('./dev/ShellFixture')) : null
 const SignInFixture = import.meta.env.DEV ? lazy(() => import('./dev/SignInFixture')) : null
-/**
- * The public demo (`npm run build:demo`, Vite's `demo` mode): the sample app
- * at real addresses, with no sign-in. The same literal check: in any other
- * build the mode is not `demo`, so the import and the sample data it pulls
- * in are left out (scripts/check-no-sample.mjs proves it on `dist/`).
- */
-const DemoApp = import.meta.env.MODE === 'demo' ? lazy(() => import('./dev/ShellFixture').then((m) => ({ default: m.DemoApp }))) : null
 
 
 /**
@@ -212,16 +205,6 @@ export default function App() {
 }
 
 function AppRoutes() {
-  if (import.meta.env.MODE === 'demo' && DemoApp) {
-    return (
-      <SettingsProvider>
-        <IconSprite />
-        <ToastProvider>
-          <Suspense fallback={<BootScreen />}><DemoApp /></Suspense>
-        </ToastProvider>
-      </SettingsProvider>
-    )
-  }
   // The component gallery, dev builds only. Served outside the sign-in gate
   // and the shell so a browser with no session -- scripts/ui-check.mjs, or a
   // fresh profile -- can reach it: it is a test surface, and the primitives

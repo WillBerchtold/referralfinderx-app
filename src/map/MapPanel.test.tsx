@@ -99,7 +99,9 @@ function renderPanel(over: Record<string, unknown> = {}) {
 
 const lastMap = () => ml.state.maps[ml.state.maps.length - 1]
 const allFonts = (style: StyleSpecification) =>
-  style.layers.flatMap((l) => ('layout' in l && l.layout && 'text-font' in l.layout ? (l.layout['text-font'] as string[]) : []))
+  // Every face a layer names, plain or chosen by an expression (larger places in the medium weight).
+  style.layers.flatMap((l) => ('layout' in l && l.layout && 'text-font' in l.layout
+    ? JSON.stringify(l.layout['text-font']).match(/Familjen[^"]*/g) ?? [] : []))
 
 beforeEach(() => {
   resetMapEngineForTests()

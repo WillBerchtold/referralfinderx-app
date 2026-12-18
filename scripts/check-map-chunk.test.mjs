@@ -66,4 +66,15 @@ describe('checkMapChunks', () => {
     const r = checkMapChunks(dist())
     expect(r.failures.join('\n')).toMatch(/no chunk holds maplibre-gl/)
   })
+
+  it('in a demo build, fails when any built file holds the Supabase client, and lists what loads first', () => {
+    const lazy = { 'maplibre-CCC.js': `const a="${MAP_MARKERS['maplibre-gl']}"`, 'pmtiles-DDD.js': `throw Error("${MAP_MARKERS.pmtiles}")` }
+    const clean = checkMapChunks(dist({ lazy }), { demo: true })
+    expect(clean.failures).toEqual([])
+    expect(clean.firstLoad.map((f) => f.file).sort()).toEqual(['assets/index-AAA.js', 'assets/shared-BBB.js'])
+    expect(clean.firstLoad.every((f) => f.gzip > 0)).toBe(true)
+    const stray = checkMapChunks(dist({ lazy: { ...lazy, 'later-GGG.js': 'class GoTrueClient{}' } }), { demo: true })
+    expect(stray.failures).toEqual([expect.stringMatching(/demo build holds the Supabase client in assets\/later-GGG\.js/)])
+    expect(checkMapChunks(dist({ lazy: { ...lazy, 'later-GGG.js': 'class GoTrueClient{}' } })).failures).toEqual([])
+  })
 })

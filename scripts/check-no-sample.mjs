@@ -19,7 +19,10 @@ const here = dirname(fileURLToPath(import.meta.url))
 export function sampleMarkers(root = join(here, '..')) {
   const data = JSON.parse(readFileSync(join(root, 'src/dev/sampleData/offices.json'), 'utf8'))
   const names = data.offices.slice(0, 5).map((o) => o.name)
-  return [...names, data._about, 'fx-shell-user', 'fixture.user@example.com']
+  // The later cities' offices, which the demo fetches as a file of their own.
+  const more = JSON.parse(readFileSync(join(root, 'src/dev/sampleData/more-offices.json'), 'utf8'))
+  const moreNames = more.offices.slice(0, 2).map((o) => o.name)
+  return [...names, ...moreNames, data._about, 'fx-shell-user', 'fixture.user@example.com']
 }
 
 function* files(dir) {

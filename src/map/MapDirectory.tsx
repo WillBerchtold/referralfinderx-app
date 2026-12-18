@@ -66,9 +66,9 @@ function Brand({ theme }: { theme: ThemeKey }) {
   const { update } = useSettings()
   return <div className="mx-brand">
     {DEMO && BASE
-      ? <a className="home" href="/"><RfxMark size={30} /><span className="word">{APP_NAME}</span></a>
-      : <><RfxMark size={30} /><span className="word">{APP_NAME}</span></>}
-    <button className="icon" aria-label={theme === 'dark' ? 'Light mode' : 'Dark mode'} title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
+      ? <a className="mx-brand-link" href="/"><RfxMark size={30} /><span className="mx-word">{APP_NAME}</span></a>
+      : <><RfxMark size={30} /><span className="mx-word">{APP_NAME}</span></>}
+    <button className="mx-icon" aria-label={theme === 'dark' ? 'Light mode' : 'Dark mode'} title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
       onClick={() => update({ appearance: theme === 'dark' ? 'light' : 'dark' })}><Icon name={theme === 'dark' ? 'sun' : 'moon'} /></button>
   </div>
 }
@@ -117,44 +117,44 @@ function Result({ row, hot, town, hover, open, current, mapped, badged, full }: 
   const { office, distance } = row
   const letter = badged ? row.letter : ''
   const address = street(row).split(', ' + office.location)[0].replace(', Suite ', ' · Ste ')
-  if (full) return <div className={'row' + (hot ? ' hot' : '')} data-row={office.id}
+  if (full) return <div className={'mx-row' + (hot ? ' mx-hot' : '')} data-row={office.id}
     onMouseEnter={() => hover(office.id)} onMouseLeave={() => hover(null)}
     onFocus={() => hover(office.id)} onBlur={() => hover(null)}>
-    <span className={'letter' + (letter ? '' : row.point ? ' dot' : ' none')} aria-hidden="true">{letter}</span>
-    <div className="detail">
-      <div className="name">
+    <span className={'mx-letter' + (letter ? '' : row.point ? ' mx-dot' : ' mx-none')} aria-hidden="true">{letter}</span>
+    <div className="mx-detail">
+      <div className="mx-name">
         <button tabIndex={current ? 0 : -1} aria-label={(letter ? letter + ', ' : '') + office.provider_name}
           onClick={e => open([row], e.currentTarget)}><b>{office.provider_name}</b></button>
-        {Number.isFinite(distance) ? <span className="dist" title="Straight-line miles">{distance.toFixed(1)} mi</span>
-          : mapped && !row.point && <span className="dist off">{NOT_ON_MAP}</span>}
+        {Number.isFinite(distance) ? <span className="mx-dist" title="Straight-line miles">{distance.toFixed(1)} mi</span>
+          : mapped && !row.point && <span className="mx-dist mx-off">{NOT_ON_MAP}</span>}
       </div>
-      <div className="addr">{[office.specialty, address, !town && office.location].filter(Boolean).join(' · ')}</div>
-      <div className="line">
+      <div className="mx-addr">{[office.specialty, address, !town && office.location].filter(Boolean).join(' · ')}</div>
+      <div className="mx-line">
         <Status row={row} compact />
-        <span className="phone"><Icon name="phone" size={13} /><span className="caption">Phone </span><Telephone number={office.phone} tabIndex={-1} /></span>
-        <span className="fax">Fax <strong>{formatted(office.fax)}</strong></span>
+        <span className="mx-phone"><Icon name="phone" size={13} /><span className="mx-caption">Phone </span><Telephone number={office.phone} tabIndex={-1} /></span>
+        <span className="mx-fax">Fax <strong>{formatted(office.fax)}</strong></span>
       </div>
     </div>
   </div>
-  return <div className={'row' + (hot ? ' hot' : '')} data-row={office.id}
+  return <div className={'mx-row' + (hot ? ' mx-hot' : '')} data-row={office.id}
     onMouseEnter={() => hover(office.id)} onMouseLeave={() => hover(null)}
     onFocus={() => hover(office.id)} onBlur={() => hover(null)}>
-    <span className={'letter' + (letter ? '' : row.point ? ' dot' : ' none')} aria-hidden="true">{letter}</span>
-    <div className="detail">
-      <div className="name">
-        <div className="identity">
+    <span className={'mx-letter' + (letter ? '' : row.point ? ' mx-dot' : ' mx-none')} aria-hidden="true">{letter}</span>
+    <div className="mx-detail">
+      <div className="mx-name">
+        <div className="mx-identity">
           <button tabIndex={current ? 0 : -1} aria-label={(letter ? letter + ', ' : '') + office.provider_name}
             onClick={e => open([row], e.currentTarget)}><b>{office.provider_name}</b></button>
-          <span className="specialty">{office.specialty}</span>
-          {!town && <span className="town">{office.location}</span>}
+          <span className="mx-specialty">{office.specialty}</span>
+          {!town && <span className="mx-town">{office.location}</span>}
         </div>
-        {Number.isFinite(distance) ? <span className="dist" title="Straight-line miles">{distance.toFixed(1)} mi</span>
-          : mapped && !row.point && <span className="dist off">{NOT_ON_MAP}</span>}
+        {Number.isFinite(distance) ? <span className="mx-dist" title="Straight-line miles">{distance.toFixed(1)} mi</span>
+          : mapped && !row.point && <span className="mx-dist mx-off">{NOT_ON_MAP}</span>}
       </div>
-      <div className="addr">{[address, office.location].filter(Boolean).join(' · ')}</div>
-      <div className="line">
-        <span className="fax">Fax <strong>{formatted(office.fax)}</strong></span>
-        <span className="phone"><span className="caption">Phone </span><Telephone number={office.phone} tabIndex={-1} /></span>
+      <div className="mx-addr">{[address, office.location].filter(Boolean).join(' · ')}</div>
+      <div className="mx-line">
+        <span className="mx-fax">Fax <strong>{formatted(office.fax)}</strong></span>
+        <span className="mx-phone"><span className="mx-caption">Phone </span><Telephone number={office.phone} tabIndex={-1} /></span>
         <Status row={row} compact />
       </div>
     </div>
@@ -263,10 +263,30 @@ export default function MapDirectory(props: Props) {
   // it has closed, however it closed (Escape, Results, the browser's Back),
   // unless focus has already gone somewhere else on purpose.
   const wasOpen = useRef(false)
+  // Whether the last thing the person did was a tap or a click: focus the
+  // page moves for them then draws no ring (the ring is for the keyboard).
+  const pointing = useRef(false)
+  useEffect(() => {
+    const tap = () => { pointing.current = true }
+    const key = () => { pointing.current = false }
+    document.addEventListener('pointerdown', tap, true)
+    document.addEventListener('keydown', key, true)
+    return () => { document.removeEventListener('pointerdown', tap, true); document.removeEventListener('keydown', key, true) }
+  }, [])
+  const moveFocus = (el: HTMLElement | null | undefined) => {
+    if (!el) return
+    if (pointing.current) {
+      el.setAttribute('data-quiet', '')
+      const loud = () => { el.removeAttribute('data-quiet'); el.removeEventListener('blur', loud); el.removeEventListener('keydown', loud) }
+      el.addEventListener('blur', loud)
+      el.addEventListener('keydown', loud)
+    }
+    el.focus({ preventScroll: true, focusVisible: !pointing.current } as FocusOptions)
+  }
   useLayoutEffect(() => {
     if (open) {
       wasOpen.current = true
-      results.current?.focus({ preventScroll: true })
+      moveFocus(results.current)
       return
     }
     if (!wasOpen.current) return
@@ -277,7 +297,7 @@ export default function MapDirectory(props: Props) {
     const source = trigger.current
     const pin = source?.dataset.pin
     const target = source?.isConnected ? source : root.current?.querySelector<HTMLElement>('[data-pin="' + pin + '"]')
-    ;(target ?? filterButton.current)?.focus({ preventScroll: true })
+    moveFocus(target ?? filterButton.current)
   }, [open])
   useLayoutEffect(() => {
     if (!filtersOpen) return
@@ -321,7 +341,7 @@ export default function MapDirectory(props: Props) {
     props.onBrowse()
     setRadius(radius === value ? null : value)
   }
-  const intakeSwitch = props.full && active ? <div className="mx-scope float" role="group" aria-label="Which offices">
+  const intakeSwitch = props.full && active ? <div className="mx-scope mx-float" role="group" aria-label="Which offices">
     <button aria-pressed={!onlyTaking} onClick={() => setHash({ taking: false, card: [] })}>All offices <small>{eligible.length}</small></button>
     <button aria-pressed={onlyTaking} onClick={() => setHash({ taking: true, card: [] })}><Icon name="person" size={15} />Taking new patients <small>{eligible.filter(r => taking(r.office)).length}</small></button>
   </div> : undefined
@@ -360,9 +380,9 @@ export default function MapDirectory(props: Props) {
     if (next === undefined || !rows[next] || at < 0) return
     e.preventDefault()
     setCursor(rows[next].office.id)
-    root.current?.querySelector<HTMLElement>('[data-row="' + rows[next].office.id + '"] .name button')?.focus()
+    root.current?.querySelector<HTMLElement>('[data-row="' + rows[next].office.id + '"] .mx-name button')?.focus()
   }
-  return <div ref={root} className={['mx', props.full && 'full', props.theme, list && 'list', expanded && 'expanded', open && 'detailOpen'].filter(Boolean).join(' ')}
+  return <div ref={root} className={['mx', props.full && 'mx-page', 'mx-' + props.theme, list && 'mx-listing', expanded && 'mx-expanded', open && 'mx-open'].filter(Boolean).join(' ')}
     onKeyDown={e => {
       if (e.defaultPrevented) return
       if (filtersOpen && e.key === 'Escape') {
@@ -383,11 +403,11 @@ export default function MapDirectory(props: Props) {
         <div className="mx-search">{props.search}</div>
         <div className="mx-also">
           <div className="mx-chips">
-            {chips.map(c => <button key={c.key} className="chip" onClick={c.onRemove} aria-label={'Remove ' + c.label}>
+            {chips.map(c => <button key={c.key} className="mx-chip" onClick={c.onRemove} aria-label={'Remove ' + c.label}>
               {CHIP_ICON[c.key.split(':')[0] as keyof typeof CHIP_ICON] && <Icon size={15} name={CHIP_ICON[c.key.split(':')[0] as keyof typeof CHIP_ICON]} />}
               {c.label}<Icon size={13} name="x" /></button>)}
           </div>
-          <button className="mx-filter icon" ref={filterButton} aria-expanded={filtersOpen} aria-label="Filters" title="Filters"
+          <button className="mx-filter mx-icon" ref={filterButton} aria-expanded={filtersOpen} aria-label="Filters" title="Filters"
             onClick={() => setFiltersOpen(!filtersOpen)}><Icon name="tune" /></button>
         </div>
         <button className="mx-skip" onClick={() => {
@@ -405,7 +425,7 @@ export default function MapDirectory(props: Props) {
         <div className="mx-also">
           <div className="mx-intake" inert={filtersOpen} aria-hidden={filtersOpen}>{props.intakeToggle}</div>
           {chips.length > 0 && <div className="mx-chips">
-            {chips.map(c => <button key={c.key} className="chip" onClick={c.onRemove} aria-label={'Remove ' + c.label}>
+            {chips.map(c => <button key={c.key} className="mx-chip" onClick={c.onRemove} aria-label={'Remove ' + c.label}>
               {c.label}<Icon size={14} name="x" /></button>)}
           </div>}
         </div>
@@ -435,16 +455,16 @@ export default function MapDirectory(props: Props) {
             <select value={sort} aria-label="Sort by" title="Nearest uses straight-line miles" onChange={e => setSort(e.target.value as Sort)}>
               <option value="distance">Nearest first</option><option value="name">Name</option><option value="taking">Taking first</option>
             </select><Icon name="down" size={13} /></label>}
-          <button className="mobile" onClick={() => setList(!list)}><Icon name={list ? 'map' : 'list'} size={15} />{list ? 'Map' : 'List'}</button>
+          <button className="mx-mobile" onClick={() => setList(!list)}><Icon name={list ? 'map' : 'list'} size={15} />{list ? 'Map' : 'List'}</button>
         </div>
-        <p className="mx-note" role="status">{capped && !pending ? cappedLine(offices.length, props.total)
+        <p className="mx-note" role="status" data-wide={middle?.wide && !capped && rows.length > 0 ? '' : undefined}>{capped && !pending ? cappedLine(offices.length, props.total)
           : middle && rows.length > 0 && <MiddleNote wide={middle.wide} onTown={chooseTown} />}</p>
         <div className="mx-rows" key={session} onKeyDown={move} onFocus={e => {
           const id = Number((e.target as HTMLElement).closest('[data-row]')?.getAttribute('data-row'))
           if (id) setCursor(id)
         }}>
-          {!active ? <p className="empty">Type a name or choose a specialty, town or plan in Filters.</p> :
-            rows.length === 0 && !pending ? props.empty ?? <div className="empty">No offices match these filters.
+          {!active ? <p className="mx-empty">Type a name or choose a specialty, town or plan in Filters.</p> :
+            rows.length === 0 && !pending ? props.empty ?? <div className="mx-empty">No offices match these filters.
               {drop && <button onClick={drop.onDrop}>Remove {drop.label} · {drop.count} {drop.count === 1 ? 'office' : 'offices'}</button>}
             </div> : rows.map(row => <Result key={row.office.id} row={row} town={town} hot={hot === row.office.id} hover={setHot} open={show}
               current={row.office.id === current} mapped={pins.status !== 'nomap' && pins.status !== 'error'}
@@ -452,12 +472,12 @@ export default function MapDirectory(props: Props) {
         </div>
       </section>
       {open && <section className="mx-card" aria-label="Office details">
-        <div className="nav">
+        <div className="mx-nav">
           <button ref={results} onClick={close}><Icon name="back" />Results</button>
           {selected && <>
             <small>{index + 1} of {rows.length}</small>
-            <button className="icon" aria-label="Previous office" disabled={index <= 0} onClick={() => step(index - 1)}><Icon name="left" /></button>
-            <button className="icon" aria-label="Next office" disabled={index + 1 === rows.length} onClick={() => step(index + 1)}><Icon name="right" /></button>
+            <button className="mx-icon" aria-label="Previous office" disabled={index <= 0} onClick={() => step(index - 1)}><Icon name="left" /></button>
+            <button className="mx-icon" aria-label="Next office" disabled={index + 1 === rows.length} onClick={() => step(index + 1)}><Icon name="right" /></button>
           </>}
         </div>
         {selected ? <OfficeCard key={selected.office.id} row={selected} from={from} zoomed={zoomed} onStreet={() => setZoomed(!zoomed)} /> :

@@ -202,15 +202,15 @@ const PhraseBox = forwardRef<HTMLInputElement, Props>(function PhraseBox({ vocab
             setActive(-1)
           }
         }} />
-      {text && <button type="button" className="icon" aria-label="Clear search" onClick={() => { setText(''); setOpen(false); read('', true); input.current?.focus() }}><Icon name="x" size={16} /></button>}
+      {text && <button type="button" className="mx-icon" aria-label="Clear search" onClick={() => { setText(''); setOpen(false); read('', true); input.current?.focus() }}><Icon name="x" size={16} /></button>}
     </div>
-    <ul id={list} role="listbox" aria-label="Suggestions" className="mx-suggest float" hidden={!items.length}>
+    <ul id={list} role="listbox" aria-label="Suggestions" className="mx-suggest mx-float" hidden={!items.length}>
       {items.map((item, i) => <li key={item.key} id={option(i)} role="option" aria-selected={i === shown}
-        className={i === shown ? 'on' : undefined}
+        className={i === shown ? 'mx-on' : undefined}
         onMouseDown={e => e.preventDefault()} onMouseMove={() => { if (i !== shown) setActive(i) }} onClick={() => pick(item)}>
         <Icon name={KIND_ICON[item.kind]} size={16} />
-        <span className="what"><b>{item.label}</b>{item.office && <small>{item.detail}</small>}</span>
-        <span className="kind">{item.office ? KIND_WORD.office : item.detail ?? KIND_WORD[item.kind]}</span>
+        <span className="mx-what"><b>{item.label}</b>{item.office && <small>{item.detail}</small>}</span>
+        <span className="mx-kind">{item.office ? KIND_WORD.office : item.detail ?? KIND_WORD[item.kind]}</span>
       </li>)}
     </ul>
     {/* While the list offers choices, it speaks for the words; a pause always shows. */}
