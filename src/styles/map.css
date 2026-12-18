@@ -709,7 +709,8 @@ main:has(> .mx) > [data-notice-holder] {
   .mx.mx-page:not(.mx-listing) .mx-row .mx-line { margin-top: auto; padding-top: 2px; gap: 2px 10px; }
   /* One line each, so every card is as tall as the next: the open card has the rest. */
   .mx.mx-page:not(.mx-listing) .mx-row .mx-name button { min-width: 0; overflow: hidden; }
-  .mx.mx-page:not(.mx-listing) .mx-row .mx-name b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* Whole names on two lines, so every card keeps the same height and no name is cut short. */
+  .mx.mx-page:not(.mx-listing) .mx-row .mx-name b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; min-height: 2lh; }
   .mx.mx-page:not(.mx-listing) .mx-row .mx-addr { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .mx.mx-page:not(.mx-listing) .mx-rows > :only-child { flex-basis: 100%; }
   .mx.mx-page:not(.mx-listing) .mx-summary { gap: 10px; }
