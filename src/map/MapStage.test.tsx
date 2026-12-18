@@ -50,6 +50,7 @@ function mockPanel() {
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import MapStage from './MapStage'
+import { RETRY_MS } from './recovery'
 import { api } from '../lib/api'
 import { MAP_UNAVAILABLE, MAP_NO_WEBGL, OSM_COPYRIGHT_URL, OSM_CREDIT_TEXT } from './words'
 
@@ -178,17 +179,38 @@ describe('MapStage', () => {
     expect(engine.loads).toBe(0)
   })
 
-  it('when the map fails (a style or tile error, or maplibre throwing), shows one line and never tries again', async () => {
-    renderStage()
+  it('when the map fails (a style or tile error, or maplibre throwing), shows one line, then tries again after a wait', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      renderStage()
+      await screen.findByTestId('maplibre-canvas')
+      act(() => panel.fail!('error'))
+      expect(screen.getByText(MAP_UNAVAILABLE)).toBeInTheDocument()
+      expect(screen.queryByTestId('maplibre-canvas')).toBeNull()
+      expect(screen.queryByText('ERROR BOUNDARY')).toBeNull()
+      expect(screen.getByRole('button', { name: 'First result' })).toBeInTheDocument()
+      await act(() => vi.advanceTimersByTimeAsync(RETRY_MS[0]))
+      expect(await screen.findByTestId('maplibre-canvas')).toBeInTheDocument()
+      expect(screen.queryByText(MAP_UNAVAILABLE)).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('never keeps a failure for the visit: the page shown again, or a new mount after Back, draws the map', async () => {
+    const first = renderStage()
     await screen.findByTestId('maplibre-canvas')
-    act(() => panel.fail!('error'))
+    act(() => panel.fail!('engine'))
     expect(screen.getByText(MAP_UNAVAILABLE)).toBeInTheDocument()
-    expect(screen.queryByTestId('maplibre-canvas')).toBeNull()
-    const renders = panel.renders
-    await new Promise((r) => setTimeout(r, 30))
-    expect(panel.renders).toBe(renders)
-    expect(screen.queryByText('ERROR BOUNDARY')).toBeNull()
-    expect(screen.getByRole('button', { name: 'First result' })).toBeInTheDocument()
+    // The browser brings the page back from its history (Back), or a phone shows it again.
+    act(() => { window.dispatchEvent(new Event('pageshow')) })
+    expect(await screen.findByTestId('maplibre-canvas')).toBeInTheDocument()
+    // Away to another page and Back: a new mount, whatever the last one met.
+    act(() => panel.fail!('error'))
+    first.unmount()
+    renderStage()
+    expect(await screen.findByTestId('maplibre-canvas')).toBeInTheDocument()
+    expect(screen.queryByText(MAP_UNAVAILABLE)).toBeNull()
   })
 
   it('when the map’s code cannot load, shows the line and nothing reaches the error boundary', async () => {
@@ -219,7 +241,7 @@ describe('MapStage', () => {
     expect(engine.loads).toBe(1)
   })
 
-  it('when the engine cannot load, shows the line, draws no panel and asks no more', async () => {
+  it('when the engine cannot load, shows the line, draws no panel and asks no more until its wait is over', async () => {
     engine.fail = true
     renderStage()
     await waitFor(() => expect(screen.getByText(MAP_UNAVAILABLE)).toBeInTheDocument())

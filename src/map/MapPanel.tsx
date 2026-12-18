@@ -8,6 +8,7 @@ import { BASEMAP_SOURCE, buildMapStyle } from './style'
 import { RETRY_AFTER_MS, createTileHealth, isTileEvent, tileOf } from './tileHealth'
 import Overlay, { type Scene } from './Overlay'
 import { viewCovered } from './cover'
+import { RESTORE_WAIT_MS } from './recovery'
 import { EMBED, sitePath } from '../lib/site'
 
 export type MapFailure = 'engine' | 'error'
@@ -57,16 +58,42 @@ export default function MapPanel(props: MapPanelProps) {
   const fitted = useRef('')
   // The person moved the map themselves: the opening area no longer moves it.
   const moved = useRef(false)
+  // Counts the times the map was built anew after its drawing context was
+  // lost and not given back; the view it showed then, kept for the new one.
+  const [build, setBuild] = useState(0)
+  const kept = useRef<{ center: [number, number]; zoom: number } | null>(null)
 
   useEffect(() => {
     let instance: MapLibreMap | undefined
     let disposed = false
+    let lost = false
     const retries = new Set<ReturnType<typeof setTimeout>>()
+    let restoreTimer: ReturnType<typeof setTimeout> | undefined
     const remove = () => {
       disposed = true
       for (const timer of retries) clearTimeout(timer)
-      instance?.remove()
+      clearTimeout(restoreTimer)
+      document.removeEventListener('visibilitychange', wake)
+      window.removeEventListener('pageshow', wake)
+      try { instance?.remove() } catch { /* a map whose context is gone may fail to tidy up: it is dropped all the same */ }
     }
+    // The context did not come back: the map is built again in place, on the
+    // same view, once the page can be seen (a hidden page waits for `wake`).
+    const rebuild = () => {
+      if (disposed || !lost || document.visibilityState === 'hidden') return
+      if (instance) {
+        const c = instance.getCenter()
+        kept.current = { center: [c.lng, c.lat], zoom: instance.getZoom() }
+      }
+      remove()
+      setMap(undefined)
+      setBuild(n => n + 1)
+    }
+    function wake() {
+      if (lost && document.visibilityState !== 'hidden') rebuild()
+    }
+    document.addEventListener('visibilitychange', wake)
+    window.addEventListener('pageshow', wake)
     const fail = (cause: MapFailure) => {
       if (disposed) return
       latest.current.onFail(cause)
@@ -76,10 +103,12 @@ export default function MapPanel(props: MapPanelProps) {
       if (disposed || !holder.current) return
       const now = latest.current
       const first = boundsOf(now.points)
+      const again = kept.current
+      kept.current = null
       instance = new maplibregl.Map({
         container: holder.current,
         style: style(now.theme, tilesUrl),
-        bounds: openingView(first, now.home),
+        ...again ?? { bounds: openingView(first, now.home) },
         fitBoundsOptions: { padding: 40, maxZoom: 13 },
         attributionControl: false,
         maplibreLogo: false,
@@ -128,7 +157,20 @@ export default function MapPanel(props: MapPanelProps) {
         }
         fail('error')
       })
-      instance.on('webglcontextlost', () => fail('engine'))
+      // The browser may take the drawing context away (a phone puts the page
+      // in the background, or runs short of memory). That is never a failure:
+      // the map draws again once the context is handed back, or, when it is
+      // not within a few seconds, builds itself anew in place.
+      instance.on('webglcontextlost', () => {
+        lost = true
+        clearTimeout(restoreTimer)
+        restoreTimer = setTimeout(rebuild, RESTORE_WAIT_MS)
+      })
+      instance.on('webglcontextrestored', () => {
+        lost = false
+        clearTimeout(restoreTimer)
+        instance?.triggerRepaint()
+      })
       // A view the person moved to (a drag, a wheel, a pinch, a key): kept while the app is open (view.ts).
       instance.on('moveend', (e) => {
         if (disposed || !instance || !(e as { originalEvent?: unknown }).originalEvent) return
@@ -144,7 +186,7 @@ export default function MapPanel(props: MapPanelProps) {
       setMap(instance)
     }).catch(() => fail('engine'))
     return () => { if (!disposed) remove() }
-  }, [tilesUrl])
+  }, [tilesUrl, build])
 
   useEffect(() => {
     if (!map || shownTheme.current === theme) return
