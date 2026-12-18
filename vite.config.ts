@@ -1,7 +1,7 @@
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
-import { appName, appOrigin, manifestName, contactEmail, engineHiddenWords, authEmailDomain, htmlCommentStrip, thirdPartyNotices, sampleMap, basePath, signInChoice } from './vite.plugins.ts'
+import { appName, appOrigin, manifestName, contactEmail, engineHiddenWords, authEmailDomain, htmlCommentStrip, thirdPartyNotices, sampleMap, basePath, signInChoice, demoBuild } from './vite.plugins.ts'
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => ({
@@ -26,8 +26,10 @@ export default defineConfig(({ mode }) => ({
   // sampleMap: sample mode's basemap, served from sample-map/ by the
   // development server only.
   // signInChoice: the sign-in the build carries (VITE_AUTH_PROVIDER: supabase
-  // or oidc). All ten in vite.plugins.ts.
-  plugins: [signInChoice(), react(), tailwindcss(), appOrigin(), appName(), manifestName(), contactEmail(), engineHiddenWords(), authEmailDomain(), htmlCommentStrip(), thirdPartyNotices(), sampleMap()],
+  // or oidc).
+  // demoBuild: the public demo's own root, with no sign-in client (demo mode
+  // only). All eleven in vite.plugins.ts.
+  plugins: [signInChoice(), demoBuild(), react(), tailwindcss(), appOrigin(), appName(), manifestName(), contactEmail(), engineHiddenWords(), authEmailDomain(), htmlCommentStrip(), thirdPartyNotices(), sampleMap()],
   /**
    * The map's worker (src/map/engine.ts, `?worker&url`) is built as an ES
    * module, the form maplibre-gl 6 starts it in
@@ -49,10 +51,14 @@ export default defineConfig(({ mode }) => ({
      * default threshold.
      */
     assetsInlineLimit: (filePath) => (/\.(woff2?|ttf|otf|eot)$/i.test(filePath) ? false : undefined),
-    // The app's own code is one chunk (about 1.1 MB, 320 kB gzipped): every
-    // screen loads at sign-in. The warning limit sits just above it, so a
-    // real jump in size still warns.
-    chunkSizeWarningLimit: 1200,
+    // The clinic app's own code is one chunk (about 1.24 MB, 365 kB gzipped):
+    // every screen loads at sign-in, so a tab left open across a release never
+    // asks for a screen's file that the release removed. The public demo is
+    // built apart (demo mode, src/dev/DemoRoot.tsx): its first load is the map
+    // page and the sample data, and its other pages load when opened. The
+    // warning limit sits just above the clinic app's chunk, so a real jump in
+    // size still warns.
+    chunkSizeWarningLimit: 1300,
     rolldownOptions: {
       output: {
         // React and the Supabase client change far less often than the app,
@@ -61,6 +67,9 @@ export default defineConfig(({ mode }) => ({
           groups: [
             { name: 'react', test: /[\\/]node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler|cookie|set-cookie-parser)[\\/]/ },
             { name: 'supabase', test: /[\\/]node_modules[\\/](@supabase[\\/]|iceberg-js[\\/]|tslib[\\/])/ },
+            // The public demo's sample directory and its answers, in a file of
+            // their own: fetched beside the app's code, not inside it.
+            ...(mode === 'demo' ? [{ name: 'sample', test: /[\\/]src[\\/]dev[\\/](fixture|directoryFixture|compactResultsFixture|insuranceListFixture|changeRequestFixture|sampleData[\\/])/ }] : []),
           ],
         },
       },

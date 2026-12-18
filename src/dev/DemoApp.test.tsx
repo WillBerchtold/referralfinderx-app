@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SettingsProvider } from '../lib/SettingsProvider'
 import { IconSprite } from '../ui/Icon'
 import { ToastProvider } from '../ui/Toast'
-import { DemoApp } from './ShellFixture'
+import { DemoApp } from './DemoApp'
 
 // No drawing here: the map is allowed, and what draws it stands aside.
 vi.mock('../map/access', async (real) => ({ ...await real<typeof import('../map/access')>(), mapAllowed: () => true, mapDrawable: () => true }))

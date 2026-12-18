@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { MAP_CACHE, MAP_PATH, basePathOf, createHandler, parseHeaders, rangeOf } from './handler.mjs'
+import { EDGE_RANGE_LIMIT, MAP_CACHE, MAP_CACHE_VERSIONED, MAP_PATH, basePathOf, createHandler, parseHeaders, rangeOf, versionedPath } from './handler.mjs'
 
 const SITE = `# generated
 /*
@@ -142,4 +142,124 @@ test('the base path setting: "/" or one path like /map/, nothing else', () => {
   assert.equal(basePathOf(''), '/')
   assert.equal(basePathOf('/map/'), '/map/')
   for (const bad of ['map', '/map', 'map/', '/Map/', '/../', '//x/']) assert.throws(() => basePathOf(bad), /BASE_PATH/, bad)
+})
+
+/** A stand-in for Cloudflare's edge cache: entries by URL; refuses a 206 and a key with a Range header, as the real one does. */
+function fakeCaches() {
+  const store = new Map()
+  const log = []
+  return {
+    store, log,
+    default: {
+      async match(req) {
+        log.push(['match', req.url])
+        const r = store.get(req.url)
+        return r ? new Response(r.body, { status: r.status, headers: r.headers }) : undefined
+      },
+      async put(req, res) {
+        if (res.status === 206) throw new TypeError('206 cannot be cached')
+        assert.equal(req.headers.get('Range'), null, 'a cache key never carries a Range header')
+        const body = new Uint8Array(await res.arrayBuffer())
+        store.set(req.url, { body, status: res.status, headers: res.headers })
+        log.push(['put', req.url])
+      },
+    },
+  }
+}
+function ctx() {
+  const pending = []
+  return { pending, waitUntil: (p) => pending.push(p), done: () => Promise.all(pending) }
+}
+
+test('edge cache: a range is read from the bucket once, then from the cache, as a correct 206', async () => {
+  const caches = fakeCaches()
+  const edged = createHandler({ siteHeaders: SITE, caches })
+  const e = env()
+  const c1 = ctx()
+  const miss = await edged.fetch(new Request('https://demo.test' + MAP_PATH, { headers: { Range: 'bytes=2-5' } }), e, c1)
+  assert.equal(miss.status, 206)
+  assert.equal(miss.headers.get('X-Map-Cache'), 'miss')
+  assert.equal(await miss.text(), '2345')
+  await c1.done()
+  assert.equal(e.asked.filter(([k]) => k === 'get').length, 1)
+  assert.equal(e.asked.filter(([k]) => k === 'head').length, 1)
+
+  const c2 = ctx()
+  const hit = await edged.fetch(new Request('https://demo.test' + MAP_PATH, { headers: { Range: 'bytes=2-5' } }), e, c2)
+  await c2.done()
+  assert.equal(hit.status, 206)
+  assert.equal(hit.headers.get('X-Map-Cache'), 'hit')
+  assert.equal(await hit.text(), '2345')
+  assert.equal(hit.headers.get('Content-Range'), 'bytes 2-5/10')
+  assert.equal(hit.headers.get('Content-Length'), '4')
+  assert.equal(hit.headers.get('ETag'), '"v1"')
+  assert.equal(hit.headers.get('Cache-Control'), MAP_CACHE)
+  assert.equal(hit.headers.get('X-Frame-Options'), 'DENY')
+  assert.equal(e.asked.filter(([k]) => k === 'get').length, 1, 'the second read never reaches the bucket')
+  assert.equal(e.asked.filter(([k]) => k === 'head').length, 1, 'the size and ETag are remembered')
+
+  // Another range is its own entry.
+  const other = await edged.fetch(new Request('https://demo.test' + MAP_PATH, { headers: { Range: 'bytes=0-1' } }), e, ctx())
+  assert.equal(other.headers.get('X-Map-Cache'), 'miss')
+  assert.equal(await other.text(), '01')
+})
+
+test('edge cache: a fresh isolate takes the size and ETag from the cache, not the bucket', async () => {
+  const caches = fakeCaches()
+  const c1 = ctx()
+  await (await createHandler({ caches }).fetch(new Request('https://demo.test' + MAP_PATH, { headers: { Range: 'bytes=0-3' } }), env(), c1)).text()
+  await c1.done()
+  const e = env()
+  const r = await createHandler({ caches }).fetch(new Request('https://demo.test' + MAP_PATH, { headers: { Range: 'bytes=0-3' } }), e, ctx())
+  assert.equal(r.headers.get('X-Map-Cache'), 'hit')
+  assert.equal(await r.text(), '0123')
+  assert.deepEqual(e.asked, [])
+})
+
+test('edge cache: ETag checks still hold; whole file, HEAD and a new map object skip or miss it', async () => {
+  const caches = fakeCaches()
+  const edged = createHandler({ caches })
+  const e = env()
+  const c = ctx()
+  await (await edged.fetch(new Request('https://demo.test' + MAP_PATH, { headers: { Range: 'bytes=0-3' } }), e, c)).text()
+  await c.done()
+  const fresh = await edged.fetch(new Request('https://demo.test' + MAP_PATH, { headers: { Range: 'bytes=0-3', 'If-None-Match': '"v1"' } }), e, ctx())
+  assert.equal(fresh.status, 304)
+  const changed = await edged.fetch(new Request('https://demo.test' + MAP_PATH, { headers: { Range: 'bytes=0-3', 'If-Range': '"v0"' } }), e, ctx())
+  assert.equal(changed.status, 200)
+  assert.equal(await changed.text(), '0123456789')
+  const same = await edged.fetch(new Request('https://demo.test' + MAP_PATH, { headers: { Range: 'bytes=0-3', 'If-Range': '"v1"' } }), e, ctx())
+  assert.equal(same.status, 206)
+  assert.equal(same.headers.get('X-Map-Cache'), 'hit')
+  const head = await edged.fetch(new Request('https://demo.test' + MAP_PATH, { method: 'HEAD', headers: { Range: 'bytes=0-3' } }), e, ctx())
+  assert.equal(head.status, 206)
+  assert.equal(head.headers.get('X-Map-Cache'), null)
+  const rangeKeys = () => [...caches.store.keys()].filter(k => k.includes('/range/'))
+  assert.equal(rangeKeys().length, 1, 'the whole file is never kept')
+  assert.ok(rangeKeys()[0].includes(encodeURIComponent('us.pmtiles')))
+  assert.ok(EDGE_RANGE_LIMIT >= 1024 * 1024)
+})
+
+test('edge cache: a failed cache write still answers the reader', async () => {
+  const broken = { default: { match: async () => undefined, put: async () => { throw new Error('cache down') } } }
+  const c = ctx()
+  const r = await createHandler({ caches: broken }).fetch(new Request('https://demo.test' + MAP_PATH, { headers: { Range: 'bytes=1-2' } }), env(), c)
+  assert.equal(await r.text(), '12')
+  await c.done()
+})
+
+test('the map at its own object name is cached for good; a name that is not a map file is not served', async () => {
+  assert.equal(versionedPath('us50-20261216.pmtiles'), '/map/us50-20261216.pmtiles')
+  assert.equal(versionedPath('../x.pmtiles'), null)
+  assert.equal(versionedPath('us50.json'), null)
+  assert.equal(versionedPath(''), null)
+  const bucket = env().MAP
+  const e = env({ MAP_KEY: 'us50-20261216.pmtiles', MAP: { head: async () => ({ size: 10, httpEtag: '"v2"' }), get: bucket.get.bind(null, 'us.pmtiles') } })
+  const r = await get('/map/us50-20261216.pmtiles', { headers: { Range: 'bytes=0-1' } }, e)
+  assert.equal(r.status, 206)
+  assert.equal(r.headers.get('Cache-Control'), MAP_CACHE_VERSIONED)
+  assert.match(MAP_CACHE_VERSIONED, /immutable/)
+  const plain = await get(MAP_PATH, { headers: { Range: 'bytes=0-1' } }, e)
+  assert.equal(plain.headers.get('Cache-Control'), MAP_CACHE)
+  assert.equal((await get('/map/us50-20261215.pmtiles', undefined, e)).status, 404)
 })
