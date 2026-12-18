@@ -685,6 +685,8 @@ main:has(> .mx) > [data-notice-holder] {
   /* The sheet holds what it shows: the count, the note and one office, never a fixed height. */
   .mx.mx-page .mx-results { height: auto; min-height: 132px; max-height: 46dvh; padding-bottom: env(safe-area-inset-bottom); }
   .mx.mx-page .mx-card { height: min(54dvh, 470px); padding-bottom: env(safe-area-inset-bottom); }
+  /* An open office keeps its whole card on screen: the sheet row takes the card's height and the map gives way. */
+  .mx.mx-page.mx-open .mapx-stage:not([data-unavailable]) { grid-template-rows: auto minmax(0,1fr) auto; }
   .mx.mx-page.mx-listing .mx-results { height: auto; max-height: 70dvh; }
   .mx.mx-page .mx-summary { min-height: 47px; padding: 3px 16px 0; }
   .mx.mx-page .mx-summary h1 { font-size: 18px; }
