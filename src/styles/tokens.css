@@ -85,7 +85,7 @@
   --ds-motion-stagger: 34ms;
   --ds-ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
   --ds-ease-in-out: cubic-bezier(0.45, 0, 0.25, 1);
-  --ds-tag-fill: 14.000000000000002%;
+  --ds-tag-fill: 14%;
   --ds-tag-edge: 42%;
   --ds-light-accent: #11763c;
   --ds-light-accent-strong: #0c6231;
