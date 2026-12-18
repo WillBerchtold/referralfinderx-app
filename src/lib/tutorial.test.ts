@@ -138,8 +138,8 @@ describe('tour coverage of the user guide', () => {
   it('represents every guide entry, or says why it has no screen', () => {
     const missing = entries.filter((e) => !covered.has(e.id) && !(e.id in GUIDE_NOT_ON_SCREEN)).map((e) => e.id)
     expect(missing).toEqual([])
-    // 75 entries: 70 on screen, 5 with a reason.
-    expect([entries.length, covered.size, Object.keys(GUIDE_NOT_ON_SCREEN).length]).toEqual([75, 70, 5])
+    // 78 entries: 73 on screen, 5 with a reason.
+    expect([entries.length, covered.size, Object.keys(GUIDE_NOT_ON_SCREEN).length]).toEqual([78, 73, 5])
     expect(entries.length).toBe(covered.size + Object.keys(GUIDE_NOT_ON_SCREEN).length)
   })
 

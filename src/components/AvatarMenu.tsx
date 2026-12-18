@@ -1,6 +1,7 @@
 import { startTransition, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { hasRole, levelLabel, useAuth } from '../auth/authAccess'
+import { USES_SETUP_LINKS } from '../auth/signInKind'
 import { APPEARANCE_KEYS, APPEARANCE_LABELS } from '../lib/themes'
 import type { Appearance } from '../lib/themes'
 import { useAppearancePref } from '../lib/uiPrefs'
@@ -37,8 +38,8 @@ function accessLevel(profile: CurrentUser): string {
   return levelLabel(profile).replace(' · acts as ', ' · works as ')
 }
 
-/** The account menu's "How do I…?". */
-const ACCOUNT_AIDS = ['signing-in']
+/** The account menu's "How do I…?": where people sign in with their organization's account, that aid first. */
+const ACCOUNT_AIDS = USES_SETUP_LINKS ? ['clinic-sign-in', 'signing-in'] : ['signing-in']
 
 const APPEARANCE_OPTIONS = APPEARANCE_KEYS.map((key) => ({ value: key, label: APPEARANCE_LABELS[key] }))
 

@@ -275,6 +275,8 @@ const SEARCH_AIDS = [
   'searching', 'filter-reference', 'names-look-alike', 'no-results', 'column-picker',
   'exporting', 'saved-filters', 'results-by-group', 'find-a-doctor',
 ]
+/** The same list where the map can open: the map's aid after `searching`, beside Show map. */
+const SEARCH_AIDS_WITH_MAP = [SEARCH_AIDS[0], 'using-the-map', ...SEARCH_AIDS.slice(1)]
 
 /** The two switches beside the result line. */
 const VIEW_OPTIONS = [{ value: 'group', label: 'By group' }, { value: 'office', label: 'Every office' }]
@@ -1825,7 +1827,7 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
          Show results on a short screen. At the checkbox row's end it would
          take a row of its own wherever the checkboxes wrap (1024). A phone's is
          in the form's own tool row (below). */
-      help={phone ? undefined : <HowDoI ids={SEARCH_AIDS} align="end" />}
+      help={phone ? undefined : <HowDoI ids={mapReady ? SEARCH_AIDS_WITH_MAP : SEARCH_AIDS} align="end" />}
     >
       <div className="cr-tools-rs" data-tour="recent-saved">
         <RecentMenu
@@ -2013,7 +2015,7 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
               {/* A phone's "How do I…?": the form's tool row, which shows
                   wherever the form does (a desk's is at the checkboxes'
                   end, below). 44 tall, as every target in that row. */}
-              <HowDoI ids={SEARCH_AIDS} className="min-h-[var(--ds-size-touch)]" />
+              <HowDoI ids={mapReady ? SEARCH_AIDS_WITH_MAP : SEARCH_AIDS} className="min-h-[var(--ds-size-touch)]" />
             </>
           ) : undefined}
           toggles={

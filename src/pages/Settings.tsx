@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useSearchParams } from 'react-router-dom'
 import { useAuth, hasRole } from '../auth/AuthProvider'
+import { USES_SETUP_LINKS } from '../auth/signInKind'
 import type { Role } from '../lib/types'
 import type { IconName } from '../ui/Icon'
 import Tabs, { tabId, tabPanelId } from '../ui/Tabs'
@@ -75,7 +76,8 @@ const TAB_WRAP: Record<number, string> = {
  */
 const HOW_DO_I_BASE = ['settings', 'my-teams']
 const howDoIFor = (tab: string): string[] =>
-  tab === 'account' ? ['settings', 'security-overview', 'my-teams']
+  tab === 'account'
+    ? (USES_SETUP_LINKS ? ['settings', 'clinic-sign-in', 'security-overview', 'my-teams'] : ['settings', 'security-overview', 'my-teams'])
     : tab === 'filters' ? ['saved-filters', ...HOW_DO_I_BASE]
       : HOW_DO_I_BASE
 
