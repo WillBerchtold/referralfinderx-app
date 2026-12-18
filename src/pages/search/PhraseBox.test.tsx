@@ -165,4 +165,48 @@ describe('the phrase box', () => {
     fireEvent.change(box, { target: { value: 'pediatrics in milwaukee' } })
     expect(onApply.mock.lastCall?.[1]).toBe(false)
   })
+
+  describe('on a touch screen', () => {
+    const coarse = (on: boolean) => vi.stubGlobal('matchMedia', (q: string) => ({ matches: on && q === '(pointer: coarse)', media: q, onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent: () => false }) as MediaQueryList)
+    afterEach(() => { vi.unstubAllGlobals() })
+    const touch = (target: Element) => {
+      const e = new Event('pointerdown', { bubbles: true }) as Event & { pointerType: string }
+      Object.defineProperty(e, 'pointerType', { value: 'touch' })
+      fireEvent(target, e)
+    }
+
+    it('puts the keyboard away after the Search key, and keeps it on words it could not read', () => {
+      coarse(true)
+      render(<PhraseBox vocabulary={lists} current={none} onApply={() => {}} />)
+      const box = screen.getByRole('combobox')
+      act(() => { box.focus() })
+      fireEvent.change(box, { target: { value: 'zzzz' } })
+      fireEvent.keyDown(box, { key: 'Enter' })
+      expect(document.activeElement).toBe(box)
+      fireEvent.change(box, { target: { value: 'cardiologist in Milwaukee' } })
+      fireEvent.keyDown(box, { key: 'Enter' })
+      expect(document.activeElement).not.toBe(box)
+    })
+
+    it('puts the keyboard away when the map is touched, not when the box itself is', () => {
+      coarse(true)
+      render(<><PhraseBox vocabulary={lists} current={none} onApply={() => {}} /><div data-testid="map" /></>)
+      const box = screen.getByRole('combobox')
+      act(() => { box.focus() })
+      touch(box)
+      expect(document.activeElement).toBe(box)
+      touch(screen.getByTestId('map'))
+      expect(document.activeElement).not.toBe(box)
+    })
+
+    it('keeps the focus after Enter with a mouse and keyboard', () => {
+      coarse(false)
+      render(<PhraseBox vocabulary={lists} current={none} onApply={() => {}} />)
+      const box = screen.getByRole('combobox')
+      act(() => { box.focus() })
+      fireEvent.change(box, { target: { value: 'cardiologist' } })
+      fireEvent.keyDown(box, { key: 'Enter' })
+      expect(document.activeElement).toBe(box)
+    })
+  })
 })

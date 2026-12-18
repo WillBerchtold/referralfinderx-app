@@ -24,6 +24,8 @@ export const SETTLE_MS = 500
 /** How long the page has to reach a search the box sent before the box follows the page again. */
 const ARRIVE_MS = 1500
 
+const touchScreen = () => typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches
+
 const KIND_ICON: Record<Suggestion['kind'], IconName> = { place: 'pin', specialty: 'heart', plan: 'shield', office: 'group' }
 const KIND_WORD: Record<Suggestion['kind'], string> = { place: 'Place', specialty: 'Specialty', plan: 'Plan', office: 'Office' }
 
@@ -93,6 +95,19 @@ const PhraseBox = forwardRef<HTMLInputElement, Props>(function PhraseBox({ vocab
     if (input.current && document.activeElement === input.current && latest.current.text.trim()) latest.current.read(latest.current.text, false)
   }), [])
 
+  // On a touch screen the keyboard covers half the map: it closes once a search is chosen
+  // (Search key, a suggestion) and when the map or the offices are touched.
+  const wrap = useRef<HTMLDivElement | null>(null)
+  const putAway = () => { if (touchScreen()) input.current?.blur() }
+  useEffect(() => {
+    const away = (e: PointerEvent) => {
+      if (e.pointerType !== 'touch' || document.activeElement !== input.current) return
+      if (!wrap.current?.contains(e.target as Node)) input.current?.blur()
+    }
+    document.addEventListener('pointerdown', away, true)
+    return () => document.removeEventListener('pointerdown', away, true)
+  }, [])
+
   const sensitive = detectSensitive(text).length > 0
   const reading = readPhrase(text, vocabulary)
   const hits = offices.text === text ? offices.hits : []
@@ -155,6 +170,7 @@ const PhraseBox = forwardRef<HTMLInputElement, Props>(function PhraseBox({ vocab
     }
     setText(item.text ?? text)
     setNote('')
+    putAway()
     if (item.filters && !samePhraseFilters(item.filters, current)) send(item.filters, true)
     else settle()
   }
@@ -167,13 +183,15 @@ const PhraseBox = forwardRef<HTMLInputElement, Props>(function PhraseBox({ vocab
     const office = !named && hits[0]
     if (office) return pick({ key: 'office', kind: 'office', label: office.name, office })
     read(text, true)
+    // A search the box could not read keeps the keyboard, to fix the words.
+    if (named && !sensitive) putAway()
   }
 
   const option = (i: number) => `${list}-${i}`
-  return <div className="mx-phrase-wrap">
+  return <div className="mx-phrase-wrap" ref={wrap}>
     <div className="mx-phrase">
       <Icon name="search" />
-      <input ref={setRefs} type="search" value={text} autoComplete="off" autoCapitalize="none" spellCheck={false}
+      <input ref={setRefs} type="search" enterKeyHint="search" value={text} autoComplete="off" autoCapitalize="none" spellCheck={false}
         role="combobox" aria-expanded={items.length > 0} aria-controls={list} aria-autocomplete="list"
         aria-activedescendant={shown >= 0 ? option(shown) : undefined}
         aria-label="Search by specialty, place or plan" placeholder="Search by specialty, place or plan"
