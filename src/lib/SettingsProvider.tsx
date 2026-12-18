@@ -6,7 +6,7 @@ import { SettingsContext, useSettings, type Settings } from './useSettings'
 // Re-exported (rather than updating every import) because several pages --
 // out of scope for this change -- import `useSettings` from this file. The hook and its context now live in ./useSettings, which
 // exports nothing but non-component values, satisfying fast refresh there.
-// oxlint-disable-next-line react/only-export-components -- pass-through re-export; real definition lives in ./useSettings, kept here so out-of-scope page importers keep working
+// Pass-through re-export; real definition lives in ./useSettings, kept here so out-of-scope page importers keep working
 export { useSettings }
 
 function load(): Settings {

@@ -121,7 +121,7 @@ export default function Settings() {
   const pageRef = useRef<HTMLDivElement>(null)
   const [headSlot, setHeadSlot] = useState<HTMLElement | null>(null)
   useLayoutEffect(() => {
-    // oxlint-disable-next-line react/set-state-in-effect -- the shell's title row is found once the page is in the document
+    // The shell's title row is found once the page is in the document
     setHeadSlot(pageRef.current?.closest('main')?.querySelector<HTMLElement>(':scope > .page-head') ?? null)
   }, [])
   // Its list opens from the link's own side, the start: the link follows the

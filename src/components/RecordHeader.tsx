@@ -40,7 +40,7 @@ function metaParts(office: Office): { doing: string; place: string } {
   return { doing, place }
 }
 
-// oxlint-disable-next-line react/only-export-components -- a plain function, not a component; the drawer needs the line as a string for its subtitle slot
+// A plain function, not a component; the drawer needs the line as a string for its subtitle slot
 export function recordMetaLine(office: Office): string {
   const { doing, place } = metaParts(office)
   return [doing, place].filter(Boolean).join(' · ')

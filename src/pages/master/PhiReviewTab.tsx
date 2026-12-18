@@ -84,7 +84,7 @@ export default function PhiReviewTab() {
       .catch((e) => setError(e instanceof Error ? e.message : "Couldn't run the check. Try again."))
       .finally(() => setLoading(false))
   }
-  useEffect(load, [kind, offset]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(load, [kind, offset])
 
   const items = page?.items ?? []
 

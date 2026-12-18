@@ -23,7 +23,7 @@ const SIGN_OUT_API_WAIT_MS = 3_000
 // importers -- several pages -- import `useAuth`, `ROLE_RANK` and `hasRole`
 // from this file. The real definitions live in ./authAccess, which exports nothing but
 // non-component values, satisfying fast refresh there.
-// oxlint-disable-next-line react/only-export-components -- pass-through re-exports; real definitions live in ./authAccess, kept here so page importers keep working
+// Pass-through re-exports; real definitions live in ./authAccess, kept here so page importers keep working
 export { hasRole, ROLE_RANK, useAuth } from './authAccess'
 
 /** Belt-and-suspenders: read `type` straight off the redirect URL rather than
@@ -331,7 +331,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     // Once per mount, like the boot it starts: every helper it calls reads
     // its own refs and setters, which are stable for the provider's life.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   /**

@@ -7,7 +7,7 @@ import { useStripWrapped } from './tabsWrap'
 // Re-exported (rather than updating every import) because several pages --
 // out of scope for this change -- import `tabId`/`tabPanelId` from this file.
 // The functions now live in ./tabIds.
-// oxlint-disable-next-line react/only-export-components -- pass-through re-exports; real definitions live in ./tabIds, kept here so out-of-scope pages/* importers keep working
+// Pass-through re-exports; real definitions live in ./tabIds, kept here so out-of-scope pages/* importers keep working
 export { tabId, tabPanelId }
 
 export interface TabItem {

@@ -177,7 +177,7 @@ export default function CommandPalette({
       setProvidersLoading(false)
       return
     }
-    // oxlint-disable-next-line react/set-state-in-effect -- drop stale rows and show the loading hint the moment a new query starts
+    // Drop stale rows and show the loading hint the moment a new query starts
     setProviders([])
     setProvidersLoading(true)
     const timer = setTimeout(() => {

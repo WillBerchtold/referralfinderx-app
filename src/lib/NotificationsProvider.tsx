@@ -90,7 +90,7 @@ const withSentence = (r: Omit<RenderedNotification, 'sentence'>): RenderedNotifi
  * type this client has no copy for (a newer server, mid-deploy) must not
  * reach the screen as an empty toast.
  */
-// oxlint-disable-next-line react/only-export-components -- a plain function, shared with the bell (components/NotificationBell.tsx) so both print one sentence per type
+// A plain function, shared with the bell (components/NotificationBell.tsx) so both print one sentence per type
 export function describeNotification(notification: AppNotification): RenderedNotification | null {
   const { type, payload } = notification
 

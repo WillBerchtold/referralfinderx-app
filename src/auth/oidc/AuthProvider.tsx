@@ -26,7 +26,7 @@ import { currentUser } from './session'
 import { finishSignIn, lastSignInWasFresh, setAsideForSetupLink, NOT_CONNECTED, signinRefusalOf, STILL_ENDED } from './signIn'
 import { forgetFreshSignIn, sessionHasEnded, wantsFreshSignIn } from '../freshSignIn'
 
-// oxlint-disable-next-line react/only-export-components -- pass-through re-exports, as the Supabase build's file has
+// Pass-through re-exports, as the Supabase build's file has
 export { hasRole, ROLE_RANK, useAuth } from '../authAccess'
 
 const RENEWAL_GRACE_MS = 30_000
@@ -174,7 +174,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       mgr.events.removeSilentRenewError(onRenewFailed)
       window.removeEventListener(SESSION_EXPIRED_EVENT, onSessionExpired)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   /**

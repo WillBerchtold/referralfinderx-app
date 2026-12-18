@@ -35,7 +35,7 @@ function membersText(n: number): string {
   return `all ${spellCount(n)} members`
 }
 
-// oxlint-disable-next-line react/only-export-components -- the prompts are computed here and read by the Teams page, the dashboard and the tests; one definition beside the cards that draw them
+// The prompts are computed here and read by the Teams page, the dashboard and the tests; one definition beside the cards that draw them
 export function setupPrompts({ teams, users }: { teams: readonly Team[]; users: readonly CurrentUser[] }): SetupPrompt[] {
   const out: SetupPrompt[] = []
   const active = (t: Team) => !t.archived
