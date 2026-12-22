@@ -22,4 +22,4 @@ You will get a reply when the report has been read. This project is shared as it
 
 ## Supported versions
 
-Only the latest commit on the main branch. There are no maintained release branches.
+The latest release and the main branch. Older releases do not get fixes.
