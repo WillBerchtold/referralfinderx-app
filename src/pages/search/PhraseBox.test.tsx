@@ -156,6 +156,19 @@ describe('the phrase box', () => {
     expect(box.value).toContain('cardiolog')
   })
 
+  it('follows the page again as soon as the search it sent arrives', () => {
+    vi.useFakeTimers()
+    const { rerender } = render(<PhraseBox vocabulary={lists} current={none} onApply={() => {}} />)
+    const box = screen.getByRole('combobox') as HTMLInputElement
+    fireEvent.change(box, { target: { value: 'pediatrics' } })
+    rerender(<PhraseBox vocabulary={lists} current={{ ...none, specialty: 'Pediatrics' }} onApply={() => {}} />)
+    expect(box.value).toBe('pediatrics')
+    rerender(<PhraseBox vocabulary={lists} current={{ ...none, specialty: 'Cardiology' }} onApply={() => {}} />)
+    expect(box.value).toContain('cardiolog')
+    act(() => { vi.advanceTimersByTime(ARRIVE_MS) })
+    expect(box.value).toContain('cardiolog')
+  })
+
   it('keeps the words being typed when the lists arrive late', () => {
     const was = { ...none, location: 'town:5507953000' }
     const { rerender } = render(<PhraseBox vocabulary={lists} current={was} onApply={() => {}} />)

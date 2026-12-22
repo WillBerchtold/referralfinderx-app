@@ -69,10 +69,10 @@ const PhraseBox = forwardRef<HTMLInputElement, Props>(function PhraseBox({ vocab
     const listsOnly = samePhraseFilters(seen.current, current)
     const ours = follow.sent !== null && samePhraseFilters(follow.sent, current)
     if (ours) {
-      // A timer still running finds nothing left to do.
-      if (follow.awaiting) setFollow({ ...follow, awaiting: false })
+      // The search arrived: stop waiting. A timer still running then changes nothing.
+      if (follow.awaiting) setFollow(f => ({ ...f, awaiting: false }))
     } else if (!follow.awaiting && !(listsOnly && follow.typed) && !samePhraseFilters(readPhrase(text, vocabulary), current)) {
-      if (follow.typed) setFollow({ ...follow, typed: false })
+      if (follow.typed) setFollow(f => ({ ...f, typed: false }))
       setText(writePhrase(current, vocabulary))
     }
   }
@@ -81,7 +81,7 @@ const PhraseBox = forwardRef<HTMLInputElement, Props>(function PhraseBox({ vocab
   const send = (filters: PhraseFilters, done = false) => {
     setFollow(f => ({ ...f, sent: filters, awaiting: true }))
     window.clearTimeout(awaitTimer.current)
-    awaitTimer.current = window.setTimeout(() => setFollow(f => ({ ...f, awaiting: false })), ARRIVE_MS)
+    awaitTimer.current = window.setTimeout(() => setFollow(f => f.awaiting ? { ...f, awaiting: false } : f), ARRIVE_MS)
     onApply(filters, typing.current)
     typing.current = !done
   }
