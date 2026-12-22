@@ -66,4 +66,20 @@ describe('Popover keeps an ordinary panel inside the box that clips it', () => {
     expect(1500 + shift + PANEL_W).toBeLessThanOrEqual(1552)
     expect(1500 + shift).toBeGreaterThanOrEqual(1008)
   })
+
+  it('is placed again when a pick inside it moves the trigger', () => {
+    rootBox = { left: 1300, right: 1340 }
+    const picker = (text: string) => (
+      <div data-testid="clip" style={{ overflowX: 'hidden' }}>
+        <Popover open onClose={() => {}} ariaLabel="Plan" trigger={<button type="button">Plan</button>}><p>{text}</p></Popover>
+      </div>
+    )
+    const view = render(picker('Any plan'))
+    const panel = screen.getByRole('dialog', { name: 'Plan' })
+    expect(parseFloat(panel.style.left)).toBeLessThan(0)
+    rootBox = { left: 1020, right: 1060 }
+    view.rerender(picker('Medicaid'))
+    // The trigger's new place has room for the whole panel: no shift is left over.
+    expect(panel.style.left).toBe('')
+  })
 })

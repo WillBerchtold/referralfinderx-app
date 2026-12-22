@@ -201,6 +201,10 @@ export default function Popover({
    * "How do I…?" link lands alone at the drawer's left, and its `end` list
    * would run past the drawer's left edge, cutting every title down to its
    * last few letters. With no such box, only the screen counts.
+   *
+   * Worked out again whenever the contents change: a pick can lay the page
+   * out anew under the open panel (a picked filter takes a row of its own),
+   * and the old shift would then push it out of its box.
    */
   const [shift, setShift] = useState(0)
   useLayoutEffect(() => {
@@ -231,7 +235,7 @@ export default function Popover({
       window.removeEventListener('resize', place)
       setShift(0)
     }
-  }, [open, portal, align])
+  }, [open, portal, align, children])
 
   /* A menu, said or found: with `menu` left out, a panel whose pressable
      things are all menu entries is one. Read from the panel before its first
