@@ -179,6 +179,36 @@ describe('the phrase box', () => {
     expect(box.value).toBe('sou')
   })
 
+  it('follows the page forward again to the last search it sent, after Back', () => {
+    const before = { ...none, location: 'town:5507953000' }
+    const sent = { ...none, specialty: 'Pediatrics' }
+    const { rerender } = render(<PhraseBox vocabulary={lists} current={before} onApply={() => {}} />)
+    const box = screen.getByRole('combobox') as HTMLInputElement
+    fireEvent.change(box, { target: { value: 'pediatrics' } })
+    rerender(<PhraseBox vocabulary={lists} current={sent} onApply={() => {}} />)
+    expect(box.value).toBe('pediatrics')
+    // Back.
+    rerender(<PhraseBox vocabulary={lists} current={before} onApply={() => {}} />)
+    expect(box.value).toBe('in Milwaukee')
+    // Forward.
+    rerender(<PhraseBox vocabulary={lists} current={sent} onApply={() => {}} />)
+    expect(box.value).toBe('pediatrician')
+    // Words typed after that still stay when the lists arrive late.
+    fireEvent.change(box, { target: { value: 'pedi' } })
+    rerender(<PhraseBox vocabulary={{ ...lists }} current={sent} onApply={() => {}} />)
+    expect(box.value).toBe('pedi')
+  })
+
+  it('keeps the words of the search it sent when the lists arrive after it', () => {
+    const { rerender } = render(<PhraseBox vocabulary={lists} current={none} onApply={() => {}} />)
+    const box = screen.getByRole('combobox') as HTMLInputElement
+    const sent = { ...none, specialty: 'Pediatrics' }
+    fireEvent.change(box, { target: { value: 'pediatrics' } })
+    rerender(<PhraseBox vocabulary={lists} current={sent} onApply={() => {}} />)
+    rerender(<PhraseBox vocabulary={{ ...lists, specialties: ['Cardiology'] }} current={sent} onApply={() => {}} />)
+    expect(box.value).toBe('pediatrics')
+  })
+
   it('makes one step for Back per typing: the first search adds it, the rest replace it', () => {
     const onApply = vi.fn()
     render(<PhraseBox vocabulary={lists} current={none} onApply={onApply} />)
