@@ -115,8 +115,9 @@ function DownloadList() {
           here again.
         </p>
         <p>
-          Not in the file: notes, wait times, ages seen, an office’s second and later specialties, closed offices,
-          hidden plans, your own columns and check dates. This is not a backup.
+          Not in the file: notes, wait times, ages seen, an office’s second and later specialties, site labels, NPI and
+          license numbers, links to a group or practice, closed offices, hidden plans, your own columns and check dates.
+          This is not a backup.
         </p>
         <div className="grid justify-items-start gap-2">
           <Button icon="download" loading={saving} busyLabel="Downloading" style={{ minWidth: saving ? width : undefined }}
