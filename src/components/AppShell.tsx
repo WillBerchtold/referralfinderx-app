@@ -74,24 +74,26 @@ function RailItem({ entry, iconRail, count, current }: {
 /** What the page says in the fax header line (faxLine.ts), held outside the
  *  shell's state so publishing it re-renders the line, not the shell. */
 interface FaxStore {
-  publish: (say: FaxLineSay | null) => void
+  publish: (say: FaxLineSay | null, over?: boolean) => void
   subscribe: (listener: () => void) => () => void
   get: () => FaxLineSay | null
 }
 
 function createFaxStore(): FaxStore {
   let say: FaxLineSay | null = null
+  let sayOver: FaxLineSay | null = null
   const listeners = new Set<() => void>()
   return {
-    publish: (next) => {
-      say = next
+    publish: (next, over) => {
+      if (over) sayOver = next
+      else say = next
       for (const l of listeners) l()
     },
     subscribe: (listener) => {
       listeners.add(listener)
       return () => { listeners.delete(listener) }
     },
-    get: () => say,
+    get: () => sayOver ?? say,
   }
 }
 

@@ -21,7 +21,11 @@ export interface FaxLineSay {
   problem?: boolean
 }
 
-type Publish = (say: FaxLineSay | null) => void
+/**
+ * `over`: said over the page's own words, by a form open on top of the page. The page's words are kept underneath, still
+ * brought up to date by the page, and show again once null takes back what was said over them.
+ */
+type Publish = (say: FaxLineSay | null, over?: boolean) => void
 
 /** The shell's setter. Outside the shell (a test, the sign-in screens) a no-op. */
 export const FaxLineContext = createContext<Publish>(() => {})
@@ -29,8 +33,9 @@ export const FaxLineContext = createContext<Publish>(() => {})
 /**
  * Say `say` in the fax header line while the calling page is mounted; pass
  * null to hand the line back to the shell. Re-said only when a value changes.
+ * `over`: for a form open on top of the page (see Publish).
  */
-export function useFaxLine(say: FaxLineSay | null): void {
+export function useFaxLine(say: FaxLineSay | null, over = false): void {
   const publish = useContext(FaxLineContext)
   const words = say?.words
   const n = say?.count?.n
@@ -40,7 +45,7 @@ export function useFaxLine(say: FaxLineSay | null): void {
   const off = say === null
   useEffect(() => {
     if (off) {
-      publish(null)
+      publish(null, over)
       return
     }
     publish({
@@ -48,7 +53,7 @@ export function useFaxLine(say: FaxLineSay | null): void {
       count: n === undefined || noun === undefined ? undefined : { n, noun },
       busy,
       problem,
-    })
-    return () => publish(null)
-  }, [publish, off, words, n, noun, busy, problem])
+    }, over)
+    return () => publish(null, over)
+  }, [publish, over, off, words, n, noun, busy, problem])
 }
