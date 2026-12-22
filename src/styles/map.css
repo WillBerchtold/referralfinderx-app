@@ -72,7 +72,7 @@ main:has(> .mx) > [data-notice-holder] {
 .mx [hidden] { display: none !important; }
 .mx svg { flex: none; }
 .mx h1, .mx h2, .mx p { margin: 0; }
-.mx h1 { font-size: var(--fs-19); font-weight: 700; letter-spacing: var(--ds-type-track-title); }
+.mx h1 { font-size: var(--fs-19); line-height: 1.3; font-weight: 700; letter-spacing: var(--ds-type-track-title); }
 .mx .mx-icon { width: 36px; height: 36px; border-radius: var(--ds-radius-m); flex: none; }
 .mx .mx-icon:hover { background: var(--faint); }
 .mx .mapx-stage {
@@ -198,7 +198,7 @@ main:has(> .mx) > [data-notice-holder] {
   align-items: center;
   justify-content: space-between;
   min-height: 46px;
-  padding: 0 18px;
+  padding: 4px 18px;
   border-bottom: 1px solid var(--rule);
 }
 .mx .mx-sort { display: flex; align-items: center; gap: 4px; font-size: var(--fs-14); color: var(--sub); }
@@ -550,7 +550,7 @@ main:has(> .mx) > [data-notice-holder] {
   .mx.mx-expanded:not(.mx-open) .mx-results { visibility: hidden; }
   .mx .mapx-map { grid-area: 2 / 1; }
   .mx .mx-results, .mx .mx-card { grid-area: 3 / 1; border-right: 0; }
-  .mx .mx-summary { min-height: 42px; padding: 0 12px; }
+  .mx .mx-summary { min-height: 42px; padding: 4px 12px; }
   .mx .mx-sort { margin-left: auto; margin-right: 14px; }
   .mx .mx-mobile { display: inline-flex; }
   .mx.mx-open .mapx-stage:not([data-unavailable]) { grid-template-rows: auto minmax(232px,1fr) minmax(0, 46%); }
@@ -633,7 +633,7 @@ main:has(> .mx) > [data-notice-holder] {
 .mx.mx-page .mx-chip { height: 31px; padding: 0 8px; gap: 5px; border-radius: 9px; font-size: var(--fs-12); font-weight: 600; background: var(--tint); color: var(--strong); border: 0; }
 .mx.mx-page .mx-filter.mx-icon { width: 34px; height: 34px; border-radius: 9px; background: var(--faint); border: 0; margin-left: auto; }
 .mx.mx-page .mx-results, .mx.mx-page .mx-card { flex: 1; border: 0; border-top: 1px solid var(--rule); }
-.mx.mx-page .mx-summary { min-height: 54px; padding: 0 21px; border: 0; }
+.mx.mx-page .mx-summary { min-height: 54px; padding: 8px 21px; border: 0; }
 .mx.mx-page .mx-summary h1 { font-size: 20px; }
 .mx.mx-page .mx-row { align-items: flex-start; padding: 13px 21px 14px; gap: 13px; border: 0; }
 .mx.mx-page .mx-row:after { content: ""; position: absolute; bottom: 0; left: 21px; right: 20px; height: 1px; background: var(--rule); }
@@ -704,8 +704,11 @@ main:has(> .mx) > [data-notice-holder] {
   .mx.mx-page .mx-card { height: min(54dvh, 470px); padding-bottom: env(safe-area-inset-bottom); }
   /* An open office keeps its whole card on screen: the sheet row takes the card's height and the map gives way. */
   .mx.mx-page.mx-open .mapx-stage:not([data-unavailable]) { grid-template-rows: auto minmax(0,1fr) auto; }
-  .mx.mx-page.mx-listing .mx-results { height: auto; max-height: 70dvh; }
-  .mx.mx-page .mx-summary { min-height: 47px; padding: 3px 16px 0; }
+  /* With the map away there is nothing for the sheet to lie over but the filters. */
+  .mx.mx-page.mx-listing .mx-results { height: auto; max-height: 70dvh; margin-top: 0; border-radius: 0; }
+  .mx.mx-page .mx-summary { min-height: 47px; padding: 4px 16px; }
+  /* No room for both: the office that is not on the map says so on its own card. */
+  .mx.mx-page .mx-aside + .mx-aside { display: none; }
   .mx.mx-page .mx-summary h1 { font-size: 18px; }
   .mx.mx-page .mx-summary .mx-mobile { display: inline-flex; color: var(--strong); padding: 6px; }
   .mx.mx-page .mx-summary .mx-sort { margin-left: auto; margin-right: 12px; }
