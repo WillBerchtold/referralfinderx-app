@@ -190,6 +190,7 @@ main:has(> .mx) > [data-notice-holder] {
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+  position: relative;
   border-right: 1px solid var(--edge);
 }
 .mx .mx-summary, .mx .mx-nav {
@@ -245,6 +246,13 @@ main:has(> .mx) > [data-notice-holder] {
 .mx .mx-fax, .mx .mx-phone { position: relative; white-space: nowrap; }
 .mx .mx-fax strong { font-size: var(--fs-16); font-weight: 700; color: var(--ink); }
 .mx .mx-phone a, .mx .mx-phone .mx-digits { color: var(--ink); font-size: var(--fs-14); font-weight: 500; letter-spacing: inherit; }
+/* How the keyboard moves through the list: read out with it, and on screen while a key press has put the focus there. */
+.mx .mx-keys { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.mx .mx-rows:has(.mx-name :focus-visible) + .mx-keys {
+  width: auto; height: auto; clip-path: none; inset: auto 0 0; z-index: 1; padding: 8px 16px;
+  border-top: 1px solid var(--rule); background: var(--tint); color: var(--ink); font-size: var(--fs-13); text-align: center;
+}
+.mx .mx-rows { scroll-padding-bottom: 38px; }
 .mx .mx-status { color: var(--sub); font-size: inherit; line-height: inherit; }
 .mx .mx-line .mx-status { margin-left: auto; font-weight: 600; }
 .mx .mx-rows { container-type: inline-size; }

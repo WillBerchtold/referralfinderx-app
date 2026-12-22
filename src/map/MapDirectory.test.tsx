@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { useState } from 'react'
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
 import { offices } from '../dev/fixtureData'
 import type { Office } from '../lib/types'
@@ -116,6 +117,32 @@ describe('the keyboard (rule 17)', () => {
     // Enter on a focused button is a click: it opens the card.
     fireEvent.click(document.activeElement!)
     expect(screen.getByRole('heading', { name: list[0].provider_name })).toBeVisible()
+  })
+
+  it('reads an office out whole, and says how the list is moved through', async () => {
+    const office = { ...list[0], specialty: 'Cardiology', new_patients: 'accepted' as const, insurance: { Medicaid: 'unknown' as const } }
+    render(<MemoryRouter><MapDirectory {...model} offices={[office, list[1]]} plans={['Medicaid']} /></MemoryRouter>)
+    await screen.findByText('Origin')
+    expect(rows()[0].querySelector('.mx-name button')).toHaveAccessibleName(
+      `A, ${office.provider_name}, Cardiology, 0.3 miles, Taking new patients, Medicaid: Not sure`)
+    expect(screen.getByRole('group', { name: 'Offices' })).toHaveAccessibleDescription('Up and down arrows move through the list.')
+  })
+
+  it('keeps focus when a filter is removed: on the next one, else in the search box', async () => {
+    function Page() {
+      const [keys, setKeys] = useState(['specialty:Cardiology', 'location:town', 'insurance:Medicaid'])
+      return <MapDirectory {...model} search={<input aria-label="Search" />}
+        chips={keys.map(key => ({ key, label: key, onRemove: () => setKeys(keys.filter(k => k !== key)) }))} />
+    }
+    render(<MemoryRouter><Page /></MemoryRouter>)
+    await screen.findByText('Origin')
+    const remove = (name: string) => { const chip = screen.getByRole('button', { name: 'Remove ' + name }); chip.focus(); fireEvent.click(chip) }
+    remove('location:town')
+    expect(screen.getByRole('button', { name: 'Remove insurance:Medicaid' })).toHaveFocus()
+    remove('insurance:Medicaid')
+    expect(screen.getByRole('button', { name: 'Remove specialty:Cardiology' })).toHaveFocus()
+    remove('specialty:Cardiology')
+    expect(screen.getByRole('textbox', { name: 'Search' })).toHaveFocus()
   })
 
   it('puts the map\'s controls next after the results, with the skip button kept', async () => {

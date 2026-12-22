@@ -31,7 +31,7 @@ export function useCarousel(strip: RefObject<HTMLElement | null>, count: number,
   const [seen, setSeen] = useState({ list, at: 0 })
   const at = seen.list === list ? seen.at : 0
   // The browser keeps the card it had snapped to in view wherever the new order puts it.
-  useLayoutEffect(() => { if (strip.current) strip.current.scrollLeft = 0 }, [strip, list])
+  useLayoutEffect(() => strip.current?.scrollTo?.({ left: 0, behavior: 'instant' }), [strip, list])
   const played = useRef(false)
   useEffect(() => {
     const el = strip.current

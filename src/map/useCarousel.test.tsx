@@ -27,6 +27,7 @@ function laidOut(strip: HTMLElement) {
     Object.defineProperty(card, 'offsetLeft', { configurable: true, value: 12 + i * 300 })
     ;(card as HTMLElement).animate = animate as unknown as HTMLElement['animate']
   })
+  strip.scrollTo = ((to: ScrollToOptions) => { strip.scrollLeft = to.left! }) as HTMLElement['scrollTo']
   strip.getClientRects = () => [{}] as unknown as DOMRectList
   strip.animate = animate as unknown as HTMLElement['animate']
 }
