@@ -412,7 +412,7 @@ const PickRow = memo(function PickRow({ option: o, on, flat, inSheet, hintId, on
           </span>
         </span>
       ) : (
-        // A long name (an insurer and its line, "Neighborhood Health Plan of Rhode Island — Medicaid") wraps to a
+        // A long name (an insurer and its line, "Bramblecote Health Plan of Wisconsin — Medicaid") wraps to a
         // second line, so its end (the line) is never cut off.
         <span className="min-w-0 flex-1 line-clamp-2 [overflow-wrap:anywhere]" title={o.label ?? o.value}>{o.label ?? o.value}</span>
       )}

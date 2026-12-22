@@ -92,7 +92,7 @@ export interface SentRequest {
 /**
  * A fake `fetch` for the clinic API: the lists the queue reads, the approve it
  * posts, and `{}` for anything else. Every request is recorded, so a test can
- * read the body that really went out (RULEBOOK 1: prove what he sees).
+ * read the body that really went out.
  */
 export function fakeClinicFetch(opts: {
   list?: unknown[]

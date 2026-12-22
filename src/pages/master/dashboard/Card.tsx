@@ -5,8 +5,7 @@ import Skeleton from '../../../ui/Skeleton'
 import { CARD, CARD_H, CARD_H3, K_ICO, MORE, NOTE, PAIR, PAIR_B, PAIR_NOTE, PAIR_SPAN, SPAN } from './styles'
 
 /**
- * The two card glyphs the mock-up draws (mockups/src/icons.svg `i-alert`,
- * `i-lock`) that the app's sprite has no symbol for: a circle with an
+ * The two card glyphs that the app's sprite has no symbol for: a circle with an
  * exclamation mark (Needs you today) and a padlock (Account safety). Drawn
  * with the sprite's own `.icon` rules, so they match every other glyph.
  */
