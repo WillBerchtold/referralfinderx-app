@@ -36,9 +36,7 @@ export const DEFAULT_APP_ORIGIN = 'http://localhost:5173'
 
 /**
  * The deployed app's origin (`https://app.example.com`), from `VITE_APP_ORIGIN`
- * or the default. Open Graph needs absolute URLs, so index.html writes
- * `%APP_ORIGIN%` in its `og:url`, `og:image` and `twitter:image` tags and this
- * fills it in. Anything but a bare http(s) origin stops the build.
+ * or the default. Anything but a bare http(s) origin stops the build.
  */
 export function resolveAppOrigin(value: string | undefined): string {
   const raw = (value ?? '').trim() || DEFAULT_APP_ORIGIN
@@ -54,14 +52,28 @@ export function resolveAppOrigin(value: string | undefined): string {
   return url.origin
 }
 
+/**
+ * index.html with its `%APP_ORIGIN%` placeholders filled in: the origin, then
+ * the base path when the app is served under one (`/map/`).
+ */
+export function fillAppOrigin(html: string, origin: string, base: string): string {
+  return html.replaceAll('%APP_ORIGIN%', origin + base.replace(/\/$/, ''))
+}
+
+/**
+ * Open Graph needs absolute URLs, so index.html writes `%APP_ORIGIN%` in its
+ * `og:url`, `og:image` and `twitter:image` tags and this fills it in.
+ */
 export function appOrigin(): Plugin {
   let origin = DEFAULT_APP_ORIGIN
+  let base = '/'
   return {
     name: 'rfx-app-origin',
     configResolved(config) {
       origin = resolveAppOrigin(config.env.VITE_APP_ORIGIN as string | undefined)
+      base = config.base
     },
-    transformIndexHtml: { order: 'pre', handler: (html) => html.replaceAll('%APP_ORIGIN%', origin) },
+    transformIndexHtml: { order: 'pre', handler: (html) => fillAppOrigin(html, origin, base) },
   }
 }
 
@@ -467,6 +479,20 @@ export const DEMO_SWAPS: Record<string, string> = {
   'src/lib/supabase.ts': 'src/dev/demoSupabase.ts',
 }
 
+/**
+ * The settings the public demo's build must be given. Any other build may leave them out; the demo is a public page,
+ * and their defaults (the development server's address, a mailbox that reaches no one) would be shown to its readers.
+ */
+export function checkDemoSettings(env: Record<string, string | undefined>): void {
+  const needed = {
+    VITE_APP_ORIGIN: 'the address it will be served from, such as https://directory.example.org',
+    VITE_CONTACT_EMAIL: 'the address its loading screen offers for help',
+  }
+  const missing = Object.entries(needed).filter(([name]) => !env[name]?.trim())
+  if (missing.length === 0) return
+  throw new Error(`The demo build needs ${missing.map(([name, what]) => `${name} (${what})`).join(' and ')}. See deploy/cloudflare/README.md.`)
+}
+
 export function demoBuild(): Plugin {
   let on = false
   let swaps = new Map<string, string>()
@@ -475,6 +501,7 @@ export function demoBuild(): Plugin {
     enforce: 'pre',
     configResolved(config) {
       on = config.mode === 'demo'
+      if (on && config.command === 'build') checkDemoSettings(config.env as Record<string, string | undefined>)
       swaps = new Map(Object.entries(DEMO_SWAPS).map(([from, to]) => [resolvePath(config.root, from), resolvePath(config.root, to)]))
     },
     async resolveId(source, importer, options) {

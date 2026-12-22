@@ -13,7 +13,8 @@ export default defineConfig(({ mode }) => ({
    * refuses the setting.
    */
   base: basePath(mode, loadEnv(mode, process.cwd(), '').BASE_PATH),
-  // appOrigin: fills the Open Graph tags' origin from VITE_APP_ORIGIN.
+  // appOrigin: fills the Open Graph tags' address from VITE_APP_ORIGIN and the
+  // base path.
   // appName: fills the title, Open Graph and boot-screen name from VITE_APP_NAME.
   // manifestName: the same name in app.webmanifest, in dev and in the build.
   // contactEmail: fills the boot screen's address from VITE_CONTACT_EMAIL.
@@ -27,8 +28,8 @@ export default defineConfig(({ mode }) => ({
   // development server only.
   // signInChoice: the sign-in the build carries (VITE_AUTH_PROVIDER: supabase
   // or oidc).
-  // demoBuild: the public demo's own root, with no sign-in client (demo mode
-  // only). All eleven in vite.plugins.ts.
+  // demoBuild: the public demo's own root, with no sign-in client, and the
+  // settings its build must be given (demo mode only). All eleven in vite.plugins.ts.
   plugins: [signInChoice(), demoBuild(), react(), tailwindcss(), appOrigin(), appName(), manifestName(), contactEmail(), engineHiddenWords(), authEmailDomain(), htmlCommentStrip(), thirdPartyNotices(), sampleMap()],
   /**
    * The map's worker (src/map/engine.ts, `?worker&url`) is built as an ES

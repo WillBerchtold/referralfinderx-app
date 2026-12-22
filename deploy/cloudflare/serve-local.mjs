@@ -3,7 +3,7 @@
  * runs (handler.mjs), with no account: the site from dist-demo/ and the map
  * from a file on disk, read in place.
  *
- *   npm run build:demo
+ *   VITE_APP_ORIGIN=http://localhost:8788 VITE_CONTACT_EMAIL=help@example.org npm run build:demo
  *   npm run demo:serve                       # the sample map of Milwaukee
  *   DEMO_MAP_FILE=/path/to/us.pmtiles npm run demo:serve
  *

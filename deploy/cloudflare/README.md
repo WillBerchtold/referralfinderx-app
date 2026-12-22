@@ -13,7 +13,7 @@ variables when deploying.
 ## Try it on this computer first
 
 ```sh
-npm run build:demo
+VITE_APP_ORIGIN=http://localhost:8788 VITE_CONTACT_EMAIL=help@example.org npm run build:demo
 npm run demo:serve                        # the sample map of Milwaukee
 DEMO_MAP_FILE=/path/to/us.pmtiles npm run demo:serve
 ```
@@ -23,7 +23,10 @@ against the files on disk; the map file is read in place, never copied.
 
 ## Deploy
 
-1. Build: `npm run build:demo`.
+1. Build, with the address the demo will have and a mailbox someone reads:
+   `VITE_APP_ORIGIN=https://demo.example.org VITE_CONTACT_EMAIL=help@example.org npm run build:demo`.
+   The first goes into the link-preview tags, the second into the loading
+   screen's help line. Without both, the build stops.
 2. Create a bucket and upload the map file under a dated name, for example
    `us50-20261216.pmtiles`. A new map is a new object: upload it under a new
    name, then change `MAP_KEY`. Never overwrite the object the site is serving.
@@ -39,10 +42,12 @@ with that site's own Worker passing every address under `/map/` to this one
 through a service binding. The reader then sees one address only, and the
 site's own pages may hold the map in a frame.
 
-1. Build for that path, and allow that site to frame it:
-   `BASE_PATH=/map/ FRAME_SAME_SITE=1 npm run build:demo`. Built files, fonts,
-   the map's glyphs, outlines, places and file, and the app's own links all
-   move under `/map/`. Without `BASE_PATH` the build is the one above.
+1. Build for that path, and allow that site to frame it: put
+   `BASE_PATH=/map/ FRAME_SAME_SITE=1` in front of the build command above, with
+   the larger site's address as `VITE_APP_ORIGIN` (no path: the build adds it).
+   Built files, fonts, the map's glyphs, outlines, places and file, the app's
+   own links and the link-preview tags all move under `/map/`. Without
+   `BASE_PATH` the build is the one above.
 2. In `wrangler.toml`, set `BASE_PATH = "/map/"` under `[vars]`, and leave the
    Worker without a public address of its own (`workers_dev = false`, no
    route): the site reaches it through its service binding.
