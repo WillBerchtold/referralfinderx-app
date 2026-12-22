@@ -854,7 +854,7 @@ export const CHAPTERS: TourChapter[] = [
         key: 'requests',
         title: 'Updates waiting for you',
         // Every request is filed pending, an Advanced user's too.
-        body: 'What a Basic user sends lands here, closures included. The data hygiene engine checks it, then a reviewer approves. Your own suggestions wait here too, and you can approve them.',
+        body: 'What a Basic user sends lands here, closures included, and a reviewer decides. Your own suggestions wait here too, and you can approve them.',
         route: '/requests',
         // The count line, the view control and the first request, not the
         // whole list: a list that fills main at 1024 wide leaves the note no
@@ -878,7 +878,7 @@ export const CHAPTERS: TourChapter[] = [
       },
       sampleStep(
         'approve', 'request-approve', 'Approve it',
-        'The data hygiene engine checks a request before you decide. Approve applies a change for everyone; fix a typo in place first if you need to. Try it on this sample request: press Approve.',
+        'Read the request before you decide. Approve applies a change for everyone; fix a typo in place first if you need to. Try it on this sample request: press Approve.',
         'Approve the sample',
         { tip: 'Reject takes an optional reason, and the person who sent it reads it.' },
       ),

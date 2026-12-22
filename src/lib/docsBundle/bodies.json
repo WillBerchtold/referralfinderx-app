@@ -682,7 +682,7 @@
           {
             "term": "Town or county",
             "text": [
-              "Several, any of them. A town also finds the offices in its villages and neighbourhoods. A county, or one of your areas, finds the offices in its towns."
+              "Several, any of them. A town also finds the offices in its villages and neighborhoods. A county, or one of your areas, finds the offices in its towns."
             ]
           },
           {
@@ -1138,12 +1138,6 @@
       {
         "type": "p",
         "text": [
-          "The data hygiene engine can mark a record checked too. The word with the name reads the same. The line above the name and the last lines then say “Verified 16 Sep 2026 by the ReferralFinderX data hygiene engine”. When that check is old, the sentence after it reads “Last filled by the same engine 4 months ago. Worth reconfirming.”"
-        ]
-      },
-      {
-        "type": "p",
-        "text": [
           "“Last changed” is not a check. It moves whenever the office's own details are saved, even for a typo fix."
         ]
       },
@@ -1153,7 +1147,7 @@
         "title": "Before you rely on a number",
         "body": [
           [
-            "With no word, or with Reconfirm or Unconfirmed, ring the office to confirm the phone and the plan before you give them out."
+            "With no word, or with Reconfirm or Unconfirmed, call the office to confirm the phone and the plan before you give them out."
           ],
           [
             "Found something wrong? ",
@@ -2355,7 +2349,7 @@
             "kind": "ui",
             "text": "Ask or report"
           },
-          " and say which page you were on. We link that page for you."
+          " and say which page you were on. The page is linked for you."
         ]
       }
     ]
@@ -2906,14 +2900,14 @@
             "stance": "do",
             "title": "You spoke to the office",
             "text": [
-              "The phone number and insurance on screen match what the office told you, or you rang the number and booked."
+              "The phone number and insurance on screen match what the office told you, or you called the number and booked."
             ]
           },
           {
             "stance": "dont",
             "title": "You checked one detail",
             "text": [
-              "The stamp is about the whole record, not the one number you happened to ring."
+              "The stamp is about the whole record, not the one number you happened to call."
             ]
           },
           {
@@ -3016,12 +3010,12 @@
           " and pick the office's town from the list; its county comes with it. A town that is not on the list: ",
           {
             "kind": "ui",
-            "text": "Tell us in Ask or report"
+            "text": "Use Ask or report"
           },
           ", which opens Ask or report (on an Advanced or Master account, ",
           {
             "kind": "ui",
-            "text": "Ask us to add it."
+            "text": "Ask to add it."
           },
           ")."
         ]
@@ -3205,7 +3199,7 @@
           ", then a hint: ",
           {
             "kind": "em",
-            "text": "Tell us its name and town. It shows for everyone once it is checked."
+            "text": "Give its name and town. It shows for everyone once it is checked."
           }
         ]
       },
@@ -3232,12 +3226,12 @@
             ". Choose from the list. If yours is not there, the list offers ",
             {
               "kind": "ui",
-              "text": "Tell us in Ask or report"
+              "text": "Use Ask or report"
             },
             ", which opens Ask or report; an Advanced or Master account gets ",
             {
               "kind": "ui",
-              "text": "Ask us to add it"
+              "text": "Ask to add it"
             },
             " there instead. Tags are optional and come from the list too."
           ],
@@ -3337,19 +3331,19 @@
           " ",
           {
             "kind": "ui",
-            "text": "Tell us in Ask or report"
+            "text": "Use Ask or report"
           },
           " opens Ask or report, where you name the town. On an Advanced or Master account the line reads ",
           {
             "kind": "ui",
-            "text": "Ask us to add it."
+            "text": "Ask to add it."
           },
           " instead: it opens a box for the town's name, and ",
           {
             "kind": "ui",
             "text": "Send request"
           },
-          " sends it to us."
+          " sends it to your clinic’s Masters."
         ]
       },
       {
@@ -3783,7 +3777,7 @@
             "kind": "ui",
             "text": "Keep it"
           },
-          ". The office stays open and the app says “Closing cancelled”."
+          ". The office stays open and the app says “Closing canceled”."
         ]
       },
       {
@@ -4122,37 +4116,6 @@
         ]
       },
       {
-        "type": "p",
-        "text": [
-          "Some requests also carry a ",
-          {
-            "kind": "ui",
-            "text": "Verification"
-          },
-          " section from the data hygiene engine. While it shows ",
-          {
-            "kind": "ui",
-            "text": "Being checked"
-          },
-          ", ",
-          {
-            "kind": "ui",
-            "text": "You can approve once the check is back."
-          },
-          " If the checked value differs from the request, choose ",
-          {
-            "kind": "ui",
-            "text": "Use the checked value"
-          },
-          " or ",
-          {
-            "kind": "ui",
-            "text": "Keep this change"
-          },
-          ". Nothing is written until you approve."
-        ]
-      },
-      {
         "type": "subsection",
         "id": "approving-or-rejecting",
         "title": "Approving or rejecting"
@@ -4461,23 +4424,13 @@
   "specialty-catalog": {
     "id": "specialty-catalog",
     "standfirst": [
-      "The guided tour's Advanced settings chapter opens Data quality and Undo history. This page starts after it and covers how specialties are chosen, now that the lists are fixed."
+      "The guided tour's Advanced settings chapter opens Data quality and Undo history. This page starts after it and covers how specialties are chosen."
     ],
     "blocks": [
       {
         "type": "p",
         "text": [
-          "Specialties and subspecialties come from one standard list. Advanced settings no longer has a ",
-          {
-            "kind": "ui",
-            "text": "Specialties"
-          },
-          " or ",
-          {
-            "kind": "ui",
-            "text": "Subspecialties"
-          },
-          " tab."
+          "Specialties and subspecialties come from one standard list. A name that is not on it cannot be typed in."
         ]
       },
       {
@@ -4496,12 +4449,12 @@
           " and offers ",
           {
             "kind": "ui",
-            "text": "Ask us to add it"
+            "text": "Ask to add it"
           },
           ". Press it and the note reads ",
           {
             "kind": "ui",
-            "text": "Sent to ReferralFinderX."
+            "text": "Sent to your clinic’s Masters."
           },
           " The Tags box works the same way."
         ]
@@ -4512,7 +4465,7 @@
           "The request is for Advanced and Master accounts. A Basic account sees ",
           {
             "kind": "ui",
-            "text": "Tell us in Ask or report"
+            "text": "Use Ask or report"
           },
           " there instead, which opens Ask or report."
         ]
@@ -4523,7 +4476,7 @@
           "Saving an office with a specialty that is not on the list is refused, and the note reads ",
           {
             "kind": "ui",
-            "text": "That specialty is not on our list. Pick one from the list, or ask us to add it."
+            "text": "That specialty is not on the list. Pick one from the list, or ask for it to be added."
           }
         ]
       },
@@ -4603,7 +4556,7 @@
               "Press ",
               {
                 "kind": "ui",
-                "text": "Ask us to add it"
+                "text": "Ask to add it"
               },
               ", type the ",
               {
@@ -4618,7 +4571,7 @@
               ". The note reads ",
               {
                 "kind": "ui",
-                "text": "Sent to ReferralFinderX."
+                "text": "Sent to your clinic’s Masters."
               }
             ]
           }
@@ -5067,17 +5020,12 @@
             "kind": "ui",
             "text": "Every approved or rejected change, newest first."
           },
-          " It also lists the edits that never went to review: a ",
+          " It also lists the edits that never went to review, such as a ",
           {
             "kind": "ui",
             "text": "Direct edit"
           },
-          " and an ",
-          {
-            "kind": "ui",
-            "text": "Automatic update"
-          },
-          " by the data hygiene engine, each with the outcome ",
+          ", each with the outcome ",
           {
             "kind": "ui",
             "text": "Applied"
@@ -5476,7 +5424,7 @@
       {
         "type": "note",
         "text": [
-          "The sample app has no ",
+          "The online demo has no ",
           {
             "kind": "ui",
             "text": "Load a spreadsheet"
@@ -7495,19 +7443,6 @@
           ],
           [
             "An office you open shows its card under the map, in place of the list."
-          ],
-          [
-            "On the demo’s own map page, the offices under the map are cards you swipe sideways, one at a time, with “3 of 12” above them. A switch on the map chooses ",
-            {
-              "kind": "ui",
-              "text": "All offices"
-            },
-            " or ",
-            {
-              "kind": "ui",
-              "text": "Taking new patients"
-            },
-            "."
           ]
         ]
       },
