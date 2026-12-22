@@ -16,7 +16,7 @@ import { candidates, confirmed, formatted, inArea, miles, order, street, taking,
 import { RADII, useMapHash } from './hashState'
 import { Icon } from './Icon'
 import MapStage from './MapStage'
-import { CAPPED_RINGS, MIDDLE_NOTE, NOT_ON_MAP, WIDE_NOTE, cappedLine, confirmedLine, unconfirmedLine, unplacedLine } from './words'
+import { CAPPED_RINGS, MIDDLE_NOTE, NOT_ON_MAP, WIDE_NOTE, awayLine, cappedLine, confirmedLine, onlyLine, unconfirmedLine, unplacedLine } from './words'
 import { OfficeCard, PlanAnswers, Status, SuitePicker, Telephone } from './OfficeCard'
 import { BASE, DEMO } from '../lib/site'
 import type { Scene } from './Overlay'
@@ -42,6 +42,10 @@ interface Props {
   town: string
   /** The insurance plans the search is filtered by: every office says where it stands on them. */
   plans?: readonly string[]
+  /** With a distance set: the picked place the distance is measured from. The offices are then every town's, and the page keeps the near ones. */
+  near?: { id: string; point: Position; label: string }
+  /** The picked places the offices are limited to, for the line that says so when a distance is set. `cut`: too many offices match to look past them. */
+  only?: { places: string; cut: boolean }
   /** The towns and counties the search is filtered by, whose borders the map draws. */
   outlines?: readonly string[]
   session: string
@@ -103,6 +107,11 @@ function MiddleNote({ wide, onTown }: { wide: boolean; onTown: () => void }) {
 }
 
 const NO_PLANS: readonly string[] = []
+
+/** The town an office is filed under: its id, else its text. */
+function townOf(office: Office) {
+  return office.town ?? office.location
+}
 
 function Result({ row, hot, town, plans, hover, open, current, mapped, badged, full }: {
   /** The full map page's row: name and miles, the address, then intake, phone and fax. */
@@ -170,7 +179,7 @@ function Result({ row, hot, town, plans, hover, open, current, mapped, badged, f
 }
 
 export default function MapDirectory(props: Props) {
-  const { offices, pins, active, pending, town, session, plans = NO_PLANS } = props
+  const { offices, pins, active, pending, town, session, near, only, plans = NO_PLANS } = props
   const [sort, setSort] = useState<Sort>('distance')
   const [list, setList] = useState(false)
   const strip = useRef<HTMLDivElement>(null)
@@ -200,7 +209,8 @@ export default function MapDirectory(props: Props) {
   const [badged, setBadged] = useState<ReadonlySet<number> | null>(null)
   const [registry, setRegistry] = useState({ session, letters: new Map<number, string>() })
   const [lastKey, setLastKey] = useState('')
-  const [lastTown, setLastTown] = useState(town)
+  const searched = (props.outlines ?? []).join() || town
+  const [lastSearched, setLastSearched] = useState(searched)
   const root = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLElement | null>(null)
   const results = useRef<HTMLButtonElement>(null)
@@ -222,22 +232,28 @@ export default function MapDirectory(props: Props) {
     if (answered.current && answered.current !== lastKey && selection.length && !selection.every(id => offices.some(o => o.id === id))) setSelection([])
     answered.current = lastKey
   })
-  if (lastTown !== town) {
-    setLastTown(town)
+  if (lastSearched !== searched) {
+    setLastSearched(searched)
     setCustom(null)
   }
-  const start = useMemo(() => pins.points.length ? startOf(town, pins.points) : null, [town, pins.points])
+  const start = useMemo(() => near ? { point: near.point, label: near.label, middle: false, wide: false }
+    : pins.points.length ? startOf(town, pins.points) : null, [near, town, pins.points])
   const origin = custom ?? start?.point ?? null
   const { rows: base, letters } = useMemo(() =>
-    candidates(offices, pins.points, origin, registry.letters, plans), [offices, pins.points, origin, registry.letters, plans])
+    candidates(offices, pins.points, origin, registry.letters, plans, near ? radius : null), [offices, pins.points, origin, registry.letters, plans, near, radius])
   if (registry.session !== session) {
     setRegistry({ session, letters: new Map() })
   } else if (ready && letters.size !== registry.letters.size) setRegistry({ session, letters })
 
   // An office with no point yet stays in the list under a ring or the map
   // area: it cannot be measured, and the line beside the map counts it.
-  const matches = (r: Candidate, limit = radius, box = area) =>
-    !r.point || (inArea(r.point, box) && (limit === null || r.distance <= limit))
+  // Around a place, where every town's offices are held, only when its own
+  // town is that place or has an office within the ring.
+  const around = near && radius !== null
+    ? new Set([near.id, ...base.filter(r => r.point && r.distance <= radius).map(r => townOf(r.office))]) : null
+  const matches = (r: Candidate, limit = radius, box = area) => r.point
+    ? inArea(r.point, box) && (limit === null || r.distance <= limit)
+    : !around || around.has(townOf(r.office))
   const onlyTaking = !!props.full && hash.taking
   const eligible = base.filter(row => matches(row))
   const scope = onlyTaking ? eligible.filter(row => taking(row.office)) : eligible
@@ -358,7 +374,8 @@ export default function MapDirectory(props: Props) {
   </div> : undefined
   const scene: Scene = {
     scope: intakeSwitch,
-    rows, plans, selected, town, outlines: props.outlines, pending: !ready, suites: chosen.length > 1 ? chosen : undefined, street: zoomed, origin: preview ?? origin,
+    // A ring looks past the town's line: the border, which dims the rest, is not drawn then.
+    rows, plans, selected, town, outlines: near ? NO_PLANS : props.outlines, pending: !ready, suites: chosen.length > 1 ? chosen : undefined, street: zoomed, origin: preview ?? origin,
     from, radius, hot, custom: !!custom, note, wide: !!middle?.wide, capped, expanded, onExpand: props.full ? undefined : setExpanded, onBadged: setBadged,
     onArea: box => { props.onBrowse(); setArea(box); if (open) setSelection([]) },
     onRadius: changeRadius,
@@ -378,12 +395,17 @@ export default function MapDirectory(props: Props) {
     { label: 'Within ' + radius + ' mi', count: radius ? base.filter(r => matches(r, null, area)).length : 0, onDrop: () => setRadius(null) },
     { label: 'Map area', count: area ? base.filter(r => matches(r, radius, null)).length : 0, onDrop: () => setArea(null) },
   ]
+  // Nothing within the distance: the next one that has an office.
+  const wider = near && radius !== null ? RADII.filter(n => n > radius)
+    .map(n => ({ miles: n, count: base.filter(r => r.point && matches(r, n)).length })).find(w => w.count > 0) : undefined
   const drop = alternatives.find(a => a.count > 0) ?? (!radius && !area ? props.drop : undefined)
   const projected = rows.flatMap(r => r.point ? [r.point] : [])
   // Past the cap a row can miss its pin only because the pins are a
   // different thousand: the capped line says what the page holds instead.
   const unplaced = ready && !capped && pins.status !== 'nomap' && pins.status !== 'error' ? rows.length - projected.length : 0
-  const visiblePins = { ...pins, key: lastKey, points: projected }
+  const away = around && ready && !onlyTaking ? base.filter(r => !r.point && !matches(r)).length : 0
+  // Another place around the same offices is a new view of the map.
+  const visiblePins = { ...pins, key: near ? near.id + ' ' + lastKey : lastKey, points: projected }
   const known = plans.length ? rows.filter(r => confirmed(r.office, plans)).length : 0
   const current = rows.some(r => r.office.id === cursor) ? cursor : rows[0]?.office.id
   function move(e: React.KeyboardEvent) {
@@ -472,17 +494,23 @@ export default function MapDirectory(props: Props) {
           <button className="mx-mobile" onClick={() => setList(!list)}><Icon name={list ? 'map' : 'list'} size={15} />{list ? 'Map' : 'List'}</button>
         </div>
         <p className="mx-note" role="status" data-wide={middle?.wide && !capped && rows.length > 0 ? '' : undefined}>{capped && !pending ? cappedLine(offices.length, props.total)
+          : only && radius !== null && !pending ? only.cut
+            ? <>Too many offices match to list every town, so only those in {only.places} are here. <button type="button" onClick={() => setFiltersOpen(true)}>Add a filter</button> to see nearby towns too.</>
+            : onlyLine(only.places, radius)
+          : away > 0 ? awayLine(away)
           : middle && rows.length > 0 && <MiddleNote wide={middle.wide} onTown={chooseTown} />}</p>
         <div className="mx-rows" ref={strip} key={session} onKeyDown={move} onFocus={e => {
           const id = Number((e.target as HTMLElement).closest('[data-row]')?.getAttribute('data-row'))
           if (id) setCursor(id)
         }}>
           {!active ? <p className="mx-empty">Type a name or choose a specialty, town or plan in Filters.</p> :
-            rows.length === 0 && !pending ? props.empty ?? <div className="mx-empty">No offices match these filters.
+            rows.length === 0 && !pending ? wider ? <div className="mx-empty">No offices match within {radius} mi.
+              <button onClick={() => setRadius(wider.miles)}>Within {wider.miles} mi · {wider.count} {wider.count === 1 ? 'office' : 'offices'}</button>
+            </div> : props.empty ?? <div className="mx-empty">No offices match these filters.
               {drop && <button onClick={drop.onDrop}>Remove {drop.label} · {drop.count} {drop.count === 1 ? 'office' : 'offices'}</button>}
             </div> : rows.map((row, i) => <Fragment key={row.office.id}>
               {plans.length > 0 && i === known && <h2 className="mx-divider">{unconfirmedLine(plans)}</h2>}
-              <Result row={row} town={town} plans={plans} hot={hot === row.office.id} hover={setHot} open={show}
+              <Result row={row} town={near ? '' : town} plans={plans} hot={hot === row.office.id} hover={setHot} open={show}
                 current={row.office.id === current} mapped={pins.status !== 'nomap' && pins.status !== 'error'}
                 badged={!badged || badged.has(row.office.id)} full={props.full} />
             </Fragment>)}

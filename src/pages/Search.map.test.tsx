@@ -194,6 +194,45 @@ describe('Search with the map', () => {
     expect(screen.getByRole('button', { name: 'Remove Within 2 mi' })).toBeVisible()
   })
 
+  it('with a distance set, measures from the town and lists every town\'s offices within it', async () => {
+    renderSearch('/?locations=town%3A5507953000&specialty=Cardiology')
+    await waitFor(() => expect(countLine()).toMatch(/^\d+ offices?$/))
+    const inTown = document.querySelectorAll('[data-row]').length
+    expect(listCall().locations).toEqual(['town:5507953000'])
+    cleanup()
+    renderSearch('/?locations=town%3A5507953000&specialty=Cardiology#within=25')
+    await waitFor(() => expect(document.querySelectorAll('[data-row]').length).toBeGreaterThan(inTown))
+    // The list and the pins look in every town; the one other read finds the town's center.
+    expect(listCall().locations).toBeUndefined()
+    expect(pointsCall()[0].locations).toBeUndefined()
+    expect(document.querySelector('.mx-distance')).toHaveTextContent(/^Straight-line miles from .* center$/)
+    const miles = [...document.querySelectorAll('[data-row] .mx-dist:not(.mx-off)')].map(el => parseFloat(el.textContent!))
+    expect(Math.max(...miles)).toBeLessThanOrEqual(25)
+    // The town stays a chip; taking the distance away makes it a filter again.
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Within 25 mi' }))
+    await waitFor(() => expect(listCall().locations).toEqual(['town:5507953000']))
+    await waitFor(() => expect(document.querySelectorAll('[data-row]')).toHaveLength(inTown))
+  })
+
+  it('never shows a list the server cut short: only the town is listed then, and the page says so', async () => {
+    api.listOffices.mockImplementation(async (f: OfficeFilters) => {
+      const page = await fixtureApi.listOffices!(f)
+      return f.locations ? page : { ...page, total: page.rows.length + 1 }
+    })
+    const seen: string[] = []
+    const watch = new MutationObserver(() => seen.push(countLine()))
+    watch.observe(document.body, { subtree: true, childList: true, characterData: true })
+    renderSearch('/?locations=town%3A5507953000&specialty=Cardiology#within=25')
+    await screen.findByText(/^Too many offices match to list every town/)
+    watch.disconnect()
+    expect(listCall().locations).toEqual(['town:5507953000'])
+    const towns = [...document.querySelectorAll('[data-row]')].length
+    expect(countLine()).toBe(towns + ' offices')
+    // The whole country's offices were never counted on the way.
+    expect(seen.filter(s => /^\d/.test(s)).every(s => s === countLine())).toBe(true)
+    expect(screen.getByRole('button', { name: 'Remove Within 25 mi' })).toBeVisible()
+  })
+
   it('offers one counted removal when a combination has no results', async () => {
     renderSearch('/?locations=town%3A5507953000&specialty=Absent')
     const remove = await screen.findByRole('button', { name: 'Remove Absent · 34 offices' })

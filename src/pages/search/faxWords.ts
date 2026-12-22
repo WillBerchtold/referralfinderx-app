@@ -14,6 +14,8 @@ export interface FaxSearch {
   insurances: string[]
   /** As the picker shows them ("Waukesha County", "Twin Lakes"). */
   places: string[]
+  /** On the map with a distance set: the miles around the one place, else null. */
+  within?: number | null
   /** The age as its section heads it ("Ages 7 years", "Adults"), or ''. */
   age: string
   spanish: boolean
@@ -43,7 +45,8 @@ export function faxWords(s: FaxSearch): string {
   else if (head && name) head = `${head} named “${name}”`
   if (s.places.length > 0) {
     const where = s.places.length <= 2 ? orList(s.places) : `${s.places.length} towns or counties`
-    head = head ? `${head} in ${where}` : `Offices in ${where}`
+    const place = s.within ? `within ${s.within} ${s.within === 1 ? 'mile' : 'miles'} of ${where}` : `in ${where}`
+    head = `${head || 'Offices'} ${place}`
   }
   const parts: string[] = []
   if (head) parts.push(head)

@@ -19,6 +19,11 @@ describe('faxWords (the search in words, for the fax header line)', () => {
       .toBe('Cardiology, taking new patients, accepts Northfield Health Plan')
   })
 
+  it('says how far around the place, when a distance is set', () => {
+    expect(faxWords({ ...none, specialty: 'Cardiology', places: ['Milwaukee'], within: 10, newPatients: false })).toBe('Cardiology within 10 miles of Milwaukee')
+    expect(faxWords({ ...none, places: ['Milwaukee'], within: 1, newPatients: false })).toBe('Offices within 1 mile of Milwaukee')
+  })
+
   it('names, tags, ages, many plans and places in plain words', () => {
     expect(faxWords({ ...none, name: 'Brindlecove', newPatients: false })).toBe('Named “Brindlecove”')
     expect(faxWords({ ...none, name: 'Lena', byPerson: true, newPatients: false })).toBe('Someone named “Lena”')

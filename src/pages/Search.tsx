@@ -72,6 +72,7 @@ import { mapAllowed, mapDrawable } from '../map/access'
 import { outlineIds } from '../map/outlines'
 import { findPlace, isIndexId, loadPlaceIndex, loadZips, milesBetween, onPlacesLoaded, peekPlaceIndex, placeById, placeLabel, plain as plainWords, type Place } from '../map/placeIndex'
 import type { OfficeHit } from './search/suggest'
+import { usePlaceCenter } from '../map/usePlaceCenter'
 import { pinsFilters, useMapPins } from '../map/useMapPins'
 
 /* The map page and its stylesheet load only for an organization with the map
@@ -104,6 +105,7 @@ const GROUP_PAGE_SIZE = 25
  * match on one page; past the cap the rail says how many it holds.
  */
 const MAP_PAGE_SIZE = 1000
+const NO_OFFICES: Office[] = []
 /** The two ways the results read. "By group" is
  *  the default; both live in the account's existing `ui_prefs.search_group_by`:
  *  "By group" is stored as `organization`, "Every office" as `none`, and an
@@ -920,7 +922,7 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
     () => (tagsOn && tagPicks.length ? picksToWire(tagPicks) : undefined),
     [tagsOn, tagPicks],
   )
-  const filters: OfficeFilters = useMemo(
+  const everyTown: OfficeFilters = useMemo(
     () => ({
       name: debouncedName || undefined,
       // Only sent when there is something to search, so an idle selector never
@@ -928,7 +930,6 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
       search_field: debouncedName ? effectiveField : undefined,
       specialty: specialty[0] || undefined,
       insurances: insurances.length ? insurances : undefined,
-      locations: locations.length ? locations : undefined,
       subspecialties: !tagsOn && subspecialtyFilter.length ? subspecialtyFilter : undefined,
       tags: tagWires,
       // The patient's age as a range in months.
@@ -943,8 +944,26 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
       limit: pageSize,
       offset,
     }),
-    [debouncedName, effectiveField, specialty, insurances, locations, tagsOn, subspecialtyFilter, tagWires, ageFrom, ageUnder, spanish, newPatients, showUnknown, includeClosed, sortKey, sortDir, pageSize, offset],
+    [debouncedName, effectiveField, specialty, insurances, tagsOn, subspecialtyFilter, tagWires, ageFrom, ageUnder, spanish, newPatients, showUnknown, includeClosed, sortKey, sortDir, pageSize, offset],
   )
+  /*
+   * On the map, with a distance set, the one picked place is where the
+   * distance is measured from, not a filter: an office just over the town's
+   * line counts too. The search then goes out without the place and the page
+   * keeps what lies within the distance. The server sends at most
+   * MAP_PAGE_SIZE offices, so a search it had to cut short (`cut`) cannot
+   * say what is near: the place filters it again, and the page says that
+   * only that place is listed. The same where nothing says where the place is.
+   */
+  const nearId = mapOn && mapHash.within !== null && locations.length === 1 && !locations[0].startsWith('state:') ? locations[0] : ''
+  const placeCenter = usePlaceCenter(nearId)
+  const [cut, setCut] = useState<OfficeFilters | null>(null)
+  const near = nearId !== '' && placeCenter !== null && cut !== everyTown
+  const filters: OfficeFilters = useMemo(
+    () => (near || !locations.length ? everyTown : { ...everyTown, locations }),
+    [near, locations, everyTown],
+  )
+  if (near && answeredFor === everyTown && serverTotal > allResults.length) setCut(everyTown)
 
   // Coordinates also drive the rail when the browser cannot draw a basemap.
   const listViaPerson = viaPerson !== '' && answeredFor === filters
@@ -1682,6 +1701,7 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
     tags: tagsOn ? tagPicks.map((p) => p.name) : subspecialtyFilter,
     insurances,
     places: locations.map(placeName),
+    within: near ? mapHash.within : null,
     age: ageQuery?.label ?? '',
     spanish,
     newPatients,
@@ -1884,7 +1904,9 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
       const townChanged = next.location !== phraseCurrent.location
       navigate({ search: qs, hash: formatMapHash({ ...mapHash, card: [], taking: next.taking, within: townChanged ? null : mapHash.within }) }, { replace })
     }
-    const pending = loading || (hasActiveCriteria && !error && answeredFor !== filters)
+    const pending = loading || (hasActiveCriteria && !error && answeredFor !== filters) || (near && placeCenter === undefined)
+    // Every town's offices are shown only around a known center, and never a list the server cut short.
+    const partial = answeredFor === everyTown && (near ? placeCenter === undefined : cut === everyTown && filters !== everyTown)
     const findOffices = (text: string) => api.listOffices({ name: text, search_field: 'provider_name', limit: 3 })
       .then((page): OfficeHit[] => page.rows.map((o) => ({ id: o.id, name: o.provider_name, detail: `${o.specialty} · ${o.location}`, location: o.location })))
     // An office picked by name opens on its own town's map, its card open.
@@ -1908,15 +1930,15 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
       </button>}
     </div> : undefined
     // Intake, page and sort changes preserve identifiers for offices already seen.
-    const session = pinsQuery && { ...pinsFilters(pinsQuery), new_patients: undefined, show_unknown: undefined }
+    const session = pinsQuery && { ...pinsFilters(pinsQuery), new_patients: undefined, show_unknown: undefined, near: near ? [nearId, mapHash.within] : undefined }
     return <Suspense fallback={null}><MapDirectory
       theme={theme}
       onExit={() => switchTo(true)}
-      offices={results}
+      offices={partial ? NO_OFFICES : results}
       active={hasActiveCriteria}
       pending={pending}
       pins={mapPins}
-      total={serverTotal}
+      total={partial ? 0 : serverTotal}
       chips={full ? foldChips.filter(c => c.key !== 'taking').map(c => {
         // On the full page a removed chip is a step Back can undo, like a typed search.
         const [kind, value] = [c.key.slice(0, c.key.indexOf(':')), c.key.slice(c.key.indexOf(':') + 1)]
@@ -1929,6 +1951,9 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
       }) : foldChips.filter(c => c.key !== 'taking')}
       town={locations.length === 1 && locations[0].startsWith('town:') ? placeName(locations[0]) : ''}
       plans={insurances}
+      near={near && placeCenter ? { id: nearId, point: placeCenter.point,
+        label: placeCenter.middle ? 'Middle of offices in ' + placeName(nearId) : placeName(nearId) + ' center' } : undefined}
+      only={near || !locations.length ? undefined : { places: locations.length > 2 ? 'the places you picked' : locations.map(placeName).join(' and '), cut: cut === everyTown }}
       outlines={outlineIds(locations)}
       session={JSON.stringify(session)}
       intakeToggle={intakeToggle}

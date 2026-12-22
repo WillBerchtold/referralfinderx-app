@@ -519,3 +519,51 @@ describe('with a plan picked', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('3 offices')
   })
 })
+
+describe('a distance around a picked town', () => {
+  const near = { id: 'town:1', point: center, label: 'Town center' }
+  /* The town's own office, one just over its line, one farther, and two not on the map: in the next town and far off. */
+  const [own, over, far] = list
+  const held: Office[] = [
+    { ...own, town: 'town:1' }, { ...over, town: 'town:2', location: 'Next Town' }, { ...far, town: 'town:3', location: 'Far Town' },
+    { ...own, id: 901, provider_name: 'Next Town, no point', town: 'town:2' }, { ...own, id: 902, provider_name: 'Far, no point', town: 'town:3' },
+  ]
+  const at = (hash: string, over: object = {}) => <MemoryRouter initialEntries={['/' + hash]}>
+    <MapDirectory {...model} offices={held} total={5} near={near} {...over} /><Where /></MemoryRouter>
+  const note = () => document.querySelector('.mx-note')!
+
+  it('lists every town\'s offices inside it, each with its town, and counts the ones it cannot place', async () => {
+    render(at('#within=2'))
+    await screen.findByText('Origin')
+    expect(ids()).toEqual([own.id, over.id, 901])
+    expect(rows()[1].querySelector('.mx-town')).toHaveTextContent('Next Town')
+    expect(document.querySelector('.mx-distance')).toHaveTextContent('Straight-line miles from Town center')
+    expect(note()).toHaveTextContent('Not listed: 1 office in other towns, not on the map yet.')
+  })
+
+  it('letters only the offices inside it', async () => {
+    render(at('#within=1'))
+    await screen.findByText('Origin')
+    expect(letters()).toEqual({ [own.id]: 'A' })
+  })
+
+  it('offers the next distance that has an office when this one has none', async () => {
+    render(at('#within=0.1'))
+    await screen.findByText('Origin')
+    expect(ids()).toEqual([])
+    fireEvent.click(screen.getByRole('button', { name: 'Within 0.5 mi · 1 office' }))
+    expect(screen.getByTestId('where')).toHaveTextContent('#within=0.5')
+    expect(ids()).toEqual([own.id])
+  })
+
+  it('says when only the town is listed, and why when too many offices match', async () => {
+    const only = { places: 'Town', cut: false }
+    const { rerender } = render(at('#within=2', { near: undefined, only }))
+    await screen.findByText('Origin')
+    expect(note()).toHaveTextContent('Only offices in Town are listed, not every office within 2 mi.')
+    rerender(at('#within=2', { near: undefined, only: { ...only, cut: true } }))
+    expect(note()).toHaveTextContent('Too many offices match to list every town, so only those in Town are here. Add a filter to see nearby towns too.')
+    fireEvent.click(screen.getByRole('button', { name: 'Add a filter' }))
+    expect(screen.getByRole('region', { name: 'Search filters' })).toBeInTheDocument()
+  })
+})

@@ -59,7 +59,8 @@ export function order(rows: Candidate[], sort: Sort, plans: readonly string[] = 
   })
 }
 
-export function candidates(offices: Office[], points: OfficePoint[], origin: Position | null, letters: Map<number, string>, plans: readonly string[] = []) {
+/** The list's rows, each with its distance and letter. `within`: the letters are for the offices no farther than this. */
+export function candidates(offices: Office[], points: OfficePoint[], origin: Position | null, letters: Map<number, string>, plans: readonly string[] = [], within: number | null = null) {
   const lookup = new Map(points.map(p => [p.id, p]))
   const rows = offices.map(office => {
     const point = lookup.get(office.id)
@@ -68,7 +69,7 @@ export function candidates(offices: Office[], points: OfficePoint[], origin: Pos
   const next = new Map(letters)
   for (const row of order(rows, 'distance', plans)) {
     // An office not on the map gets no letter: there is nothing to point at.
-    if (!next.has(row.office.id) && row.point) {
+    if (!next.has(row.office.id) && row.point && (within === null || row.distance <= within)) {
       row.letter = letterAt(next.size)
       next.set(row.office.id, row.letter)
     }
