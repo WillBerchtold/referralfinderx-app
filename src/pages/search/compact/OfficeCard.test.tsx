@@ -64,6 +64,25 @@ describe('OfficeCard closed face', () => {
     expect(link.querySelector('.sr-only')).toHaveTextContent(', Waukesha')
   })
 
+  it('says where the office stands on each searched plan, on the desk card and the phone row', () => {
+    const office: CompactOffice = { ...base, insurance: { Medicaid: 'unknown', 'Tarnwell Health': 'accepted' } }
+    const plans = ['Tarnwell Health', 'Medicaid', 'Ashcombe Health']
+    renderCard(office, { plans })
+    const facts = () => [...document.querySelectorAll('.cr-k-facts .cr-ins')].map((el) => el.textContent)
+    const all = ['Tarnwell Health: Accepts', 'Medicaid: Not sure', 'Ashcombe Health: Not sure']
+    expect(facts()).toEqual(all)
+    cleanup()
+    render(<PhoneFaceContext.Provider value={true}><MemoryRouter>
+      <OfficeCard office={office} open={false} onToggle={() => {}} onCopy={() => {}} details={null} plans={plans} />
+    </MemoryRouter></PhoneFaceContext.Provider>)
+    expect(document.querySelector('.cr-pc')).not.toBeNull()
+    expect(facts()).toEqual(all)
+    cleanup()
+    // No plan searched: nothing about plans.
+    renderCard(office)
+    expect(facts()).toEqual([])
+  })
+
   it('shows the town line', () => {
     renderCard()
     expect(document.querySelector('.cr-k-where')).toHaveTextContent('Waukesha · Harbor Tower')

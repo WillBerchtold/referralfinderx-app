@@ -115,6 +115,14 @@ const focusables = (el: HTMLElement) =>
   [...el.querySelectorAll<HTMLElement>('a[href], button')].filter((x) => !x.closest('[hidden]'))
 
 describe('CompactGroups', () => {
+  it('keeps the Insurance column on narrower screens while a plan is searched', () => {
+    renderGroups({ entries: clinicEntries(1), layout: 'list', filters: { ...FILTERS, insurances: ['Medicaid'] } })
+    expect(document.querySelector('.cr-tbl')).toHaveAttribute('data-plans')
+    cleanup()
+    renderGroups({ entries: clinicEntries(1), layout: 'list', filters: { ...FILTERS, insurances: [] } })
+    expect(document.querySelector('.cr-tbl')).not.toHaveAttribute('data-plans')
+  })
+
   it('draws one band per group and one per run of lone offices, each the first child of its own box', async () => {
     const sample = entriesOf('cr-sample')
     const lone = clinicEntries(3)

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
@@ -84,6 +86,16 @@ const openFace = (id: number) => fireEvent.click(face(id).querySelector(`button[
 const settle = () => act(async () => { for (let i = 0; i < 4; i++) await Promise.resolve() })
 
 describe('CompactOffices', () => {
+  it('keeps the Insurance column on narrower screens while a plan is searched', () => {
+    const { update } = show({ layout: 'list', activeInsurances: ['Medicaid'] })
+    const table = document.querySelector('.cr-tbl')!
+    expect(table).toHaveAttribute('data-plans')
+    update({ activeInsurances: [] })
+    expect(table).not.toHaveAttribute('data-plans')
+    const css = readFileSync(join(process.cwd(), 'src/styles/compact.css'), 'utf8')
+    expect(css).toMatch(/\(min-width: 56\.25rem\) and \(max-width: 66\.1875rem\) \{[^@]*\.cr-tbl\[data-plans\] \.cr-c-in \{\s*display: flex;/)
+  })
+
   it('one face per row, no bands, town then group in grey', () => {
     show({ layout: 'list' })
     const res = document.querySelector('.panel.cr-a.cr-res')!
