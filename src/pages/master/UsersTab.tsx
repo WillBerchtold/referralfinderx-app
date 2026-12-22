@@ -724,7 +724,8 @@ export default function UsersTab() {
         fieldLabel={`Username for ${u.username}`}
         editLabel={`Change username for ${u.username}`}
         required
-        confirmBody={(next) =>
+        // With the organization's own sign-in a username is only a label.
+        confirmBody={USES_SETUP_LINKS ? undefined : (next) =>
           u.id === me?.id
             ? `You will sign in as ${next} from now on.`
             : `They will sign in as ${next} from now on.`}
@@ -1069,7 +1070,9 @@ const HELP_LEVELS: [string, string][] = [
 ]
 
 const HELP_ACTIONS: [string, string][] = [
-  ['Username', 'Changing a username changes the name that person signs in with. Their password, access level and history stay as they are.'],
+  ['Username', USES_SETUP_LINKS
+    ? 'Changing a username changes the name this app shows for that person. How they sign in, their access level and history stay as they are.'
+    : 'Changing a username changes the name that person signs in with. Their password, access level and history stay as they are.'],
   ['Sign out', 'Ends every session the account has open now. Use it if someone left themselves signed in on a shared computer.'],
   ['Disable', 'Pauses the account until you turn it back on, and keeps the username, access level and history. Reach for this rather than Remove.'],
   ['Remove', 'Deletes the account for good.'],

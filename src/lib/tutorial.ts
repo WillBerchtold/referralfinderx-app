@@ -2,6 +2,7 @@ import type { CurrentUser, Role, TourPref, UiPrefs } from './types'
 import { actingRole, hasRole, ROLE_RANK } from '../auth/authAccess'
 import type { InstallSnapshot, InstallWay } from './installPrompt'
 import { APP_NAME } from './appName'
+import { USES_SETUP_LINKS } from '../auth/signInKind'
 
 /**
  * The guided tour, as data.
@@ -753,7 +754,8 @@ export const CHAPTERS: TourChapter[] = [
       {
         key: 'open-settings',
         title: 'Your settings',
-        body: 'Settings holds your own preferences: the look, text size, your account, password and two-step sign-in. Open it from the menu now.',
+        // With the organization's own sign-in there is no password or second step kept here.
+        body: `Settings holds your own preferences: the look, text size${USES_SETUP_LINKS ? ' and your account' : ', your account, password and two-step sign-in'}. Open it from the menu now.`,
         // The menu's own Settings entry: the side menu at a desk, the phone
         // bar's tab on a phone (both are `side-menu`).
         target: [`${tour('side-menu')} a[href$="/settings"]`],
