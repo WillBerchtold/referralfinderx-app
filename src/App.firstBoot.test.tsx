@@ -69,6 +69,6 @@ describe('first-screen clock: real App root', () => {
     Object.defineProperty(performance, 'timeOrigin', { value: NOW - 20_000, configurable: true })
     state({ loading: true })
     render(<App />)
-    expect(sub()).toMatch(/takes longer/); expect(help()).toMatch(/Still not loading/)
+    expect(sub()).toMatch(/taking longer than usual/); expect(help()).toMatch(/Still not loading/)
   })
 })
