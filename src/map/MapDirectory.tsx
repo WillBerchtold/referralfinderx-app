@@ -54,6 +54,10 @@ interface Props {
   notice: ReactNode
   /** In place of "No offices match these filters" (the full page, a place with no sample offices). */
   empty?: ReactNode
+  /** The person may suggest a change: the open card links to the form. */
+  maySuggest?: boolean
+  /** Where to go when the office is not in the list, for those who may add one. */
+  add?: ReactNode
   /** The map alone, filling the window, with the rail floating over it (the public demo). */
   full?: boolean
 }
@@ -367,7 +371,7 @@ export default function MapDirectory(props: Props) {
     setRadius(radius === value ? null : value)
   }
   // The card in view on the phone's sideways row of offices.
-  const place = useCarousel(strip, rows.length, session)
+  const place = useCarousel(strip, rows.length, useMemo(() => session + rows.map(r => r.office.id).join(), [session, rows]))
   const intakeSwitch = props.full && active ? <div className="mx-scope mx-float" role="group" aria-label="Which offices">
     <button aria-pressed={!onlyTaking} onClick={() => setHash({ taking: false, card: [] })}>All offices <small>{eligible.length}</small></button>
     <button aria-pressed={onlyTaking} onClick={() => setHash({ taking: true, card: [] })}><Icon name="person" size={15} />Taking new patients <small>{eligible.filter(r => taking(r.office)).length}</small></button>
@@ -514,6 +518,7 @@ export default function MapDirectory(props: Props) {
                 current={row.office.id === current} mapped={pins.status !== 'nomap' && pins.status !== 'error'}
                 badged={!badged || badged.has(row.office.id)} full={props.full} />
             </Fragment>)}
+          {props.add && !(pending && !rows.length) && <p className="mx-add">{props.add}</p>}
         </div>
       </section>
       {open && <section className="mx-card" aria-label="Office details">
@@ -525,7 +530,7 @@ export default function MapDirectory(props: Props) {
             <button className="mx-icon" aria-label="Next office" disabled={index + 1 === rows.length} onClick={() => step(index + 1)}><Icon name="right" /></button>
           </>}
         </div>
-        {selected ? <OfficeCard key={selected.office.id} row={selected} plans={plans} from={from} zoomed={zoomed} onStreet={() => setZoomed(!zoomed)} /> :
+        {selected ? <OfficeCard key={selected.office.id} row={selected} plans={plans} from={from} zoomed={zoomed} onStreet={() => setZoomed(!zoomed)} maySuggest={props.maySuggest} /> :
           <SuitePicker rows={chosen} plans={plans} choose={id => { setSelection([id]); setZoomed(true) }} />}
       </section>}
     </MapStage>

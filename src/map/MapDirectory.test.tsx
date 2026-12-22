@@ -60,6 +60,40 @@ function Where() {
   return <output data-testid="where">{location.hash}</output>
 }
 
+describe('the open card', () => {
+  const card = () => screen.getByRole('region', { name: 'Office details' })
+  async function openCard(change: Partial<typeof list[0]>, props = {}) {
+    const office = { ...list[0], ...change }
+    render(<MemoryRouter><MapDirectory {...model} {...props} offices={[office]} /></MemoryRouter>)
+    fireEvent.click(await screen.findByRole('button', { name: new RegExp(office.provider_name) }))
+  }
+
+  it('adds the ages and Spanish the directory knows, and a way to suggest a change', async () => {
+    await openCard({ ages_text: 'Adults 18 and over', spanish: 'accepted' }, { maySuggest: true })
+    expect(within(card()).getByText('Ages').parentElement).toHaveTextContent('AgesAdults 18 and over')
+    expect(within(card()).getByText('Spanish').parentElement).toHaveTextContent('SpanishSpoken')
+    expect(within(card()).getByRole('link', { name: 'Suggest a change' })).toHaveAttribute('href', '/offices/' + list[0].id + '#change')
+  })
+
+  it('gives an answer it does not have no line, and a reader no link', async () => {
+    await openCard({ ages_text: 'Ages not recorded', spanish: 'unknown' })
+    expect(within(card()).queryByText('Ages')).toBeNull()
+    expect(within(card()).queryByText('Spanish')).toBeNull()
+    expect(within(card()).queryByRole('link', { name: 'Suggest a change' })).toBeNull()
+  })
+
+  it('copies the fax number as it is shown', async () => {
+    const writeText = vi.fn(() => Promise.resolve())
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+    await openCard({ fax: '(414) 555-0106' })
+    expect(card()).toHaveTextContent('414-555-0106')
+    fireEvent.click(within(card()).getByRole('button', { name: 'Copy fax' }))
+    expect(writeText).toHaveBeenCalledWith('414-555-0106')
+    await screen.findByText('Copied')
+    vi.unstubAllGlobals()
+  })
+})
+
 describe('the keyboard (rule 17)', () => {
   it('reaches the results in one stop; arrows move through the rows, light the marker, and Enter opens the card', async () => {
     await mount()

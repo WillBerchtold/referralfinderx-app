@@ -7,6 +7,8 @@ import { planAnswers } from '../pages/search/compact/rowFacts'
 import { type Candidate, formatted, intake, street, taking } from './directory'
 import { Icon } from './Icon'
 import { telHref } from '../lib/site'
+import { agesFact } from '../lib/directory'
+import { officeChangeLink } from '../lib/deepLinks'
 import { FROM_SEARCH } from '../lib/backToSearch'
 
 export function Telephone({ number, tabIndex }: { number: string; tabIndex?: number }) {
@@ -34,22 +36,26 @@ export function PlanAnswers({ office, plans }: { office: Office; plans: readonly
   </span>
 }
 
-export function OfficeCard({ row, plans: picked, from, onStreet, zoomed }: {
+export function OfficeCard({ row, plans: picked, from, onStreet, zoomed, maySuggest }: {
   row: Candidate
   /** The plans the search is filtered by. */
   plans: readonly string[]
   from: string
   onStreet: () => void
   zoomed: boolean
+  /** The person may suggest a change to an office. */
+  maySuggest?: boolean
 }) {
   const { office, letter, distance } = row
   const [feedback, setFeedback] = useState('')
   const answers = planAnswers(office.insurance, picked, useFromListPlans())
   const others = Object.keys(office.insurance).filter(p => office.insurance[p] === 'accepted' && !picked.includes(p))
+  // Only what the directory knows: an answer it does not have takes no line here.
+  const ages = agesFact(office.ages_text)
   const check = stalenessOf(office.verified_at, office.verified_by)
   async function copyFax() {
     try {
-      await navigator.clipboard.writeText(office.fax)
+      await navigator.clipboard.writeText(formatted(office.fax))
       setFeedback('Copied')
     } catch { setFeedback('Select the number to copy it.') }
   }
@@ -75,8 +81,14 @@ export function OfficeCard({ row, plans: picked, from, onStreet, zoomed }: {
     {answers.map(a => <div className="mx-fact" key={a.plan}><span>{a.plan}</span>
       <span className={a.answer === 'accepted' ? 'mx-status mx-yes' : 'mx-status'}>{a.word}</span></div>)}
     {others.length > 0 && <div className="mx-fact"><span>{picked.length ? 'Also takes' : 'Plans'}</span>{others.join(' · ')}</div>}
+    {ages?.tone === 'plain' && <div className="mx-fact"><span>Ages</span>{ages.text}</div>}
+    {(office.spanish === 'accepted' || office.spanish === 'declined') && <div className="mx-fact"><span>Spanish</span>
+      {office.spanish === 'accepted' ? 'Spoken' : 'Not spoken'}</div>}
     <p className="mx-checked">{check.intent === 'accepted' && <Icon name="check" size={15} />}Office record · {check.label}</p>
-    <Link className="mx-record" to={'/offices/' + office.id} state={FROM_SEARCH}>Open office <Icon name="right" size={15} /></Link>
+    <div className="mx-links">
+      <Link className="mx-record" to={'/offices/' + office.id} state={FROM_SEARCH}>Open office <Icon name="right" size={15} /></Link>
+      {maySuggest && <Link className="mx-record" to={officeChangeLink(office.id)} state={FROM_SEARCH}>Suggest a change</Link>}
+    </div>
   </div>
 }
 

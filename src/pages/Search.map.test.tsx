@@ -69,7 +69,7 @@ vi.mock('../lib/columns', async () => {
 vi.mock('./OfficeDetailPanel', () => ({ default: () => null }))
 vi.mock('./directory/DirectoryRecordPanel', () => ({ default: () => null }))
 vi.mock('./directory/LayerResults', () => ({ default: () => null }))
-vi.mock('./OfficeWizard', () => ({ default: () => null }))
+vi.mock('./OfficeWizard', () => ({ default: ({ open }: { open: boolean }) => open ? <div role="dialog" aria-label="Add an office" /> : null }))
 vi.mock('./BulkEditDrawer', () => ({ default: () => null }))
 vi.mock('../components/SavedFilterMenu', () => ({ default: () => null, SaveSearchButton: () => null }))
 vi.mock('../components/ColumnPicker', () => ({ default: () => null }))
@@ -237,6 +237,14 @@ describe('Search with the map', () => {
     // The whole country's offices were never counted on the way.
     expect(seen.filter(s => /^\d/.test(s)).every(s => s === countLine())).toBe(true)
     expect(screen.getByRole('button', { name: 'Remove Within 25 mi' })).toBeVisible()
+  })
+
+  it.each([['with offices listed', '/?specialty=Cardiology'], ['with none', '/?specialty=Absent']])('offers to add an office under the map’s list, %s', async (_, path) => {
+    renderSearch(path)
+    await screen.findByTestId('maplibre-canvas')
+    await waitFor(() => expect(countLine()).toMatch(path.includes('Absent') ? /^0 offices/ : /^[1-9]/))
+    fireEvent.click(screen.getByRole('button', { name: 'Add an office' }))
+    expect(screen.getByRole('dialog', { name: 'Add an office' })).toBeInTheDocument()
   })
 
   it('offers one counted removal when a combination has no results', async () => {

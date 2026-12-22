@@ -12,9 +12,9 @@ import { NUDGE, SWIPED_KEY, useCarousel } from './useCarousel'
 let reduce = false
 const animate = vi.fn(() => ({ cancel: vi.fn() }))
 
-function Row({ count }: { count: number }) {
+function Row({ count, list = 's1' }: { count: number; list?: string }) {
   const strip = useRef<HTMLDivElement>(null)
-  const at = useCarousel(strip, count, 's1')
+  const at = useCarousel(strip, count, list)
   return <section>
     <p data-testid="at">{at + 1} of {count}</p>
     <div ref={strip} data-testid="strip">{Array.from({ length: count }, (_, i) => <div key={i} data-row={i}>Office {i}</div>)}</div>
@@ -56,6 +56,10 @@ it('counts the card in view as the row scrolls, and remembers that the person sw
   await act(async () => { strip.dispatchEvent(new Event('scroll')); await vi.advanceTimersByTimeAsync(5) })
   expect(view.getByTestId('at')).toHaveTextContent('3 of 5')
   expect(localStorage.getItem(SWIPED_KEY)).toBe('1')
+  // The same offices in another order: back at the first card.
+  view.rerender(<Row count={5} list="s2" />)
+  expect(strip.scrollLeft).toBe(0)
+  expect(view.getByTestId('at')).toHaveTextContent('1 of 5')
 })
 
 it('slides the first cards toward the next and back, once', async () => {

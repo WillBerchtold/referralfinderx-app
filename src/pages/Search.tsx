@@ -1793,6 +1793,14 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
       </button>
     </>
   ) : undefined
+  const officeWizard = (
+    <OfficeWizard
+      open={wizard !== null}
+      seed={wizard ?? undefined}
+      onClose={() => setWizard(null)}
+      onSubmitted={runSearch}
+    />
+  )
 
   /*
    * Recent, Saved and Save this search: in the page's title row, beside "Find an office",
@@ -1938,7 +1946,7 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
     </div> : undefined
     // Intake, page and sort changes preserve identifiers for offices already seen.
     const session = pinsQuery && { ...pinsFilters(pinsQuery), new_patients: undefined, show_unknown: undefined, near: near ? [nearId, mapHash.within] : undefined }
-    return <Suspense fallback={null}><MapDirectory
+    return <>{officeWizard}<Suspense fallback={null}><MapDirectory
       theme={theme}
       onExit={() => switchTo(true)}
       offices={partial ? NO_OFFICES : results}
@@ -1974,6 +1982,8 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
       </>}
       full={full}
       empty={emptyPlace}
+      add={addBeforeSearch}
+      maySuggest={canSubmitChanges}
       search={full ? <PhraseBox ref={nameBox} vocabulary={phraseVocabulary} current={phraseCurrent} onApply={applyPhrase}
         findOffices={findOffices} onOffice={openOffice} placeId={locationOf} />
         : <NameBox ref={nameBox} value={name} onChange={setName} field={searchField} onField={setSearchField} />}
@@ -1988,7 +1998,7 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
           </FilterChips>}
         />
       </section>}
-    /></Suspense>
+    /></Suspense></>
   }
 
   return (
@@ -2313,12 +2323,7 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
         onSubmitted={runSearch}
       />
 
-      <OfficeWizard
-        open={wizard !== null}
-        seed={wizard ?? undefined}
-        onClose={() => setWizard(null)}
-        onSubmitted={runSearch}
-      />
+      {officeWizard}
 
       {/* The record: beside the results, behind one hairline, no scrim -- the
           list stays readable and its cards stay clickable. Closing it leaves

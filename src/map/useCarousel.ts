@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { stillCamera } from './view'
 
 /** Set once a person has swiped the office cards: the hint never plays for them again. */
@@ -24,12 +24,14 @@ function step(strip: HTMLElement) {
  * (from 0), kept as the row scrolls. On its first showing the row plays one
  * gentle slide toward the next card and back, so the swipe is seen rather
  * than explained; never under reduced motion, and never again once the person
- * has swiped.
+ * has swiped. `list` names the offices in their order: another list starts at
+ * its first card.
  */
-export function useCarousel(strip: RefObject<HTMLElement | null>, count: number, session: unknown) {
-  // The card in view, for this search and count: a new one starts at the first card.
-  const [seen, setSeen] = useState({ session, count, at: 0 })
-  const at = seen.session === session && seen.count === count ? seen.at : 0
+export function useCarousel(strip: RefObject<HTMLElement | null>, count: number, list: string) {
+  const [seen, setSeen] = useState({ list, at: 0 })
+  const at = seen.list === list ? seen.at : 0
+  // The browser keeps the card it had snapped to in view wherever the new order puts it.
+  useLayoutEffect(() => { if (strip.current) strip.current.scrollLeft = 0 }, [strip, list])
   const played = useRef(false)
   useEffect(() => {
     const el = strip.current
@@ -41,7 +43,7 @@ export function useCarousel(strip: RefObject<HTMLElement | null>, count: number,
         frame = 0
         const gap = step(el)
         if (gap <= 0) return
-        setSeen({ session, count, at: Math.min(count - 1, Math.max(0, Math.round(el.scrollLeft / gap))) })
+        setSeen({ list, at: Math.min(count - 1, Math.max(0, Math.round(el.scrollLeft / gap))) })
         if (el.scrollLeft > gap / 3 && !swiped()) {
           try { localStorage.setItem(SWIPED_KEY, '1') } catch { /* private mode: the hint simply plays again next visit */ }
         }
@@ -49,7 +51,7 @@ export function useCarousel(strip: RefObject<HTMLElement | null>, count: number,
     }
     el.addEventListener('scroll', scroll, { passive: true })
     return () => { cancelAnimationFrame(frame); el.removeEventListener('scroll', scroll) }
-  }, [strip, count, session])
+  }, [strip, count, list])
   const many = count > 1
   useEffect(() => {
     const el = strip.current
@@ -66,6 +68,6 @@ export function useCarousel(strip: RefObject<HTMLElement | null>, count: number,
     // A touch stops it at once; a new list of offices lets it finish.
     el.addEventListener('pointerdown', stop)
     return () => { clearTimeout(timer); el.removeEventListener('pointerdown', stop) }
-  }, [strip, many, session])
+  }, [strip, many, list])
   return at
 }

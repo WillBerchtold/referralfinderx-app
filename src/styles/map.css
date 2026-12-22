@@ -262,6 +262,9 @@ main:has(> .mx) > [data-notice-holder] {
 .mx .mx-plans { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 3px; font-size: var(--fs-13); font-weight: 600; }
 .mx .mx-divider { padding: 9px 18px; border-bottom: 1px solid var(--rule); background: var(--faint); color: var(--sub); font-size: var(--fs-13); font-weight: 600; letter-spacing: 0; line-height: 1.4; }
 .mx .mx-empty, .mx .mx-more { padding: 16px; color: var(--sub); line-height: 1.5; }
+/* The way to add an office that is not in the list, at the list's end. */
+.mx .mx-add { margin: 0; padding: 14px 16px 18px; color: var(--sub); font-size: var(--fs-14); line-height: 1.5; text-align: center; }
+.mx .mx-empty + .mx-add { padding-top: 0; text-align: left; }
 /* What distances are measured from, when it is only the middle of the results. */
 .mx .mx-note:empty { display: none; }
 .mx .mx-note { margin: 0; padding: 10px 18px; border-bottom: 1px solid var(--rule); background: var(--tint); color: var(--ink); font-size: var(--fs-13); line-height: 1.45; }
@@ -448,7 +451,8 @@ main:has(> .mx) > [data-notice-holder] {
 .mx .mx-sibling small { display: block; color: var(--sub); margin-top: 6px; font-weight: 450; font-size: 13px; }
 
 .mx .mx-card h2 { font-weight: 700; overflow-wrap: anywhere; }
-.mx .mx-record { display: inline-flex; align-items: center; color: var(--strong); margin-top: 18px; font-weight: 600; }
+.mx .mx-links { display: flex; flex-wrap: wrap; gap: 4px 22px; margin-top: 18px; }
+.mx .mx-record { display: inline-flex; align-items: center; color: var(--strong); font-weight: 600; }
 .mx .mx-sibling button { text-align: left; }
 .mx .mx-sibling a { color: inherit; }
 .mx .mx-sibling .mx-digits { font-size: inherit; }
@@ -721,7 +725,10 @@ main:has(> .mx) > [data-notice-holder] {
   /* Whole names on two lines, so every card keeps the same height and no name is cut short. */
   .mx.mx-page:not(.mx-listing) .mx-row .mx-name b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; min-height: 2lh; }
   .mx.mx-page:not(.mx-listing) .mx-row .mx-addr { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .mx.mx-page:not(.mx-listing) .mx-rows > :only-child { flex-basis: 100%; }
+  .mx.mx-page:not(.mx-listing) .mx-row:only-of-type { flex-basis: 100%; }
+  /* Beside the cards the line waits in the List view; with no card it shows here. */
+  .mx.mx-page:not(.mx-listing) .mx-rows:not(:has(.mx-row)) { display: block; padding: 0; }
+  .mx.mx-page:not(.mx-listing) .mx-row ~ .mx-add { display: none; }
   .mx.mx-page:not(.mx-listing) .mx-summary { gap: 10px; }
   .mx.mx-page:not(.mx-listing) .mx-pos { display: block; font-size: var(--fs-13); font-weight: 600; color: var(--sub); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .mx.mx-page:not(.mx-listing) .mx-summary .mx-sort { margin-right: 4px; }

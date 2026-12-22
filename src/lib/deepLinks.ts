@@ -26,6 +26,12 @@ export function officeLink(id: number, section?: OfficeSection): string {
   return section ? `/offices/${id}#${section}` : `/offices/${id}`
 }
 
+/** The office page's address that opens its Suggest a change form: `/offices/12#change`. */
+export const CHANGE_HASH = '#change'
+export function officeChangeLink(id: number): string {
+  return `/offices/${id}${CHANGE_HASH}`
+}
+
 /** The element id a section's line carries on the record, which the page
  *  scrolls to when its address names the section. */
 export function officeSectionAnchor(section: OfficeSection): string {
