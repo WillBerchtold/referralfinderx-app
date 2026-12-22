@@ -78,7 +78,7 @@ describe('the reader', () => {
 
 const NOTE: TechDetails = {
   browser: 'Chrome 156', os: 'Windows', screen_w: 1280, screen_h: 1024, window_w: 1263, window_h: 881,
-  pixel_ratio: 1.25, appearance: 'dark', navigation: 'side', page: '/catalog', app_version: '1.1 (index-Ab1.js)',
+  pixel_ratio: 1.25, appearance: 'dark', navigation: 'side', page: '/catalog', app_version: '1.0.0 (index-Ab1.js)',
 }
 
 describe('the note', () => {
