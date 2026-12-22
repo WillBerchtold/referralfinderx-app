@@ -407,12 +407,14 @@ export default function MapDirectory(props: Props) {
   if (radius) chips.push({ key: 'radius', label: 'Within ' + radius + ' mi', onRemove: () => setRadius(null) })
   if (area) chips.push({ key: 'area', label: 'Map area', onRemove: () => setArea(null) })
   // A removed chip takes the focus with it: it goes to the next one, or to the search box when none is left.
-  const removed = useRef<{ at: number; keys: boolean } | null>(null)
+  const removed = useRef<{ chip: HTMLElement; at: number; keys: boolean } | null>(null)
   const chipKeys = chips.map(c => c.key).join()
   useEffect(() => {
     const gone = removed.current
+    // Taking away the town takes the distance away too, and that chip can go first.
+    if (!gone || gone.chip.isConnected) return
     removed.current = null
-    if (!gone || document.activeElement !== document.body) return
+    if (document.activeElement !== document.body) return
     const left = root.current!.querySelectorAll<HTMLElement>('.mx-chip')
     // The box opens its suggestions when it takes focus: only for someone at the keyboard.
     ;(left[gone.at] ?? left[gone.at - 1] ?? (gone.keys ? root.current!.querySelector<HTMLElement>('.mx-search input') : null))?.focus()
@@ -420,7 +422,7 @@ export default function MapDirectory(props: Props) {
   const chipButtons = chips.map((c, i) => {
     const icon = props.full && CHIP_ICON[c.key.split(':')[0] as keyof typeof CHIP_ICON]
     return <button key={c.key} className="mx-chip" aria-label={'Remove ' + c.label}
-      onClick={e => { removed.current = { at: i, keys: e.detail === 0 }; c.onRemove() }}>
+      onClick={e => { removed.current = { chip: e.currentTarget, at: i, keys: e.detail === 0 }; c.onRemove() }}>
       {icon && <Icon size={15} name={icon} />}{c.label}<Icon size={props.full ? 13 : 14} name="x" /></button>
   })
   const alternatives = [

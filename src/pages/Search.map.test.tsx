@@ -220,6 +220,17 @@ describe('Search with the map', () => {
     await waitFor(() => expect(document.querySelectorAll('[data-row]')).toHaveLength(inTown))
   })
 
+  it('keeps focus on a filter when removing the town takes the distance with it', async () => {
+    renderSearch('/?locations=town%3A5507953000&specialty=Cardiology#within=25', true)
+    await screen.findByRole('button', { name: 'Remove Within 25 mi' })
+    const town = document.querySelectorAll<HTMLElement>('.mx-chip')[1]
+    town.focus()
+    fireEvent.click(town)
+    await waitFor(() => expect(town).not.toBeInTheDocument())
+    expect(screen.queryByRole('button', { name: 'Remove Within 25 mi' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Remove Cardiology' })).toHaveFocus()
+  })
+
   it('never shows a list the server cut short: only the town is listed then, and the page says so', async () => {
     api.listOffices.mockImplementation(async (f: OfficeFilters) => {
       const page = await fixtureApi.listOffices!(f)
