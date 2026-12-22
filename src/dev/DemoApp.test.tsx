@@ -47,4 +47,14 @@ describe('the public demo', () => {
     expect(screen.getByRole('region', { name: 'About this demo' }).textContent).toContain('Every office here is fictional.')
     expect(screen.getByRole('link', { name: 'Back to the map' })).toBeTruthy()
   })
+
+  it('plays the tour from Settings, its search steps on the app\'s own page', async () => {
+    window.history.replaceState(null, '', '/settings?tab=appearance')
+    render(<SettingsProvider><IconSprite /><ToastProvider><DemoApp /></ToastProvider></SettingsProvider>)
+    fireEvent.click(await screen.findByRole('button', { name: 'Replay the tour' }, { timeout: 5000 }))
+    const tour = await screen.findByRole('dialog', { name: /find an office|the tour|welcome/i }, { timeout: 5000 })
+    await waitFor(() => expect(window.location.pathname).toBe('/'), { timeout: 5000 })
+    expect(document.body.contains(tour)).toBe(true)
+    expect(await screen.findByRole('navigation', { name: /main/i })).toBeTruthy()
+  })
 })

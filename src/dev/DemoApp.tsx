@@ -72,6 +72,7 @@ export function DemoApp() {
   setFixtureTicketRole(fixtureProfile.role)
   const teams = setFixtureTeamRole(fixtureProfile.role)
   const profile = shellProfile({ ...fixtureProfile, teams })
+  const [touring, setTouring] = useState(false)
   return (
     <AuthContext.Provider value={{ ...fixtureAuthState, profile }}>
       <NotificationsProvider>
@@ -80,8 +81,8 @@ export function DemoApp() {
           <EmbedOnlyMap />
           <EmbedTheme />
           <Routes>
-            <Route path="/" element={<DemoOpening />} />
-            <Route path="*" element={<Suspense fallback={<BootScreen />}><DemoPages /></Suspense>} />
+            {!touring && <Route path="/" element={<DemoOpening />} />}
+            <Route path="*" element={<Suspense fallback={<BootScreen />}><DemoPages onTour={setTouring} /></Suspense>} />
           </Routes>
         </BrowserRouter>
         <UiPrefsMirror />

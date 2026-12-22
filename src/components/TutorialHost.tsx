@@ -135,10 +135,11 @@ export default function TutorialHost({ children }: { children: ReactNode }) {
     () => ({
       replay,
       available: Boolean(profile) && chapters.length > 0,
+      running: run !== null,
       // The finish card and the install step are no place to start a replay from.
       chapters: chapters.filter((c) => c.id !== 'finish' && c.id !== INSTALL_CHAPTER.id).map((c) => ({ id: c.id, title: c.title })),
     }),
-    [replay, profile, chapters],
+    [replay, profile, chapters, run],
   )
 
   const step = useMemo(() => {
