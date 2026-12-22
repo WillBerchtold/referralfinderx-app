@@ -5172,7 +5172,7 @@
             "An Excel workbook (.xlsx) or a CSV file, as it is. An older .xls file, or one with a password, has to be saved again as .xlsx or .csv first; the screen says how."
           ],
           [
-            "Up to 15 MB, and up to 5,000 offices in one load. Split a longer list into files of 5,000 or fewer."
+            "Up to 15 MB, and up to 5,000 offices in one load. A longer list, your own download included, has to be split into files of 5,000 or fewer."
           ],
           [
             "A column with each office’s name (the practice, or the doctor seen there), and one with its specialty. If the file has no specialty column, you can say so. Every other column is optional."
@@ -5335,7 +5335,7 @@
           {
             "term": "A very long cell",
             "text": [
-              "More than 200 characters. A name, subspecialty or tags cell can have 400, a street 300, a website 500 and a doctors cell 10,000."
+              "More than 200 characters, or 400 in a tags column. The file from Download your list can have longer ones."
             ]
           }
         ]
@@ -5451,7 +5451,13 @@
         "type": "list",
         "items": [
           [
-            "Closed offices, notes, wait times, ages seen, your own columns and the dates offices were checked are not in the file."
+            "Not in the file: notes, wait times, ages seen, an office’s second and later specialties, closed offices, hidden plans, site labels, NPI and license numbers, links to a group or practice, your own columns and the dates offices were checked. This is not a backup."
+          ],
+          [
+            "Loaded again, two offices with the same name, town and specialty become one when they have no different phone, fax or street: one of them has none, or only their site labels differ."
+          ],
+          [
+            "One load takes up to 5,000 offices. Split a longer file, with the column names at the top of each part."
           ],
           [
             "A cell that starts with =, +, - or @ has an apostrophe in front, so a spreadsheet reads it as text. Loading the file takes it off."
