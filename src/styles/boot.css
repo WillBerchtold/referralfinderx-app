@@ -105,8 +105,8 @@
   outline-offset: 2px;
 }
 
-/* Hidden until the wait stops looking normal. The server sleeps after 15
-   minutes idle, so the first visit of the day genuinely waits on a cold
+/* Hidden until the wait stops looking normal. Some hosts let an
+   idle server sleep, so a first visit can genuinely wait on a cold
    start; saying so is better than a spinner that looks stuck. Revealed by an
    animation delay rather than a timer because the pre-React screen has no
    script of its own. Hidden (not only transparent) until then, so the link
