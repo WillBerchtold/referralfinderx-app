@@ -162,7 +162,7 @@ const RECORD_TITLE: Record<string, string> = {
  * this reader may open is a record opened from Guides: it draws its own name
  * as the page's h1, so the crumb carries a section and the shell draws no
  * title. Where the title does not resolve -- an object above the reader's
- * level (refused), an id the edition never had, or no resolver at all -- the
+ * level (refused), an id with no guide, or no resolver at all -- the
  * crumb is plain "Guides", so the shell draws that as the page's one h1 over
  * the refusal or the not-found answer, and names nothing it refused (the two
  * cases read the same from outside).

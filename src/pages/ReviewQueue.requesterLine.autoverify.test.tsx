@@ -38,7 +38,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const LINE_RECEIVED = 'Received. We aim to check it within 1 business day.'
+const LINE_RECEIVED = 'Received.'
 const LINE_CHECKED = 'Checked by the data hygiene engine. Waiting for a reviewer.'
 const LINE_LATE = 'Taking longer than usual.'
 const LINE_APPROVED = 'Your update request was approved.'

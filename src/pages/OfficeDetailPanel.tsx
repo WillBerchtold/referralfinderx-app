@@ -71,8 +71,8 @@ import { telHref } from '../lib/site'
    only once typed. `region` is not in it: the town is picked from the list
    and brings its county.
    The name is not in it: several sites can share one name, and a rename is
-   not a detail of one office. One exception, NAME_FIELD below: the clinic's own office that is not matched
-   to the master (`name_editable` on the record) gets an Office name box. */
+   not a detail of one office. One exception, NAME_FIELD below: the clinic's own office, not copied from
+   a shared directory (`name_editable` on the record), gets an Office name box. */
 const STATIC_FIELDS = [
   'specialty', 'subspecialty', 'address_line', 'location', 'phone', 'fax',
   'new_patients', 'spanish', 'booking_delay', 'notes', 'website',
@@ -1592,7 +1592,7 @@ const OfficeDetailBody = memo(function OfficeDetailBody({
       setOffice((o) => (o ? { ...o, closing_on: null } : o))
       // The trail's "Closing ... Approved by ..." line goes at once too.
       setHistoryReload((n) => n + 1)
-      toast({ intent: 'positive', title: 'Closing cancelled' })
+      toast({ intent: 'positive', title: 'Closing canceled' })
     } catch (e) {
       // 404: nothing left to cancel -- the hourly pass closed the office in
       // the meantime. Read the record again so it shows what is true now.
@@ -2721,7 +2721,7 @@ const OfficeDetailBody = memo(function OfficeDetailBody({
             {/* What the office does. A value new to the list gets the
                 reviewer's typo check and remap before approval
                 (NewValueReview), same as any other. */}
-            {/* The name box: only the clinic's own office that is not matched to the master. */}
+            {/* The name box: only the clinic's own office, not copied from a shared directory. */}
             {office.name_editable && (
               <Section title="What it is called">
                 <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
@@ -2870,7 +2870,7 @@ const OfficeDetailBody = memo(function OfficeDetailBody({
             {leadsOn && (
               <Section title="Part of a group" aside="Optional">
                 <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
-                  <p className="hint cl-group-lead">If this office belongs to a practice or health system, tell us which.</p>
+                  <p className="hint cl-group-lead">If this office belongs to a practice or health system, say which.</p>
                   <FormField field="group_name" hint="The practice or health system, as the office names it." error={groupNameRefused ? BAD_GROUP_NAME : undefined}>
                     {(a) => (
                       <Input

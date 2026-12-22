@@ -48,7 +48,7 @@ describe('React\'s loading screen', () => {
     const link = screen.getByRole('link', { name: EMAIL })
     expect(link).toHaveAttribute('href', HREF)
     expect(container.querySelector('.boot__help')?.textContent).toBe(LINE)
-    expect(screen.getByText(/The first visit of the day takes longer/)).toBeInTheDocument()
+    expect(screen.getByText(/This is taking longer than usual/)).toBeInTheDocument()
   })
 
   it('shows the address set in VITE_CONTACT_EMAIL instead of the placeholder', () => {
@@ -75,7 +75,7 @@ describe('React\'s loading screen', () => {
       pageBeganAgo(7_000) // the bundle took 7 s to arrive; the HTML lines appeared at 5 s
       const { container } = render(<BootScreen />)
       expect(container.querySelector('.boot__help')?.textContent).toBe(LINE)
-      expect(screen.getByText(/The first visit of the day takes longer/)).toBeInTheDocument()
+      expect(screen.getByText(/This is taking longer than usual/)).toBeInTheDocument()
     })
 
     it('counts on from the start of the page, not from the mount', () => {

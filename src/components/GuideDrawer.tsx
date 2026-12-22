@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
-import { docEntryById, docOpensAsAid } from '../lib/docs'
+import { docEntryById } from '../lib/docs'
 import { DOCS_BODIES, DOCS_MANIFEST } from '../lib/docsSource'
 import { AidBlocks, AidHead } from '../pages/DocsReader'
 import Drawer from '../ui/Drawer'
@@ -17,11 +17,10 @@ const GUIDE_WIDTH = 'min(46rem, 92vw)'
 /** The aid's body, read from the same bundle the reader page reads. */
 function GuideBody({ entry }: { entry: DocEntry }) {
   const body = DOCS_BODIES[entry.id]
-  const asAid = docOpensAsAid(entry) && body !== undefined
   return (
     <div className="docs-reader">
-      <AidHead entry={entry} body={asAid ? body : undefined} />
-      {asAid && body && <AidBlocks body={body} />}
+      <AidHead entry={entry} body={body} />
+      {body && <AidBlocks body={body} />}
     </div>
   )
 }

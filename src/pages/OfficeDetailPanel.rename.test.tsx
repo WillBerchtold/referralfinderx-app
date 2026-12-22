@@ -4,7 +4,7 @@ import OfficeDetailPanel from './OfficeDetailPanel'
 import type { Office } from '../lib/types'
 
 // Suggest a change offers an Office
-// name box only when the record says `name_editable` (the clinic's own office, not matched to the master;
+// name box only when the record says `name_editable` (the clinic's own office, not copied from a shared directory;
 // GET /offices/:id). The name travels trimmed as `provider_name` on the update request, first in the review;
 // an unchanged or blank box sends nothing. The server refuses it on any other office.
 // Every name here is fictional.

@@ -5,11 +5,10 @@ import RequireRole from '../components/RequireRole'
 import { DOCS_ROUTE } from '../components/navEntries'
 import { usePageHeadingLevel } from '../components/pageTitle'
 import {
-  DOC_KIND_CHIP,
+  DOC_CHIP,
   DOC_LEVEL_LABEL,
   DOC_LEVEL_ROLE,
   docEntryById,
-  docOpensAsAid,
   figureClipSources,
   imageScale,
   PHONE_CLIP_MEDIA,
@@ -31,16 +30,13 @@ import Icon from '../ui/Icon'
 /**
  * The reader -- the frame a job aid is read in.
  *
- * A checked job aid opens here with its words and its figures. An old
- * chapter, a reference entry or an aid still being rewritten keeps its
- * address, and a link to one shows its title and the pointer sentence, never
- * the old prose. A job aid is short by construction, which is why it needs no
- * in-page navigation.
+ * A guide is short by construction, which is why it needs no in-page
+ * navigation.
  *
  * Three things here are doing more work than they look:
  *
  *   The measure. `--docs-measure` caps prose at 68 characters, inside a
- *   column capped at `--docs-column`. A chapter set to the width of a 1920
+ *   column capped at `--docs-column`. A guide set to the width of a 1920
  *   monitor is unreadable however good the type is, and the figures need more
  *   width than the sentences do -- so they are two caps, not one.
  *
@@ -54,9 +50,8 @@ import Icon from '../ui/Icon'
  *
  *   The refusal. A guide link travels: a colleague pastes one, somebody
  *   bookmarks one, the palette holds one. `RequireRole` is what answers a
- *   reader whose level is below the object's -- the same panel every gated
- *   route in this app already shows, and the one the guide photographs at
- *   `28-access-restricted`. Never a silent redirect to Search, which would
+ *   reader whose level is below the guide's -- the same panel every gated
+ *   route in this app already shows. Never a silent redirect to Search, which would
  *   tell somebody following a good link that they had typed a bad one.
  */
 
@@ -195,10 +190,9 @@ export function Figure({ figure }: { figure: DocFigure }) {
     } catch { /* no media playback here (a test DOM): the poster stands */ }
   }, [moving, paused, inView, clip?.src, videoKey])
 
-  /* The box the picture will occupy, reserved before it arrives, so a chapter
+  /* The box the picture will occupy, reserved before it arrives, so a guide
      does not jump as each figure lands. A crop keeps the top of the image and
-     shortens the frame -- the same `crop=` the guide pipeline already applies,
-     carried through so the app and the PDF frame a figure identically. */
+     shortens the frame. */
   const boxRatio = moving && take === 'phone' && phoneClip
     ? `${phoneClip.w} / ${phoneClip.h}`
     : `${still.w} / ${figure.crop ?? still.h}`
@@ -396,16 +390,8 @@ const BACK_TO_SHELF = { to: DOCS_ROUTE, label: 'Back to Guides' }
  * Mounted only inside `RequireRole`, which is what makes the event below
  * honest: an aid a reader was refused was never opened, so nothing is logged
  * for it.
- *
- * Two shapes. A checked job aid (`docOpensAsAid`) opens with its words, its
- * figures and its marks. Anything else that still has an address -- an old
- * chapter, a reference entry, an aid still being rewritten -- shows its title
- * and the pointer sentence and nothing more: never old prose, whatever its
- * body in the bundle says. The builder writes the pointer as that row's `answers`, and the
- * claim check proves it.
  */
 function Reader({ entry, body }: { entry: DocEntry; body: DocBody | undefined }) {
-  const asAid = docOpensAsAid(entry) && body !== undefined
   const Heading = usePageHeadingLevel() === 1 ? 'h1' : 'h2'
 
   return (
@@ -430,20 +416,16 @@ function Reader({ entry, body }: { entry: DocEntry; body: DocBody | undefined })
               contract, pageTitle.ts); an h2 under a title it drew. */}
           <Heading id="docs-reader-title" className="t-heading-04 docs-reader__title">{entry.title}</Heading>
 
-          <AidHead entry={entry} body={asAid ? body : undefined} />
+          <AidHead entry={entry} body={body} />
         </header>
 
-        {asAid && body && <AidBlocks body={body} />}
+        {body && <AidBlocks body={body} />}
       </article>
     </div>
   )
 }
 
-/**
- * Under the title: the standfirst (or, for anything that is not a checked
- * aid, the pointer sentence) and the aid's marks. Pass `body` only when the
- * entry opens as an aid.
- */
+/** Under the title: the standfirst, and what the guide is and who it is for. */
 export function AidHead({ entry, body }: { entry: DocEntry; body: DocBody | undefined }) {
   return (
     <>
@@ -453,10 +435,8 @@ export function AidHead({ entry, body }: { entry: DocEntry; body: DocBody | unde
 
       {body && (
         <div className="docs-reader__marks">
-          {/* No printed page count: the PDFs are retired. */}
-          <Chip size="sm">{DOC_KIND_CHIP[entry.kind]}</Chip>
+          <Chip size="sm">{DOC_CHIP}</Chip>
           <Chip size="sm">{DOC_LEVEL_LABEL[entry.minLevel]}</Chip>
-          {entry.updated && <span className="byline">Updated in this edition</span>}
         </div>
       )}
     </>
@@ -478,11 +458,11 @@ export function AidBlocks({ body }: { body: DocBody }) {
  * A link travels: a colleague pastes one, somebody bookmarks one, "How do
  * I…?" and Go to a page hold them. Three answers, none of them a silent
  * redirect to Search:
- *   - an id this edition has never heard of says so, with the way back;
- *   - an object above the reader's level meets `RequireRole`, the panel every
+ *   - an id with no guide says so, with the way back;
+ *   - a guide above the reader's level meets `RequireRole`, the panel every
  *     gated route shows, with its way out back to the shelf -- the level is
- *     named, the title is not (a Master aid, for anyone below Master);
- *   - anything else opens, as an aid or as the pointer (`Reader`).
+ *     named, the title is not;
+ *   - anything else opens (`Reader`).
  */
 export default function DocsReader() {
   const { id = '' } = useParams<{ id: string }>()
@@ -494,15 +474,14 @@ export default function DocsReader() {
         <div className="max-w-[36rem]">
           <EmptyState
             icon="file-text"
-            title="This guide is not in this edition"
+            title="There is no guide at this address"
             action={
               <Link to={DOCS_ROUTE} className="btn btn-secondary">
                 Back to Guides
               </Link>
             }
           >
-            The link may be old, or the guide may have been renamed or retired. Guides lists everything
-            you can read.
+            Guides lists everything you can read.
           </EmptyState>
         </div>
       </div>

@@ -47,4 +47,16 @@ describe('the public demo', () => {
     expect(screen.getByRole('region', { name: 'About this demo' }).textContent).toContain('Every office here is fictional.')
     expect(screen.getByRole('link', { name: 'Back to the map' })).toBeTruthy()
   })
+
+  it('plays the tour from Settings, its search steps on the app\'s own page', async () => {
+    window.history.replaceState(null, '', '/settings?tab=appearance')
+    render(<SettingsProvider><IconSprite /><ToastProvider><DemoApp /></ToastProvider></SettingsProvider>)
+    fireEvent.click(await screen.findByRole('button', { name: 'Replay the tour' }, { timeout: 5000 }))
+    await screen.findByRole('dialog', { name: /Welcome to ReferralFinderX/ }, { timeout: 5000 })
+    await waitFor(() => expect(window.location.pathname).toBe('/'), { timeout: 5000 })
+    // The ordinary directory, with the filters the tour's next steps point at, though a map can be drawn.
+    await waitFor(() => expect(document.querySelector('[data-tour="filter-specialty"]')).toBeTruthy(), { timeout: 5000 })
+    expect(document.querySelector('[data-tour="side-menu"]')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Back to directory' })).toBeNull()
+  })
 })

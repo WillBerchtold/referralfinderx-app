@@ -544,7 +544,7 @@ const LINE_ONLY = /^(?:commercial|medicaid|medicare|medicare advantage|advantage
 
 /** Two header rows: a group above ("Aetna" over "Commercial" and "Medicare", often merged) and the names below. A
  *  name below that is only a line takes its group's name in front ("Aetna Commercial"); a name of its own
- *  ("Neighborhood Health" under "Medicaid plans") stays as it is. A row above that is one title across the sheet
+ *  ("Ashcombe Health" under "Medicaid plans") stays as it is. A row above that is one title across the sheet
  *  is not a group. */
 function withGroups(rows: string[][], headerRow: number): { names: string[]; groups: string[] } {
   const header = (rows[headerRow] ?? []).map((h) => h.replace(/\s+/g, ' ').trim())

@@ -32,6 +32,6 @@ describe('an unknown specialty refused on save', () => {
     expect(err).toBeInstanceOf(ApiError)
     expect((err as ApiError).status).toBe(400)
     expect((err as ApiError).code).toBe('unknown_specialty')
-    expect((err as ApiError).message).toBe('That specialty is not on our list. Pick one from the list, or ask us to add it.')
+    expect((err as ApiError).message).toBe('That specialty is not on the list. Pick one from the list, or ask for it to be added.')
   })
 })

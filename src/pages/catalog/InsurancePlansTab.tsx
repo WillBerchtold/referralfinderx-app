@@ -14,7 +14,6 @@ import { useToast } from '../../ui/Toast'
 import { ALREADY_IN_LIST } from './alreadyInList'
 import TechDetailsNote from '../../components/TechDetailsNote'
 import { useTechDetails } from '../../lib/techDetails'
-import { APP_NAME } from '../../lib/appName'
 
 /**
  * The clinic's insurers, each with its lines, all picked from the standard list.
@@ -295,13 +294,13 @@ export default function InsurancePlansTab() {
           <span>Not on the list?</span>
           {!asking && (
             <Button size="sm" variant="text" onClick={() => { setAsking(true); setSent(false); setAskError('') }}>
-              Ask us to add it
+              Ask to add it
             </Button>
           )}
         </div>
         {sent && (
           <p ref={sentRef} tabIndex={-1} role="status" className="text-[length:var(--fs-14)] text-[var(--ds-color-ink)] outline-none">
-            Sent to {APP_NAME}.
+            Sent to your clinic’s Masters.
           </p>
         )}
         {asking && (

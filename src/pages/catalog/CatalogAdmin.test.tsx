@@ -30,12 +30,10 @@ vi.mock('../../ui/Toast', () => ({ useToast: () => ({ toast: vi.fn() }) }))
 // cannot move these tests; `profile` is the signed-in account.
 const { MANIFEST, account } = vi.hoisted(() => {
   const aid = (id: string, title: string, minLevel: 'lite' | 'basic' | 'advanced' | 'master' = 'advanced') =>
-    ({ id, kind: 'jobaid', title, answers: '', minLevel, updated: false, checked: true, to: `/docs/${id}` })
+    ({ id, title, answers: '', minLevel, to: `/docs/${id}` })
   return {
     MANIFEST: {
       bundleVersion: 1,
-      edition: 'fixture',
-      whatsNew: { lines: [], link: null },
       entries: [
         aid('stewardship', 'Looking after the directory'),
         aid('insurance-and-columns', 'Insurance and custom fields'),

@@ -21,13 +21,11 @@ const h = vi.hoisted(() => ({
   shown: true,
   manifest: {
     bundleVersion: 1,
-    edition: 'fixture',
-    whatsNew: { lines: [], link: null },
     entries: [
-      { id: 'settings', kind: 'jobaid', title: 'Settings, appearance and your account', answers: '', minLevel: 'lite', updated: false, checked: true, to: '/docs/settings' },
-      { id: 'my-teams', kind: 'jobaid', title: 'Your teams and the level you work at', answers: '', minLevel: 'lite', updated: false, checked: true, to: '/docs/my-teams' },
-      { id: 'security-overview', kind: 'jobaid', title: 'Protecting your account and who to ask', answers: '', minLevel: 'lite', updated: false, checked: true, to: '/docs/security-overview' },
-      { id: 'saved-filters', kind: 'jobaid', title: 'Saving the searches you repeat', answers: '', minLevel: 'lite', updated: false, checked: true, to: '/docs/saved-filters' },
+      { id: 'settings', title: 'Settings, appearance and your account', answers: '', minLevel: 'lite', to: '/docs/settings' },
+      { id: 'my-teams', title: 'Your teams and the level you work at', answers: '', minLevel: 'lite', to: '/docs/my-teams' },
+      { id: 'security-overview', title: 'Protecting your account and who to ask', answers: '', minLevel: 'lite', to: '/docs/security-overview' },
+      { id: 'saved-filters', title: 'Saving the searches you repeat', answers: '', minLevel: 'lite', to: '/docs/saved-filters' },
     ],
   },
   filters: [] as unknown[],

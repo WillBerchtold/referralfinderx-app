@@ -184,8 +184,7 @@ export function HowDoILinks({ aids, align = 'start', portal = false, className =
 
   if (aids.length === 1) {
     const [aid] = aids
-    // A plain router Link: it files nothing, which is what the claim check
-    // proves of it. Inside the shell a plain click opens the aid in the guide
+    // A plain router Link: it files nothing. Inside the shell a plain click opens the aid in the guide
     // panel; anywhere else it navigates.
     return (
       <Link
@@ -317,9 +316,7 @@ interface Props extends Omit<ViewProps, 'aids'> {
  * - a tour step is on screen;
  * - none of the aids is at or below this person's level -- an aid above it is
  *   left out of the list, so a Lite person never reads a Basic aid's name;
- * - an id is not in the published manifest, is not a job aid, has not passed
- *   the claim check (an unchecked aid's body is only its "being rewritten"
- *   pointer), or has no reader page.
+ * - an id is not a guide in the manifest, or has no reader page.
  *
  * Not placed on `/docs`: the reader is where these links lead.
  *
@@ -335,7 +332,7 @@ export default function HowDoI({ ids, chrome = false, ...view }: Props) {
   // The acting role, as the shelf reads it (Docs.tsx): a person their team
   // caps at Basic reads the Basic aids.
   const level = docLevelFor(actingRole(profile))
-  // Checked job aids readable at this level, in the screen's order (the same
+  // The guides readable at this level, in the screen's order (the same
   // rule the shelf uses); then only those with a reader page, each once.
   const aids: HowDoIAid[] = []
   for (const entry of docsOpenableFrom(DOCS_MANIFEST, ids, level)) {

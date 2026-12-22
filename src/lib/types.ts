@@ -138,7 +138,7 @@ export interface Office {
   address_line?: string | null
   /**
    * `GET /offices/{office_id}` only. True when the clinic may rename this office: its
-   * own, not matched to an office in the master directory. Absent (or false) everywhere else.
+   * own, not copied from a shared directory. Absent (or false) everywhere else.
    */
   name_editable?: boolean
 }
@@ -831,7 +831,7 @@ export interface QualityWorklists {
   no_town: WorklistSection
   town_unmatched: WorklistSection
   no_insurance: WorklistSection
-  /** Always sent; in the master it reports 0. */
+  /** Always sent; in the shared directory it reports 0. */
   ages_to_confirm: AgesWorklistSection
   /**
    * The Data quality section "Labels to decide" lists the open ones. In the

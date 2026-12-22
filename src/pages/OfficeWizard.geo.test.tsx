@@ -198,7 +198,7 @@ describe('the Town field', () => {
 
   it('says how to get a town added that is not on the list', async () => {
     await toLocations()
-    expect(screen.getByText(/Not on the list\?/)).toHaveTextContent('Not on the list? Ask us to add it.')
+    expect(screen.getByText(/Not on the list\?/)).toHaveTextContent('Not on the list? Ask to add it.')
   })
 
   // The town request goes to POST /requests/addition (kind town), not the Ask or report drawer.
@@ -207,7 +207,7 @@ describe('the Town field', () => {
     api.requestAddition.mockReset()
     api.requestAddition.mockResolvedValue({})
     await toLocations()
-    fireEvent.click(screen.getByRole('button', { name: 'Ask us to add it.' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Ask to add it.' }))
     const box = screen.getByLabelText('Town name') as HTMLInputElement
     expect(box.maxLength).toBe(120)
     expect(screen.getByRole('button', { name: 'Send request' })).toBeDisabled()
@@ -215,20 +215,21 @@ describe('the Town field', () => {
     fireEvent.keyDown(box, { key: 'Enter' })
     // The request also carries the technical details note.
     await waitFor(() => expect(api.requestAddition).toHaveBeenCalledWith({ kind: 'town', text: 'Made Up Town', tech_details: expect.any(Object) }))
-    expect(await screen.findByText('Sent to ReferralFinderX.')).toBeInTheDocument()
+    expect(await screen.findByText('Sent to your clinic’s Masters.')).toBeInTheDocument()
     expect(api.submitChangeRequest).not.toHaveBeenCalled()
   })
 })
 
-describe('the API’s town refusals are shown as written, at the field', () => {
+describe('the API’s town refusals are shown at the field', () => {
   it.each([
-    'Choose the town from the list.',
-    'That town is not on our list yet. Pick one from the list, or ask us to add it.',
-    'That place is not part of the town chosen.',
-  ])('“%s”', async (words) => {
+    ['Choose the town from the list.', 'Choose the town from the list.'],
+    ['That town is not on the list yet. Pick one from the list, or ask for it to be added.',
+      'That town is not on the list yet. Pick one from the list, or ask for it to be added.'],
+    ['That place is not part of the town chosen.', 'That place is not part of the town chosen.'],
+  ])('“%s”', async (said, words) => {
     const api = await apiMock()
     const { ApiError } = await import('../lib/api') as unknown as { ApiError: new (s: number, m: string) => Error }
-    api.submitChangeRequest.mockRejectedValue(new ApiError(400, words))
+    api.submitChangeRequest.mockRejectedValue(new ApiError(400, said))
     await toLocations()
     pickTown(0, 'Whit', 'Whiteaker (Eugene)')
     fireEvent.click(screen.getByRole('button', { name: 'Next' }))
@@ -251,7 +252,7 @@ describe('a refusal that names one location', () => {
   it('shows the sentence under that location only', async () => {
     const api = await apiMock()
     const { ApiError } = await import('../lib/api') as unknown as { ApiError: new (s: number, m: string) => Error }
-    api.submitChangeRequest.mockRejectedValue(new ApiError(400, 'locations.1.town: That town is not on our list yet. Pick one from the list, or ask us to add it.'))
+    api.submitChangeRequest.mockRejectedValue(new ApiError(400, 'locations.1.town: That town is not on the list yet. Pick one from the list, or ask for it to be added.'))
     await toLocations()
     pickTown(0, 'Eugene')
     fireEvent.click(screen.getByRole('button', { name: 'Add another location' }))
@@ -262,7 +263,7 @@ describe('a refusal that names one location', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Submit for review' }))
     const alerts = await screen.findAllByRole('alert')
     expect(alerts).toHaveLength(1)
-    expect(alerts[0]).toHaveTextContent('That town is not on our list yet. Pick one from the list, or ask us to add it.')
+    expect(alerts[0]).toHaveTextContent('That town is not on the list yet. Pick one from the list, or ask for it to be added.')
     expect(alerts[0].textContent).not.toMatch(/locations\./)
     const card1 = document.querySelector('[data-wizard-site="1"]') as HTMLElement
     expect(card1.contains(alerts[0])).toBe(true)

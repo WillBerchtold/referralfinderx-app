@@ -183,17 +183,41 @@ const CHOICE = `${PICKER} button[aria-pressed]`
  *  step waits for them itself, saying so). */
 const SPECIALTY_CHOSEN = `${tour('filter-specialty')}[data-set]`
 
+/** Each choice ends with its count of offices, while no specialty is chosen. */
+const officesIn = (b: HTMLElement) => Number(b.lastElementChild?.textContent?.replace(/\D/g, '') || 0)
+
+/** Every choice in the open list, which draws a few rows a frame: read once it stops growing. */
+async function allChoices(): Promise<HTMLElement[]> {
+  if (!(await waitForSelector(CHOICE))) return []
+  let seen = -1
+  for (;;) {
+    const choices = [...document.querySelectorAll<HTMLElement>(CHOICE)]
+    if (choices.length === seen) return choices
+    seen = choices.length
+    await new Promise((resolve) => setTimeout(resolve, 60))
+  }
+}
+
 /**
  * Opens Specialty (if it isn't open) and presses the choice with the most
  * offices -- the one most likely to have groups to show -- unless it is
- * pressed already. Never presses a chosen one again, which would unpick it.
+ * pressed already. A choice already made hides the counts, so it comes off
+ * first; without counts the first name in the list would win.
  */
 async function pickFullestSpecialty(): Promise<void> {
   if (!q(PICKER)) await clickWhenReady(`${tour('filter-specialty')} button`)
-  if (!(await waitForSelector(CHOICE))) return
-  // Each choice ends with its count of offices.
-  const count = (b: HTMLElement) => Number(b.lastElementChild?.textContent?.replace(/\D/g, '') || 0)
-  const best = [...document.querySelectorAll<HTMLElement>(CHOICE)].reduce((a, b) => (count(b) > count(a) ? b : a))
+  let choices = await allChoices()
+  const chosen = choices.find((b) => b.getAttribute('aria-pressed') === 'true')
+  if (chosen && !choices.some(officesIn)) {
+    chosen.click()
+    const until = performance.now() + 2000
+    while (!choices.some(officesIn) && performance.now() < until) {
+      if (!q(PICKER)) await clickWhenReady(`${tour('filter-specialty')} button`)
+      choices = await allChoices()
+    }
+  }
+  if (!choices.length) return
+  const best = choices.reduce((a, b) => (officesIn(b) > officesIn(a) ? b : a))
   if (best.getAttribute('aria-pressed') !== 'true') best.click()
 }
 
@@ -467,7 +491,7 @@ export const CHAPTERS: TourChapter[] = [
   {
     id: 'start',
     title: 'Getting around',
-    guide: ['signing-in', 'clinic-sign-in', 'ch-1', 'ch-2', 'ch-3', 'ap-c', 'go-to-a-page'],
+    guide: ['signing-in', 'clinic-sign-in', 'go-to-a-page'],
     steps: [
       {
         key: 'welcome',
@@ -498,7 +522,7 @@ export const CHAPTERS: TourChapter[] = [
   {
     id: 'search',
     title: 'Searching',
-    guide: ['searching', 'using-the-map', 'ch-4', 'filter-reference', 'ap-a', 'no-results', 'ch-26', 'find-a-doctor'],
+    guide: ['searching', 'using-the-map', 'filter-reference', 'no-results', 'find-a-doctor'],
     steps: [
       {
         key: 'open-specialty',
@@ -542,14 +566,14 @@ export const CHAPTERS: TourChapter[] = [
     title: 'Reading a record',
     // The picker Searching opened (a sheet on a phone) closes first.
     closeFirst: true,
-    guide: ['reading-a-record', 'ch-5', 'is-this-current', 'ap-b', 'report-a-problem'],
+    guide: ['reading-a-record', 'is-this-current', 'report-a-problem'],
     steps: [
       openRecordStep('open-record'),
       {
         key: 'record',
         title: 'The record',
         body: 'Phone and fax copy with one press. Below them: who they see, the insurance they take plan by plan, and the wait.',
-        tip: 'Something wrong? Report a problem, at the top, sends a ticket already linked to this office.',
+        tip: 'Something wrong? Report a problem, at the foot, sends a ticket already linked to this office.',
         target: [RECORD],
         side: 'left',
         // A phone's record has no copy buttons in its body: Copy fax and
@@ -571,7 +595,7 @@ export const CHAPTERS: TourChapter[] = [
     title: 'Groups and practices',
     // The record Reading a record left open closes first.
     closeFirst: true,
-    guide: ['ch-4', 'results-by-group', 'directory-records'],
+    guide: ['results-by-group', 'directory-records'],
     steps: [
       // An account already on By group, with groups on screen, skips this
       // unseen (done on arrival). This step is where the two views are
@@ -596,7 +620,8 @@ export const CHAPTERS: TourChapter[] = [
       {
         key: 'group-inside',
         title: 'Places and offices',
-        body: 'Each office is a card. Open one to see the people there. Group details opens the whole organization.',
+        body: 'Each line is an office. Open one to see the people there. Group details opens the whole organization.',
+        phone: { body: 'Each office is a card. Open one to see the people there. Group details opens the whole organization.' },
         // The group's open body (its offices), not the whole box: it scrolls
         // up to show the offices with the note above it (a group at 1024
         // wide has no room beside it).
@@ -612,7 +637,7 @@ export const CHAPTERS: TourChapter[] = [
   {
     id: 'results',
     title: 'Columns and export',
-    guide: ['column-picker', 'exporting', 'ch-6'],
+    guide: ['column-picker', 'exporting'],
     steps: [
       // Sort and Columns live in Every office; Groups and practices left the
       // results in By group, so this switches first.
@@ -647,7 +672,7 @@ export const CHAPTERS: TourChapter[] = [
   {
     id: 'saved',
     title: 'Saved searches',
-    guide: ['saved-filters', 'ch-7'],
+    guide: ['saved-filters'],
     steps: [
       {
         key: 'save-search',
@@ -672,7 +697,7 @@ export const CHAPTERS: TourChapter[] = [
     id: 'help',
     title: 'Help and tickets',
     closeFirst: true,
-    guide: ['filing-a-ticket', 'ch-9', 'ch-10', 'messages', 'ch-24', 'ch-25', 'notifications', 'working-tickets'],
+    guide: ['filing-a-ticket', 'messages', 'notifications', 'working-tickets'],
     steps: [
       {
         key: 'ask-or-report',
@@ -723,7 +748,7 @@ export const CHAPTERS: TourChapter[] = [
     id: 'settings',
     title: 'Settings',
     closeFirst: true,
-    guide: ['settings', 'ch-8', 'security-overview', 'ch-27', 'my-teams'],
+    guide: ['settings', 'security-overview', 'my-teams'],
     steps: [
       {
         key: 'open-settings',
@@ -762,7 +787,7 @@ export const CHAPTERS: TourChapter[] = [
     id: 'maintain',
     title: 'Keeping records right',
     min: 'staff',
-    guide: ['ch-11', 'proposals', 'marking-verified', 'ch-13', 'proposing-a-correction', 'ch-14', 'personal-notes', 'ch-12', 'closing-an-office', 'ch-17'],
+    guide: ['proposals', 'marking-verified', 'proposing-a-correction', 'personal-notes', 'closing-an-office'],
     steps: [
       {
         ...openRecordStep('open-record-again'),
@@ -806,7 +831,7 @@ export const CHAPTERS: TourChapter[] = [
     title: 'Adding offices and many at once',
     closeFirst: true,
     min: 'staff',
-    guide: ['adding-an-office', 'ch-15', 'multi-site-practices', 'ch-16', 'group-suggest'],
+    guide: ['adding-an-office', 'multi-site-practices', 'group-suggest'],
     steps: [
       sampleStep(
         'add', 'add-office', 'Add an office',
@@ -848,13 +873,13 @@ export const CHAPTERS: TourChapter[] = [
     title: 'Reviewing updates',
     closeFirst: true,
     min: 'steward',
-    guide: ['stewardship', 'ch-18', 'reviewing-requests', 'ch-19', 'reviewing-closures', 'ch-22'],
+    guide: ['stewardship', 'reviewing-requests', 'reviewing-closures'],
     steps: [
       {
         key: 'requests',
         title: 'Updates waiting for you',
         // Every request is filed pending, an Advanced user's too.
-        body: 'What a Basic user sends lands here, closures included. The data hygiene engine checks it, then a reviewer approves. Your own suggestions wait here too, and you can approve them.',
+        body: 'What a Basic user sends lands here, closures included, and a reviewer decides. Your own suggestions wait here too, and you can approve them.',
         route: '/requests',
         // The count line, the view control and the first request, not the
         // whole list: a list that fills main at 1024 wide leaves the note no
@@ -878,7 +903,7 @@ export const CHAPTERS: TourChapter[] = [
       },
       sampleStep(
         'approve', 'request-approve', 'Approve it',
-        'The data hygiene engine checks a request before you decide. Approve applies a change for everyone; fix a typo in place first if you need to. Try it on this sample request: press Approve.',
+        'Read the request before you decide. Approve applies a change for everyone; fix a typo in place first if you need to. Try it on this sample request: press Approve.',
         'Approve the sample',
         { tip: 'Reject takes an optional reason, and the person who sent it reads it.' },
       ),
@@ -889,7 +914,7 @@ export const CHAPTERS: TourChapter[] = [
     title: 'Advanced settings',
     closeFirst: true,
     min: 'steward',
-    guide: ['ch-20', 'specialty-catalog', 'insurance-and-columns', 'locations-and-quality', 'history-and-undo', 'reviewing-closures'],
+    guide: ['specialty-catalog', 'insurance-and-columns', 'locations-and-quality', 'history-and-undo', 'reviewing-closures'],
     steps: [
       {
         key: 'lists-quality',
@@ -928,7 +953,7 @@ export const CHAPTERS: TourChapter[] = [
     title: 'Directory history',
     closeFirst: true,
     min: 'steward',
-    guide: ['directory-history', 'ch-23'],
+    guide: ['directory-history'],
     steps: [
       {
         key: 'history-open',
@@ -990,7 +1015,7 @@ export const CHAPTERS: TourChapter[] = [
     title: 'Master settings',
     closeFirst: true,
     min: 'owner',
-    guide: ['security-overview', 'ch-27', 'master-people', 'master-teams', 'master-records-and-checks', 'loading-a-spreadsheet'],
+    guide: ['security-overview', 'master-people', 'master-teams', 'master-records-and-checks', 'loading-a-spreadsheet'],
     steps: [
       {
         key: 'master-logs',

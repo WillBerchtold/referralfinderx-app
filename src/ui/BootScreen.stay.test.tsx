@@ -13,7 +13,7 @@ import { resetFirstBootForTests } from './bootClock'
  */
 
 const NOW = Date.UTC(2026, 9, 12, 0, 0, 0)
-const WAKING = /The first visit of the day takes longer/
+const WAKING = /This is taking longer than usual/
 const STUCK = /reload the page/
 
 function pageBeganAgo(ms: number) {

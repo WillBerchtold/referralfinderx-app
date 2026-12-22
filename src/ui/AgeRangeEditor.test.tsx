@@ -42,7 +42,7 @@ describe('AgeRangeEditor: chips', () => {
     expect(onClearAll).not.toHaveBeenCalled()
   })
 
-  it('a disabled editor (the master) shows chips without a remove control and hides Add/Clear', () => {
+  it('a disabled editor shows chips without a remove control and hides Add/Clear', () => {
     const ranges: AgeRangeRow[] = [{ minAgeMonths: 0, underAgeMonths: 216 }]
     render(<AgeRangeEditor ranges={ranges} onChange={vi.fn()} onClearAll={vi.fn()} disabled />)
     expect(screen.getByText('Children under 18')).toBeInTheDocument()

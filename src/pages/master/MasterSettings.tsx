@@ -99,8 +99,9 @@ export default function MasterSettings() {
     <div className="page">
       <div>
         <p className="min-w-0 text-[length:var(--fs-14)] text-pretty text-[var(--muted)]">
-          Who can sign in and at what level, the teams they work in, the activity log, the daily
-          check for patient information, loading your clinic’s own spreadsheet of offices, and the map.
+          {OFFERS_SPREADSHEET
+            ? 'Who can sign in and at what level, the teams they work in, the activity log, the daily check for patient information, loading your clinic’s own spreadsheet of offices, and the map.'
+            : 'Who can sign in and at what level, the teams they work in, the activity log, and the daily check for patient information.'}
         </p>
         {/* One placement on the page: its own line under the intro; 44 tall on a
             phone. */}

@@ -53,8 +53,8 @@ describe.each(['lite', 'staff'])('below Advanced (%s)', (r) => {
     render(<Harness mode={mode} open={open} />)
     typeInto(screen.getByRole('combobox'), 'Lymphedema clinic')
     expect(await screen.findByText(/No matches for/)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Ask us to add it/ })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Tell us in Ask or report' }))
+    expect(screen.queryByRole('button', { name: /Ask to add it/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Use Ask or report' }))
     expect(open).toHaveBeenCalledWith({ category: 'data_problem' })
     expect(requestAddition).not.toHaveBeenCalled()
   })
@@ -65,9 +65,9 @@ describe.each(['steward', 'owner'])('Advanced and Master (%s)', (r) => {
     role.current = r
     render(<Harness />)
     typeInto(screen.getByRole('combobox'), 'Lymphedema clinic')
-    fireEvent.click(await screen.findByRole('button', { name: 'Ask us to add it' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Ask to add it' }))
     // The list's button opens the request line with its note; the line's button sends.
-    fireEvent.click(await screen.findByRole('button', { name: 'Ask us to add it' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Ask to add it' }))
     // The request also carries the technical details note.
     await waitFor(() => expect(requestAddition).toHaveBeenCalledWith({ kind: 'specialty', text: 'Lymphedema clinic', tech_details: expect.any(Object) }))
   })
@@ -76,9 +76,9 @@ describe.each(['steward', 'owner'])('Advanced and Master (%s)', (r) => {
     role.current = r
     render(<Harness mode="tags" />)
     typeInto(screen.getByRole('combobox'), 'Lymphedema clinic')
-    fireEvent.click(await screen.findByRole('button', { name: 'Ask us to add it' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Ask to add it' }))
     // The list's button opens the request line with its note; the line's button sends.
-    fireEvent.click(await screen.findByRole('button', { name: 'Ask us to add it' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Ask to add it' }))
     await waitFor(() =>
       // The request also carries the technical details note.
       expect(requestAddition).toHaveBeenCalledWith({ kind: 'specialty', text: 'Tag: Lymphedema clinic', tech_details: expect.any(Object) }))
@@ -94,9 +94,9 @@ describe('the look-up has not answered yet', () => {
     typeInto(screen.getByRole('combobox'), 'Lymphedema clinic')
     await waitFor(() => expect(suggest).toHaveBeenCalled())
     expect(screen.queryByText(/No matches for/)).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Ask us to add it' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Ask to add it' })).toBeNull()
     answer([])
     expect(await screen.findByText(/No matches for/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Ask us to add it' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ask to add it' })).toBeInTheDocument()
   })
 })

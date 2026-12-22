@@ -72,7 +72,7 @@ function addFailure(e: unknown): { title: string; body: string } {
       return { title, body: 'One of them is no longer on the standard list. Nothing was added.' }
     }
     if (e.code === 'standard_list_unavailable') {
-      return { title, body: "The standard list isn't open for your clinic yet. Nothing was added." }
+      return { title, body: "The standard list isn't available here. Nothing was added." }
     }
     // A role refusal is the server's own plain sentence ("Needs Advanced. ..."); so is any other 4xx that
     // carries one (a 409 other than the held clinic's, a 422).
@@ -87,7 +87,7 @@ function addFailure(e: unknown): { title: string; body: string } {
 
 function loadFailure(e: unknown): string {
   if (e instanceof ApiError && e.code === 'standard_list_unavailable') {
-    return "The standard list isn't open for your clinic yet."
+    return "The standard list isn't available here."
   }
   if (e instanceof ApiError && e.status === 403 && e.message) return e.message
   return "Couldn't load the standard list. Try again."

@@ -17,19 +17,12 @@ import HowDoI, { HowDoILinks } from './HowDoI'
 
 const FIXTURE_MANIFEST: DocsManifest = vi.hoisted(() => ({
   bundleVersion: 1,
-  edition: 'fixture',
-  whatsNew: { lines: [], link: null },
   entries: [
-    { id: 'fx-search', kind: 'jobaid', title: 'Fixture: finding an office', answers: '', minLevel: 'lite', updated: false, checked: true, to: '/docs/fx-search' },
-    { id: 'fx-columns', kind: 'jobaid', title: 'Fixture: choosing the columns that show beside every office in the results', answers: '', minLevel: 'lite', updated: false, checked: true, to: '/docs/fx-columns' },
-    { id: 'fx-verify', kind: 'jobaid', title: 'Fixture: marking a record verified', answers: '', minLevel: 'basic', updated: false, checked: true, to: '/docs/fx-verify' },
-    { id: 'fx-review', kind: 'jobaid', title: 'Fixture: reviewing requests', answers: '', minLevel: 'advanced', updated: false, checked: true, to: '/docs/fx-review' },
-    { id: 'fx-no-page', kind: 'jobaid', title: 'Fixture: no reader page', answers: '', minLevel: 'lite', updated: false, checked: true },
-    // Not yet through the claim check: its body is only the "being rewritten" pointer.
-    { id: 'fx-unchecked', kind: 'jobaid', title: 'Fixture: an aid being rewritten', answers: '', minLevel: 'lite', updated: false, to: '/docs/fx-unchecked' },
-    { id: 'fx-unchecked-false', kind: 'jobaid', title: 'Fixture: an aid that failed the check', answers: '', minLevel: 'lite', updated: false, checked: false, to: '/docs/fx-unchecked-false' },
-    // A chapter, not a job aid: the link opens job aids only.
-    { id: 'fx-chapter', kind: 'chapter', title: 'Fixture: a guide chapter', answers: '', minLevel: 'lite', updated: false, checked: true, to: '/docs/fx-chapter' },
+    { id: 'fx-search', title: 'Fixture: finding an office', answers: '', minLevel: 'lite', to: '/docs/fx-search' },
+    { id: 'fx-columns', title: 'Fixture: choosing the columns that show beside every office in the results', answers: '', minLevel: 'lite', to: '/docs/fx-columns' },
+    { id: 'fx-verify', title: 'Fixture: marking a record verified', answers: '', minLevel: 'basic', to: '/docs/fx-verify' },
+    { id: 'fx-review', title: 'Fixture: reviewing requests', answers: '', minLevel: 'advanced', to: '/docs/fx-review' },
+    { id: 'fx-no-page', title: 'Fixture: no reader page', answers: '', minLevel: 'lite' },
   ],
 }) satisfies DocsManifest)
 
@@ -295,16 +288,6 @@ describe('HowDoI: one aid, several aids', () => {
     expect(screen.getByRole('link', { name: 'How do I…?' })).toHaveAttribute('href', '/docs/fx-search')
     cleanup()
     const { container } = renderLink(['fx-missing', 'fx-no-page'])
-    expect(container).toBeEmptyDOMElement()
-  })
-
-  it('opens checked job aids only: an aid not through the claim check, or a chapter, is left out', () => {
-    renderLink(['fx-unchecked', 'fx-chapter', 'fx-search', 'fx-unchecked-false'])
-    expect(screen.getByRole('link', { name: 'How do I…?' })).toHaveAttribute('href', '/docs/fx-search')
-    expect(document.body.textContent).not.toContain('being rewritten')
-    expect(document.body.innerHTML).not.toContain('fx-chapter')
-    cleanup()
-    const { container } = renderLink(['fx-unchecked', 'fx-chapter', 'fx-unchecked-false'])
     expect(container).toBeEmptyDOMElement()
   })
 

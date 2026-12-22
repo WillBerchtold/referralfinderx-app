@@ -155,7 +155,7 @@ describe('the "Part of a group" block', () => {
     const section = heading.closest('section') as HTMLElement
     expect(within(section).getByText('Optional')).toBeInTheDocument()
     const lead = section.querySelector('p.hint.cl-group-lead') as HTMLElement
-    expect(flat(lead)).toBe('If this office belongs to a practice or health system, tell us which.')
+    expect(flat(lead)).toBe('If this office belongs to a practice or health system, say which.')
     const reach = screen.getByRole('heading', { name: 'How to reach them' }).closest('section') as HTMLElement
     expect(reach.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     const told = screen.getByRole('heading', { name: 'What they told us' }).closest('section') as HTMLElement

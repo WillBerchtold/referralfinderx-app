@@ -254,14 +254,14 @@ describe('InsurancePlansTab: not on the list', () => {
     mocks.requestAddition.mockResolvedValue({})
     renderTab()
     await screen.findByText('Sample Health')
-    fireEvent.click(screen.getByRole('button', { name: 'Ask us to add it' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Ask to add it' }))
     fireEvent.change(screen.getByLabelText('Insurer name'), { target: { value: 'Made Up Mutual' } })
     fireEvent.click(screen.getByLabelText('Medicaid'))
     fireEvent.click(screen.getByRole('button', { name: 'Send request' }))
     // The request also carries the technical details note.
     await waitFor(() => expect(mocks.requestAddition).toHaveBeenCalledWith({ kind: 'insurer', text: 'Made Up Mutual', lines: ['Medicaid'], tech_details: expect.any(Object) }))
     const sent = await screen.findByRole('status')
-    expect(sent).toHaveTextContent('Sent to ReferralFinderX.')
+    expect(sent).toHaveTextContent('Sent to your clinic’s Masters.')
     expect(screen.queryByLabelText('Insurer name')).toBeNull()
   })
 
@@ -270,7 +270,7 @@ describe('InsurancePlansTab: not on the list', () => {
     const focus = vi.spyOn(HTMLElement.prototype, 'focus')
     renderTab()
     await screen.findByText('Sample Health')
-    fireEvent.click(screen.getByRole('button', { name: 'Ask us to add it' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Ask to add it' }))
     fireEvent.change(screen.getByLabelText('Insurer name'), { target: { value: 'Made Up Mutual' } })
     fireEvent.click(screen.getByLabelText('Commercial'))
     fireEvent.click(screen.getByRole('button', { name: 'Send request' }))
@@ -285,7 +285,7 @@ describe('InsurancePlansTab: not on the list', () => {
     mocks.requestAddition.mockResolvedValue({})
     renderTab()
     await screen.findByText('Sample Health')
-    fireEvent.click(screen.getByRole('button', { name: 'Ask us to add it' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Ask to add it' }))
     expect(screen.getByRole('button', { name: 'Send request' })).toBeDisabled()
     const box = screen.getByLabelText('Insurer name') as HTMLInputElement
     expect(box.maxLength).toBe(120)
@@ -300,7 +300,7 @@ describe('InsurancePlansTab: not on the list', () => {
     mocks.requestAddition.mockRejectedValue(new ApiError(403, 'Only stewards can send this.'))
     renderTab()
     await screen.findByText('Sample Health')
-    fireEvent.click(screen.getByRole('button', { name: 'Ask us to add it' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Ask to add it' }))
     fireEvent.change(screen.getByLabelText('Insurer name'), { target: { value: 'Made Up Mutual' } })
     fireEvent.click(screen.getByRole('button', { name: 'Send request' }))
     expect(await screen.findByText('Only stewards can send this.')).toBeInTheDocument()
@@ -313,7 +313,7 @@ describe('InsurancePlansTab: the insurer request carries its technical details',
     mocks.requestAddition.mockResolvedValue({})
     renderTab()
     await screen.findByText('Sample Health')
-    fireEvent.click(screen.getByRole('button', { name: 'Ask us to add it' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Ask to add it' }))
     fireEvent.click(screen.getByRole('button', { name: 'Technical details sent with this request' }))
     const shownWindow = `${window.innerWidth} × ${window.innerHeight}`
     expect(screen.getByText(shownWindow)).toBeInTheDocument()
@@ -334,7 +334,7 @@ describe('InsurancePlansTab: words', () => {
     const { container } = renderTab()
     await screen.findByText('Sample Health')
     await openPicker()
-    fireEvent.click(screen.getByRole('button', { name: 'Ask us to add it' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Ask to add it' }))
     const attrs = [...container.ownerDocument.querySelectorAll('[aria-label],[title],[placeholder]')]
       .map((el) => `${el.getAttribute('aria-label') ?? ''} ${el.getAttribute('title') ?? ''} ${el.getAttribute('placeholder') ?? ''}`)
     const words = `${container.ownerDocument.body.textContent} ${attrs.join(' ')}`

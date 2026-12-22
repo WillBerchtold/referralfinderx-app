@@ -23,14 +23,12 @@ import HowDoI from './HowDoI'
 const h = vi.hoisted(() => ({
   manifest: {
     bundleVersion: 1,
-    edition: 'fixture',
-    whatsNew: { lines: [], link: null },
     entries: [
-      { id: 'go-to-a-page', kind: 'jobaid', title: 'Going to a page or an office from anywhere', answers: '', minLevel: 'lite', updated: false, checked: true, to: '/docs/go-to-a-page' },
-      { id: 'filing-a-ticket', kind: 'jobaid', title: 'Sending a ticket and following it up', answers: '', minLevel: 'lite', updated: false, checked: true, to: '/docs/filing-a-ticket' },
-      { id: 'messages', kind: 'jobaid', title: 'Error and status messages', answers: '', minLevel: 'lite', updated: false, checked: true, to: '/docs/messages' },
-      { id: 'notifications', kind: 'jobaid', title: 'The bell: replies, decisions and other news', answers: '', minLevel: 'lite', updated: false, checked: true, to: '/docs/notifications' },
-      { id: 'signing-in', kind: 'jobaid', title: 'Signing in and out', answers: '', minLevel: 'lite', updated: false, checked: true, to: '/docs/signing-in' },
+      { id: 'go-to-a-page', title: 'Going to a page or an office from anywhere', answers: '', minLevel: 'lite', to: '/docs/go-to-a-page' },
+      { id: 'filing-a-ticket', title: 'Sending a ticket and following it up', answers: '', minLevel: 'lite', to: '/docs/filing-a-ticket' },
+      { id: 'messages', title: 'Error and status messages', answers: '', minLevel: 'lite', to: '/docs/messages' },
+      { id: 'notifications', title: 'The bell: replies, decisions and other news', answers: '', minLevel: 'lite', to: '/docs/notifications' },
+      { id: 'signing-in', title: 'Signing in and out', answers: '', minLevel: 'lite', to: '/docs/signing-in' },
     ],
   },
 }))

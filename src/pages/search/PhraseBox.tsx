@@ -1,4 +1,4 @@
-import { forwardRef, useCallback, useEffect, useId, useRef, useState } from 'react'
+import { forwardRef, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { readPhrase, samePhraseFilters, writePhrase, type PhraseFilters, type PhraseVocabulary } from '../../lib/phrase'
 import { detectSensitive } from '../../lib/sensitiveData'
 import { Icon, type IconName } from '../../map/Icon'
@@ -22,7 +22,7 @@ interface Props {
 /** How long a phrase with words the lists do not know waits before what it does name applies. */
 export const SETTLE_MS = 500
 /** How long the page has to reach a search the box sent before the box follows the page again. */
-const ARRIVE_MS = 1500
+export const ARRIVE_MS = 1500
 
 const touchScreen = () => typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches
 
@@ -58,36 +58,35 @@ const PhraseBox = forwardRef<HTMLInputElement, Props>(function PhraseBox({ vocab
   }, [ref])
   // A search changed from outside the box (a chip removed, Back, a shared
   // link, the lists arriving) rewrites the box when what it reads differs.
-  // A search the box itself just sent keeps the words as typed.
-  const sent = useRef<PhraseFilters | null>(null)
-  // The page may reach that search in steps; until it does, what it shows on the way never rewrites the box.
-  const awaiting = useRef<number | undefined>(undefined)
-  // Words typed since the box last followed the page: lists arriving late never replace them.
-  const typed = useRef(false)
+  // `sent`: a search the box itself just sent keeps the words as typed.
+  // `awaiting`: the page may reach that search in steps; until it does, what it shows on the way never rewrites the box.
+  // `typed`: words typed since the box last followed the page; lists arriving late never replace them.
+  const [follow, setFollow] = useState<{ sent: PhraseFilters | null; awaiting: boolean; typed: boolean }>({ sent: null, awaiting: false, typed: false })
+  const awaitTimer = useRef<number | undefined>(undefined)
   const [seen, setSeen] = useState({ current, vocabulary })
   if (!samePhraseFilters(seen.current, current) || seen.vocabulary !== vocabulary) {
     setSeen({ current, vocabulary })
     const listsOnly = samePhraseFilters(seen.current, current)
-    const ours = sent.current !== null && samePhraseFilters(sent.current, current)
+    const ours = follow.sent !== null && samePhraseFilters(follow.sent, current)
     if (ours) {
-      window.clearTimeout(awaiting.current)
-      awaiting.current = undefined
-    } else if (awaiting.current === undefined && !(listsOnly && typed.current) && !samePhraseFilters(readPhrase(text, vocabulary), current)) {
-      typed.current = false
+      // The search arrived: stop waiting. A timer still running then changes nothing.
+      if (follow.awaiting) setFollow(f => ({ ...f, awaiting: false }))
+    } else if (!follow.awaiting && !(listsOnly && follow.typed) && !samePhraseFilters(readPhrase(text, vocabulary), current)) {
+      if (follow.typed) setFollow(f => ({ ...f, typed: false }))
       setText(writePhrase(current, vocabulary))
     }
   }
   // One typing, one step for Back: the first search it makes adds a step, the rest replace it.
   const typing = useRef(false)
   const send = (filters: PhraseFilters, done = false) => {
-    sent.current = filters
-    window.clearTimeout(awaiting.current)
-    awaiting.current = window.setTimeout(() => { awaiting.current = undefined }, ARRIVE_MS)
+    setFollow(f => ({ ...f, sent: filters, awaiting: true }))
+    window.clearTimeout(awaitTimer.current)
+    awaitTimer.current = window.setTimeout(() => setFollow(f => f.awaiting ? { ...f, awaiting: false } : f), ARRIVE_MS)
     onApply(filters, typing.current)
     typing.current = !done
   }
   const settle = () => { typing.current = false }
-  useEffect(() => () => { window.clearTimeout(timer.current); window.clearTimeout(awaiting.current) }, [])
+  useEffect(() => () => { window.clearTimeout(timer.current); window.clearTimeout(awaitTimer.current) }, [])
   // The place names arrive after the box is first used: read the words again then.
   const latest = useRef({ text, read: (_value: string, _now: boolean) => {} })
   useEffect(() => onPlacesLoaded(() => {
@@ -155,7 +154,7 @@ const PhraseBox = forwardRef<HTMLInputElement, Props>(function PhraseBox({ vocab
       timer.current = window.setTimeout(apply, SETTLE_MS)
     }
   }
-  latest.current = { text, read }
+  useLayoutEffect(() => { latest.current = { text, read } })
 
   function pick(item: Suggestion) {
     window.clearTimeout(timer.current)
@@ -203,7 +202,7 @@ const PhraseBox = forwardRef<HTMLInputElement, Props>(function PhraseBox({ vocab
           entered.current = false
         }}
         onBlur={() => { entered.current = false; setOpen(false); setActive(-1); settle() }}
-        onChange={e => { entered.current = false; typed.current = true; setText(e.target.value); setOpen(true); setActive(-1); lookUp(e.target.value); read(e.target.value, false) }}
+        onChange={e => { entered.current = false; setFollow(f => f.typed ? f : { ...f, typed: true }); setText(e.target.value); setOpen(true); setActive(-1); lookUp(e.target.value); read(e.target.value, false) }}
         onKeyDown={e => {
           if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
             if (!items.length) { setOpen(true); return }

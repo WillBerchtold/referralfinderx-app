@@ -166,7 +166,7 @@ function Box({
           <span className="flex flex-none text-[var(--muted)]"><Icon name="clock" size="sm" /></span>
           Being checked
         </p>
-        <p className="hint">You can approve once the check is back. We aim to check it within 1 business day.</p>
+        <p className="hint">You can approve once the check is back.</p>
       </section>
     )
   }

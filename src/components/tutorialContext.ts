@@ -5,6 +5,8 @@ interface TutorialControls {
   replay: (chapterId?: string) => void
   /** False while the profile is still loading, so the entry point can wait. */
   available: boolean
+  /** True while the tour is on screen. */
+  running?: boolean
   /** The chapters this person can replay from, in order. */
   chapters: Array<{ id: string; title: string }>
 }

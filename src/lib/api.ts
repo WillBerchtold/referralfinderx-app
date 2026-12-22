@@ -102,9 +102,9 @@ export const SESSION_EXPIRED_EVENT = 'rfx:session-expired'
  */
 const REFUSAL_SENTENCES: Record<string, string> = {
   // A save naming a specialty that is not on the standard list.
-  unknown_specialty: 'That specialty is not on our list. Pick one from the list, or ask us to add it.',
+  unknown_specialty: 'That specialty is not on the list. Pick one from the list, or ask for it to be added.',
   // A subspecialty off the list, and an insurer a steward hid for the clinic.
-  unknown_subspecialty: 'That subspecialty is not on our list. Pick one from the list, or ask us to add it.',
+  unknown_subspecialty: 'That subspecialty is not on the list. Pick one from the list, or ask for it to be added.',
   hidden_plan: 'That insurer is hidden for your clinic. Show it again in Advanced settings to answer it.',
   // A requested name we already use (the picker reads the items, not this sentence).
   on_standard_list: 'We already use some of those names. Nothing was sent.',
@@ -646,7 +646,7 @@ export const api = {
   addInsurerLine: (ref_id: string) => postWithStatus<StandardPlan>('/catalog/insurance-plans', { ref_id }),
   setInsurancePlanHidden: (id: number, hidden: boolean) =>
     patch<StandardPlan>(`/catalog/insurance-plans/${pathSeg(id)}`, { hidden }),
-  /** A support ticket sent to ReferralFinderX with its kind; steward and above. */
+  /** A ticket for the clinic's Masters, with its kind; steward and above. */
   requestAddition: (body: AdditionRequest) => post<unknown>('/requests/addition', body),
 
   listCustomColumns: () => get<CustomColumn[]>('/catalog/custom-columns'),

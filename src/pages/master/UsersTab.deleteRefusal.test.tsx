@@ -36,7 +36,7 @@ const base: AuthState = {
 }
 
 // The API's HELD_ELSEWHERE_DELETE refusal, word for word.
-const REFUSAL = 'This person is still named on a ticket this clinic cannot see. Disable them instead, and contact ReferralFinderX support.'
+const REFUSAL = 'This person is still named on a ticket this clinic cannot see. Disable them instead, and tell whoever runs your server.'
 
 beforeEach(() => {
   h.listUsers.mockResolvedValue(USERS)

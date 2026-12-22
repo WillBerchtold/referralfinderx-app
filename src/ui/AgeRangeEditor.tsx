@@ -74,7 +74,7 @@ export interface AgeRangeEditorProps {
    * screen no longer names the office's Pedi mark, so the "Clear all ages"
    * line about it is gone. */
   readThroughPediMark?: boolean
-  /** True in the master (`kind = core`): every write is refused there
+  /** True in the shared directory (`kind = core`): every write is refused there
    * so the control shows the current
    * rows read-only and hides Add/Clear. */
   disabled?: boolean

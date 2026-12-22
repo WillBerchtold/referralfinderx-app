@@ -87,7 +87,7 @@ describe.each(VIEWPORTS)('the first-click test at $name', ({ width, height }) =>
     // its sentence is the answer itself -- no search, no second guess.
     fireEvent.click(within(header()).getByRole('button', { name: /^Notifications/ }))
     const bell = await screen.findByRole('dialog', { name: 'Notifications' })
-    expect(await within(bell).findByText('Priya Sample (Referrals) replied on #45', {}, { timeout: 3000 }))
+    expect(await within(bell).findByText('Priya Ashdown (Referrals) replied on #45', {}, { timeout: 3000 }))
       .toBeInTheDocument()
   })
 

@@ -59,7 +59,7 @@ describe('MfaGate, the code screen', () => {
     expect(help).toContainElement(screen.getByText('two-step sign-in'))
     expect(screen.getByRole('button', { name: 'Sign in as someone else' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull()
-    // The privacy line under the card, once (site go-dark: the story column that held it is gone).
+    // The privacy line under the card, once.
     expect(
       [...document.querySelectorAll('p')].filter((p) => p.textContent === 'No patient information is stored in ReferralFinderX.'),
     ).toHaveLength(1)
@@ -189,7 +189,7 @@ describe('MfaGate, the enroll screen', () => {
     expect(screen.getByText("Keep the app on a phone you'll have with you. If you lose it, a Master at your clinic can reset this.")).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Sign in as someone else' })).toBeInTheDocument()
     expect(await screen.findByRole('button', { name: 'Turn on two-step sign-in' })).toBeInTheDocument()
-    // The privacy line under the card, once (site go-dark: the story column that held it is gone).
+    // The privacy line under the card, once.
     expect(
       [...document.querySelectorAll('p')].filter((p) => p.textContent === 'No patient information is stored in ReferralFinderX.'),
     ).toHaveLength(1)

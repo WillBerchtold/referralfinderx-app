@@ -22,4 +22,4 @@ You will get a reply when the report has been read. This project is shared as it
 
 ## Supported versions
 
-Only the latest commit on the main branch. There are no maintained release branches.
+The main branch. Releases are numbered in [referralfinderx-server](https://github.com/WillBerchtold/referralfinderx-server), and each one installs the app version it was tested with. Older versions do not get fixes.

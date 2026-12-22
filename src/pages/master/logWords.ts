@@ -59,6 +59,7 @@ export const EVENT_WORDS: Record<string, string> = {
   'ticket.released': 'Let go of a ticket',
   'ticket.moved': 'Moved a ticket to another team',
   'ticket.category_changed': "Changed a ticket's kind",
+  'ticket.sent_to_vendor': 'Asked for a name to be added',
   // Sign-in, and older names the log may still hold
   'auth.sign_in': 'Signed in',
   'auth.sign_out': 'Signed out',

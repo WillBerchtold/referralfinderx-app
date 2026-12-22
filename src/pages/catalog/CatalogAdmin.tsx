@@ -29,9 +29,7 @@ const TABS = [
 ] as const satisfies readonly { key: string; label: string; title: string | null; panelIcon: IconName | null }[]
 
 /* There are no Specialties and Subspecialties tabs: the standard lists are fixed, and a missing name is asked for from
-   the picker ("Ask us to add it"). A bookmarked `?tab=specialties` or
-   `?tab=subspecialties` is no longer a tab key, so it lands on DEFAULT_TAB
-   (Insurance) like any other unrecognized value. */
+   the picker ("Ask to add it"). An unrecognized `?tab=` lands on DEFAULT_TAB (Insurance). */
 
 type TabKey = (typeof TABS)[number]['key']
 

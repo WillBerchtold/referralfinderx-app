@@ -21,7 +21,7 @@ import { APP_NAME } from '../lib/appName'
  * name we use with one quiet line and an optional "Add to the notes" action.
  * The specialties list is the standard list, so a
  * name that is not on it is never saved as typed: the list says "No matches"
- * and offers "Ask us to add it" (a request of kind specialty, as the
+ * and offers "Ask to add it" (a request of kind specialty, as the
  * Insurance tab sends). The subspecialty cell (`tags`) works the same way
  * (the server refuses a tag off the list). A look-alike
  * note rides on the matching options (shown under the active one by
@@ -78,20 +78,20 @@ const REQUEST_MAX = 120
 const SUBSPECIALTY_PREFIX = 'Tag: '
 
 /**
- * "Ask us to add it" for a specialty that is not on the standard list: one
+ * "Ask to add it" for a specialty that is not on the standard list: one
  * request (kind specialty, the typed words as typed), then a plain line under
  * the field. Shared by the picker and the single-specialty field of a held
  * clinic, so both say the same words. `subspecialty` marks the request's text
  * "Subspecialty: ..." so whoever reads it knows which list it is for.
  *
  * The request route is for Advanced and Master accounts:
- * a Lite or Basic account is offered "Tell us in Ask or report" instead, and
+ * a Lite or Basic account is offered "Use Ask or report" instead, and
  * outside the app shell (no Ask or report) only the plain line.
  */
 export function useSpecialtyAsk({ subspecialty = false }: { subspecialty?: boolean } = {}) {
   const { request, ask: askOrReport } = useListAsk()
   const [ask, setAsk] = useState<{ text: string; state: 'idle' | 'sending' | 'sent' | 'failed' } | null>(null)
-  // The technical details note the request carries, shown beside "Ask us to add it" before it is pressed.
+  // The technical details note the request carries, shown beside "Ask to add it" before it is pressed.
   const offered = Boolean(request && ask && ask.state !== 'sent')
   const techDetails = useTechDetails(window.location.pathname, offered)
   const send = async (text: string) => {
@@ -109,18 +109,18 @@ export function useSpecialtyAsk({ subspecialty = false }: { subspecialty?: boole
     <p className="quiet" role="status">
       <Icon name={ask.state === 'sent' ? 'check' : 'info-circle'} size="sm" />
       {ask.state === 'sent' ? (
-        <span>Sent to {APP_NAME}.</span>
+        <span>Sent to your clinic’s Masters.</span>
       ) : request ? (
         <>
-          <span>{ask.state === 'failed' ? 'Could not send that. ' : `“${ask.text}” isn’t on our list. `}</span>
+          <span>{ask.state === 'failed' ? 'Could not send that. ' : `“${ask.text}” isn’t on the list. `}</span>
           <button type="button" className="kn-act" disabled={ask.state === 'sending'} onClick={() => void send(ask.text)}>
-            {ask.state === 'failed' ? 'Try again' : 'Ask us to add it'}
+            {ask.state === 'failed' ? 'Try again' : 'Ask to add it'}
           </button>
           <TechDetailsNote details={techDetails} title="Technical details sent with this request" />
         </>
       ) : (
         <>
-          <span>{`“${ask.text}” isn’t on our list. `}</span>
+          <span>{`“${ask.text}” isn’t on the list. `}</span>
           {askOrReport && (
             <button type="button" className="kn-act" onClick={openAskOrReport}>{ASK_OR_REPORT_ACTION}</button>
           )}
@@ -133,9 +133,9 @@ export function useSpecialtyAsk({ subspecialty = false }: { subspecialty?: boole
     if (request) {
       return (
         // Opens the line under the field (the request and the note it carries), never a
-        // send from inside the list: the person sees the note before pressing Ask us to add it.
+        // send from inside the list: the person sees the note before pressing Ask to add it.
         <button type="button" className="kn-act mt-1 !ml-0 flex" onClick={() => { done(); setAsk({ text: query, state: 'idle' }) }}>
-          Ask us to add it
+          Ask to add it
         </button>
       )
     }
@@ -351,7 +351,7 @@ function useNamesRequest({ list, pick, focusField, fullReason }: {
               aria-busy={phase.state === 'sending' || undefined}
               onClick={() => void send()}
             >
-              Ask {APP_NAME} to add {countNames(names.length)}
+              Ask to add {countNames(names.length)}
             </button>
             <TechDetailsNote details={techDetails} title="Technical details sent with this request" />
           </div>
@@ -388,7 +388,7 @@ function useNamesRequest({ list, pick, focusField, fullReason }: {
         {phase.state === 'sent' && (
           <p className="quiet">
             <Icon name="check" size="sm" />
-            <span>Sent to {APP_NAME}. One request for {countNames(phase.count)}.</span>
+            <span>Sent to your clinic’s Masters. One request for {countNames(phase.count)}.</span>
           </p>
         )}
         {phase.state === 'failed' && (

@@ -167,7 +167,7 @@ describe('record: a steward cancels a closing still ahead', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancel closing' }))
     await waitFor(() => expect(api.cancelScheduledClosure).toHaveBeenCalledWith(7))
     await waitFor(() => expect(screen.queryByText('Closing 15 Nov 2026')).toBeNull())
-    expect(toastSpy).toHaveBeenCalledWith({ intent: 'positive', title: 'Closing cancelled' })
+    expect(toastSpy).toHaveBeenCalledWith({ intent: 'positive', title: 'Closing canceled' })
   })
 
   it('"Keep it" backs out and sends nothing', async () => {

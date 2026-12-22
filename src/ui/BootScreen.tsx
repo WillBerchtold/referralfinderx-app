@@ -8,15 +8,15 @@
  *   1. Before the bundle mounts. index.html paints that one; React does not
  *      exist yet.
  *   2. After mounting, while the session is resolved and `api.me()` answers.
- *      That second call is the long one — the API sleeps after 15 minutes idle,
- *      so the first sign-in of the day pays a cold start.
+ *      That second call is the long one where the API's host lets it sleep
+ *      when idle, so a first sign-in can pay a cold start.
  *
  * If the two looked different, the handover would read as a flash or a jump at
  * a moment the user is already wondering whether anything is happening. So this
  * reproduces the same logo, busy rule and copy. Editing one means editing both.
  *
  * Unlike the HTML version this can use a timer, and it escalates once more:
- * past the point where "waking up" stops being reassuring, it says what to do
+ * past the point where "still starting" stops being reassuring, it says what to do
  * instead of repeating itself.
  *
  * A BootScreen in the page's first React render counts its wait from the start
@@ -69,7 +69,7 @@ export default function BootScreen({ label = `Loading ${APP_NAME}` }: { label?: 
         {elapsed >= STUCK_AFTER
           ? 'Still waiting on the server. It should arrive shortly — if this screen stays, reload the page.'
           : elapsed >= WAKING_AFTER
-            ? 'The first visit of the day takes longer while the server wakes up. This can take up to a minute.'
+            ? 'This is taking longer than usual. The server may still be starting, which can take a minute.'
             : ''}
       </p>
       {/* The way out, from the same moment as the line

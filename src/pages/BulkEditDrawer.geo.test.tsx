@@ -88,13 +88,13 @@ describe('bulk edit sends the town by id', () => {
 
   it('a refused town is said as written at the field', async () => {
     const { ApiError } = await import('../lib/api') as unknown as { ApiError: new (s: number, m: string) => Error }
-    submit.mockRejectedValue(new ApiError(400, 'That town is not on our list yet. Pick one from the list, or ask us to add it.'))
+    submit.mockRejectedValue(new ApiError(400, 'That town is not on the list yet. Pick one from the list, or ask for it to be added.'))
     await openDrawer()
     pickTown(0, 'Eugene')
     fireEvent.click(screen.getByRole('button', { name: 'Review changes' }))
     fireEvent.click(screen.getByRole('button', { name: 'Submit for review' }))
     const alert = await screen.findByRole('alert')
-    expect(alert).toHaveTextContent('That town is not on our list yet. Pick one from the list, or ask us to add it.')
+    expect(alert).toHaveTextContent('That town is not on the list yet. Pick one from the list, or ask for it to be added.')
     expect(screen.getByRole('combobox', { name: 'Town' })).toHaveAttribute('aria-invalid', 'true')
   })
 })

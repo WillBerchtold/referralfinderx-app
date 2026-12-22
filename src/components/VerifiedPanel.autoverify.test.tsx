@@ -144,7 +144,7 @@ describe('review panel: being checked', () => {
     const { panel } = await open(pending())
     expect(within(panel()).getByText('Being checked')).toBeInTheDocument()
     expect(flat(panel().querySelector('p.hint')))
-      .toBe('You can approve once the check is back. We aim to check it within 1 business day.')
+      .toBe('You can approve once the check is back.')
   })
 
   it('Approve is not drawn while the check is out (never a dead button); Reject stays', async () => {
@@ -161,7 +161,7 @@ describe('review panel: being checked', () => {
     const { panel } = await open(pending())
     expect(within(panel()).queryByText('Not checked yet')).toBeNull()
     expect(panel().querySelector('.av-wait.is-late')).toBeNull()
-    expect(flat(panel())).toContain('We aim to check it within 1 business day.')
+    expect(flat(panel())).toContain('You can approve once the check is back.')
   })
 })
 
@@ -464,7 +464,7 @@ describe('review panel: the words', () => {
     // Screen-reader names are not text content: read them from the names.
     for (const s of ['Fax: which value', 'Use Fax: 262-555-0143']) expect(perNode, s).toContain(s)
     for (const s of [
-      'You can approve once the check is back. We aim to check it within 1 business day.',
+      'You can approve once the check is back.',
       'This change says 262-555-0199.',
       'Keep this change',
       'Approving keeps this change.',

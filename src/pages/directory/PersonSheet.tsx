@@ -93,8 +93,7 @@ function PersonSheet({ person, placeId, look = 'card' }: {
       if (sheetRef.current?.contains(e.target as Node)) return
       toggle()
     }
-    // The approved s8 line: the specialty list with its "+1" short form, and
-    // the NPI at the line's end (under the name on a narrow people column)
+    // The specialty list with its "+1" short form, and the NPI at the line's end (under the name on a narrow people column)
     // only when non-empty. A held person keeps today's line exactly.
     const npi = (person.npi ?? '').trim()
     return (

@@ -37,8 +37,8 @@ import FigureCallouts from './FigureCallouts'
  */
 
 /* The two figures this test reads are in `src/test/docsFixture.ts`, with the
-   numbers a real capture produced. The generated bundle changes whenever the
-   guides are refreshed; the overlay's geometry does not. */
+   numbers a real capture produced. The real guides change whenever one is
+   edited; the overlay's geometry does not. */
 vi.mock('../lib/docsBundle/manifest.json', async () => ({ default: (await import('../test/docsFixture')).FIXTURE_MANIFEST }))
 vi.mock('../lib/docsBundle/bodies.json', async () => ({ default: (await import('../test/docsFixture')).FIXTURE_BODIES }))
 
@@ -63,20 +63,14 @@ vi.mock('../lib/docs', async (importOriginal) => {
 const DISC = 24
 
 /**
- * The measurement `74-column-picker` was published from -- the guide's
- * screenshot manifest (light reader, dark theme, kept with the guide's
- * sources), the figure captured at `scale: 2` over the whole viewport.
+ * The measurement `74-column-picker` was measured at -- the dark theme, captured
+ * at `scale: 2` over the whole viewport.
  *
  * `box` is the capture tool's own integer image-pixel box for each callout,
- * copied here from that manifest by hand. The bundle carries the same numbers
+ * copied here by hand. The fixture carries the same numbers
  * as fractions of `image`, and the test below multiplies them back out: if the
  * two disagree by so much as a pixel, something between the capture and the
  * component has re-interpreted them.
- *
- * It was `10-detail-panel-only` while the reader read a fixture. The figures
- * are the same shape of thing and the proof is the same proof; this one is
- * used because it is a figure whose measurement the published bundle actually
- * carries.
  */
 const MEASURED = {
   image: { w: 3200, h: 1900 },
@@ -87,18 +81,18 @@ const MEASURED = {
   ],
 }
 
-/** The annotated figure out of the published bundle, by the key it was captured under. */
+/** The annotated figure out of the fixture, by the key it was captured under. */
 function figureOf(id: string, key: string): DocFigure {
   const body = DOCS_BODIES[id]
-  if (!body) throw new Error(`no body in the bundle for ${id}`)
+  if (!body) throw new Error(`no body in the fixture for ${id}`)
   for (const block of body.blocks) {
     if (block.type === 'figure' && block.figure.key === key) return block.figure
   }
   throw new Error(`no figure ${key} in ${id}`)
 }
 
-const record = () => figureOf('ch-4', '74-column-picker')
-const wizard = () => figureOf('ch-16', '40-bulk-edit')
+const record = () => figureOf('column-picker', '74-column-picker')
+const wizard = () => figureOf('group-suggest', '40-bulk-edit')
 
 interface Media {
   /** A fine pointer that can hover -- a mouse. False is a touch screen. */

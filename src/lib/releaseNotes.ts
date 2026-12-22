@@ -3,71 +3,46 @@ import { APP_NAME } from './appName'
 import { renameIn } from './appNameRule'
 
 /**
- * The app's release notes -- the What's new card at the top of Guides.
+ * The app's release notes: the What's new card at the top of Guides.
  *
- * `releaseNotes.json` is generated, never edited here: it is built from one
- * release-notes source kept outside this repository, which also builds the
- * website's What's new page (and a check fails when either copy drifts).
- * Imported, not fetched, like the
- * guides manifest: the notes ship with the release they describe.
- *
- * Newest first. A minor or major release carries its bird and its sections; a
- * patch carries one line. The card shows the newest minor or major release and
- * every patch since it, one line each.
+ * `releaseNotes.json` is written by hand. To add a release, put it first in
+ * `releases`:
+ *   - a major or minor release has a summary and one or more sections, each a
+ *     title and its lines ("New", "Improved" and "Fixed" are enough for most);
+ *   - a patch has one `line`.
+ * The card shows the newest major or minor release and every patch since it.
+ * The version is the server repository's release number (this repository has no
+ * releases of its own), and a ticket's technical details carry it, too.
  */
 
 export type ReleaseClass = 'major' | 'minor' | 'patch'
 
+export interface ReleaseSection {
+  title: string
+  lines: string[]
+}
+
 export interface Release {
   version: string
-  /** Minor and major only: the release's name is its version and bird, "1.1 Avocet". */
-  bird?: string
   class: ReleaseClass
   /** YYYY-MM-DD, the release day. */
   date: string
+  /** Major and minor only. */
   summary?: string
-  new?: string[]
-  improved?: string[]
-  fixed?: string[]
-  /** True when the release carried security improvements; the detail is on the Security page. */
-  security?: boolean
-  directory?: string[]
+  /** Major and minor only, in the order they are printed. */
+  sections?: ReleaseSection[]
   /** A patch's one line. */
   line?: string
 }
 
 export interface ReleaseNotes {
-  generatedFrom: string
-  sourceSha256: string
   releases: Release[]
 }
 
 export const RELEASE_NOTES: ReleaseNotes = renameIn(notesJson as ReleaseNotes, APP_NAME)
 
-/** The card's sections, in the order the policy prints them. */
-export const RELEASE_SECTIONS: { key: 'new' | 'improved' | 'fixed' | 'security' | 'directory'; title: string }[] = [
-  { key: 'new', title: 'New' },
-  { key: 'improved', title: 'Improved' },
-  { key: 'fixed', title: 'Fixed' },
-  { key: 'security', title: 'Security' },
-  { key: 'directory', title: 'Directory' },
-]
-
-/** The one line the Security section prints: never the weakness, never a method. */
-export const SECURITY_LINE = 'Security improvements.'
-
-export function releaseName(release: Release): string {
-  return release.bird ? `${release.version} ${release.bird}` : release.version
-}
-
-/** A section's lines, or none (an empty section is absent, never a heading over nothing). */
-export function sectionLines(release: Release, key: (typeof RELEASE_SECTIONS)[number]['key']): string[] {
-  if (key === 'security') return release.security ? [SECURITY_LINE] : []
-  return release[key] ?? []
-}
-
 /**
- * What the card shows: the newest minor or major release, and the patches that
+ * What the card shows: the newest major or minor release, and the patches that
  * came after it (newest first). No such release yet: nothing, and the card is
  * absent rather than empty.
  */

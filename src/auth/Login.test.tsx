@@ -45,8 +45,7 @@ describe('Login copy', () => {
 
   it('carries the privacy line in the footer, not a strapline above the card', () => {
     render(<Login />)
-    // Once, under the card's form at every width (site go-dark, Dec 2026: the
-    // story column that carried a second copy at a desk is gone).
+    // Once, under the card's form at every width.
     // Read per paragraph: the foot keeps the lock with the first word in its own span.
     expect([...document.querySelectorAll('p')].filter((p) => p.textContent === 'No patient information is stored in ReferralFinderX.')).toHaveLength(1)
     expect(screen.queryByText(/A staff directory of specialist offices/)).toBeNull()

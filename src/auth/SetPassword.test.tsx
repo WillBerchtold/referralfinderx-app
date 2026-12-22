@@ -50,7 +50,7 @@ describe('SetPassword on the sign-in card', () => {
     expect(screen.getByText('At least 12 characters.')).toBeInTheDocument()
   })
 
-  it('carries the privacy line under the card, once (site go-dark: the story column that held it is gone)', () => {
+  it('carries the privacy line under the card, once', () => {
     renderWith()
     expect(
       [...document.querySelectorAll('p')].filter((p) => p.textContent === 'No patient information is stored in ReferralFinderX.'),
