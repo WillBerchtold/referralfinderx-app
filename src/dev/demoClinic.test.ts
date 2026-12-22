@@ -58,6 +58,15 @@ describe('the demo clinic', () => {
     expect(worklists.ages_to_confirm.total).toBeLessThan(40)
   })
 
+  it('has most offices checked, no one approving their own request, and little for the patient info check to remove', () => {
+    const open = offices.filter((o) => !o.is_closed)
+    expect(open.filter((o) => o.verified_at).length / open.length).toBeGreaterThan(0.75)
+    expect(open.every((o) => Boolean(o.verified_at) === Boolean(o.verified_by))).toBe(true)
+    expect(changeRequests.filter((r) => r.processed_by && r.processed_by === r.submitted_by)).toEqual([])
+    expect(historyEvents.filter((e) => e.outcome === 'approved' && e.decided_by === e.submitted_by)).toEqual([])
+    expect(fixtureLogs.filter((l) => l.event_type === 'phi.swept' && daysAgo(l.created_at) < 30).length).toBeLessThan(6)
+  })
+
   it('credits people, never a data source the clinic does not have', async () => {
     const shown = JSON.stringify([
       offices, historyEvents, changeRequests, fixtureTickets, await fixtureApi.listChangeRequests!('all'), await fixtureApi.myChangeRequests!(),
@@ -80,6 +89,7 @@ describe('the demo clinic', () => {
     for (const team of FIXTURE_TEAMS) {
       const members = FIXTURE_TEAM_MEMBERS[team.id]
       if (members) expect(members.some((m) => m.is_lead), team.name).toBe(true)
+      expect(team.takes_tickets || team.ceiling === 'lite', team.name).toBe(true)
     }
     const seated = new Set(Object.values(FIXTURE_TEAM_MEMBERS).flat().map((m) => m.user_id))
     expect(fixtureUsers.filter((u) => u.role !== 'owner' && !u.disabled_at && !seated.has(u.id))).toEqual([])

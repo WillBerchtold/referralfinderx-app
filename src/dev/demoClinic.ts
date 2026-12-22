@@ -68,6 +68,8 @@ const BASIC = [
   'Dev Marlowe', 'Rosa Kestrin', 'Maureen Holloway', 'Morgan Ibarra', 'Reese Okafor', 'Avery Sorensen',
   'Quinn Tavares', 'Skyler Marchetti',
 ]
+/** What fills most of a clinic's log. The rest of what it can hold happens now and then. */
+const EVERYDAY = new Set(['auth.sign_in', 'auth.sign_out', 'office.updated', 'office.verified', 'change_request.approved', 'ticket.created', 'ticket.resolved'])
 const CHECKED_BY = ['Dana Whitmore', 'Priya Ashdown', 'Casey Faulkner', 'Jordan Castellano']
 
 function settlePeople(): void {
@@ -85,6 +87,7 @@ function settlePeople(): void {
   ADVANCED.forEach((name, i) => rename(advanced[i], name))
   BASIC.forEach((name, i) => rename(basic[i], name))
   for (const log of fixtureLogs) {
+    if (!EVERYDAY.has(log.event_type) && log.id % 30 !== 0) Object.assign(log, { event_type: 'auth.sign_in', details: {} })
     const user = fixtureUsers.find((u) => u.id === log.user_id)
     if (user) log.user_email = user.email
   }
@@ -107,6 +110,8 @@ function settlePeople(): void {
     const spare = members.length ? undefined : FIXTURE_TEAM_MEMBERS['fx-referrals'].pop()
     if (spare) members.push(spare)
     if (!members.some((m) => m.is_lead)) members[0].is_lead = true
+    team.has_lead = true
+    if (team.ceiling !== 'lite') team.takes_tickets = true
   }
   for (const n of fixtureTicketNotifications) {
     const id = n.payload.team_id
@@ -118,10 +123,10 @@ function settlePeople(): void {
 
 const CHILDREN = /pediatric/i
 
-/** One office's checks and ages. About one in ninety keeps its ages unconfirmed. */
+/** One office's checks and ages. One in six is still to be checked, and about one in ninety keeps its ages unconfirmed. */
 function settleOffice(o: Office, now: number): void {
-  if (o.verified_at) {
-    if (isEngineName(o.verified_by ?? '')) o.verified_by = CHECKED_BY[o.id % CHECKED_BY.length]
+  if (o.verified_at || (!o.is_closed && o.updated_at !== o.created_at && o.id % 6 !== 0)) {
+    if (isEngineName(o.verified_by ?? '') || !o.verified_by) o.verified_by = CHECKED_BY[o.id % CHECKED_BY.length]
     o.verified_at = ago(now, 2 + ((o.id * 53) % 750) / 10)
     o.updated_at = o.verified_at
   } else if (o.updated_at !== o.created_at) {
@@ -169,6 +174,8 @@ function settleRequests(now: number): void {
       r.submitted_by = fixtureProfile.display_name
       r.processed_by = 'Dana Whitmore'
     }
+    // No one approves their own.
+    if (r.processed_by === r.submitted_by) r.processed_by = r.submitted_by === 'Priya Ashdown' ? 'Dana Whitmore' : 'Priya Ashdown'
   })
 }
 
