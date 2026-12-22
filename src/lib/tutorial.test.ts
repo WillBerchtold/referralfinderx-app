@@ -327,7 +327,10 @@ describe('tour steps', () => {
   it('points Places and offices at the open group body and its band, in the new words', () => {
     const step = all.find((s) => s.key === 'group-inside')!
     expect(step.title).toBe('Places and offices')
-    expect(step.body).toBe('Each office is a card. Open one to see the people there. Group details opens the whole organization.')
+    expect(step.body).toBe('Each line is an office. Open one to see the people there. Group details opens the whole organization.')
+    expect(step.phone).toMatchObject({
+      body: 'Each office is a card. Open one to see the people there. Group details opens the whole organization.',
+    })
     expect(step.target).toEqual([`${tour('group-card')} [data-group-body="open"]`, tour('group-card')])
     expect(step.also).toEqual([`${tour('group-card')} [data-group-summary]:has(~ [data-group-body="open"])`])
     expect(step.doIt).toBeUndefined()

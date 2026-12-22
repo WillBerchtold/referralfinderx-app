@@ -3012,7 +3012,7 @@
             "kind": "ui",
             "text": "Use Ask or report"
           },
-          ", which opens Ask or report (on an Advanced or Master account, ",
+          ", which opens the form (on an Advanced or Master account, ",
           {
             "kind": "ui",
             "text": "Ask to add it."
@@ -3228,7 +3228,7 @@
               "kind": "ui",
               "text": "Use Ask or report"
             },
-            ", which opens Ask or report; an Advanced or Master account gets ",
+            ", which opens the form; an Advanced or Master account gets ",
             {
               "kind": "ui",
               "text": "Ask to add it"
@@ -3333,7 +3333,7 @@
             "kind": "ui",
             "text": "Use Ask or report"
           },
-          " opens Ask or report, where you name the town. On an Advanced or Master account the line reads ",
+          " opens the form, where you name the town. On an Advanced or Master account the line reads ",
           {
             "kind": "ui",
             "text": "Ask to add it."
@@ -4467,7 +4467,7 @@
             "kind": "ui",
             "text": "Use Ask or report"
           },
-          " there instead, which opens Ask or report."
+          " there instead, which opens the form."
         ]
       },
       {

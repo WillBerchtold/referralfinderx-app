@@ -573,7 +573,7 @@ export const CHAPTERS: TourChapter[] = [
         key: 'record',
         title: 'The record',
         body: 'Phone and fax copy with one press. Below them: who they see, the insurance they take plan by plan, and the wait.',
-        tip: 'Something wrong? Report a problem, at the top, sends a ticket already linked to this office.',
+        tip: 'Something wrong? Report a problem, at the foot, sends a ticket already linked to this office.',
         target: [RECORD],
         side: 'left',
         // A phone's record has no copy buttons in its body: Copy fax and
@@ -620,7 +620,8 @@ export const CHAPTERS: TourChapter[] = [
       {
         key: 'group-inside',
         title: 'Places and offices',
-        body: 'Each office is a card. Open one to see the people there. Group details opens the whole organization.',
+        body: 'Each line is an office. Open one to see the people there. Group details opens the whole organization.',
+        phone: { body: 'Each office is a card. Open one to see the people there. Group details opens the whole organization.' },
         // The group's open body (its offices), not the whole box: it scrolls
         // up to show the offices with the note above it (a group at 1024
         // wide has no room beside it).
