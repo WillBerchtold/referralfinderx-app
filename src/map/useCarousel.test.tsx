@@ -17,7 +17,7 @@ function Row({ count }: { count: number }) {
   const at = useCarousel(strip, count, 's1')
   return <section>
     <p data-testid="at">{at + 1} of {count}</p>
-    <div ref={strip} data-testid="strip">{Array.from({ length: count }, (_, i) => <div key={i}>Office {i}</div>)}</div>
+    <div ref={strip} data-testid="strip">{Array.from({ length: count }, (_, i) => <div key={i} data-row={i}>Office {i}</div>)}</div>
   </section>
 }
 

@@ -258,6 +258,9 @@ main:has(> .mx) > [data-notice-holder] {
   .mx .mx-phone .mx-caption { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden; }
 }
 .mx .mx-yes { --s: var(--ok); color: var(--ok); }
+/* Where an office stands on the picked plans, one line per row, and the line above the ones not confirmed. */
+.mx .mx-plans { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 3px; font-size: var(--fs-13); font-weight: 600; }
+.mx .mx-divider { padding: 9px 18px; border-bottom: 1px solid var(--rule); background: var(--faint); color: var(--sub); font-size: var(--fs-13); font-weight: 600; letter-spacing: 0; line-height: 1.4; }
 .mx .mx-empty, .mx .mx-more { padding: 16px; color: var(--sub); line-height: 1.5; }
 /* What distances are measured from, when it is only the middle of the results. */
 .mx .mx-note:empty { display: none; }
@@ -390,7 +393,7 @@ main:has(> .mx) > [data-notice-holder] {
 .mx .mx-letter.mx-dot, .mx .mx-letter.mx-none { min-width: 28px; background: none; }
 .mx .mx-letter.mx-dot:before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--pin); }
 .mx .mx-pop .mx-letter.mx-dot { background: none; }
-.mx .mx-unplaced { font-weight: 500; color: var(--sub); font-size: var(--fs-14); letter-spacing: 0; }
+.mx .mx-aside { font-weight: 500; color: var(--sub); font-size: var(--fs-14); letter-spacing: 0; }
 .mx .mx-dist.mx-off { font-weight: 500; font-style: italic; }
 .mx .mx-expand { display: none; }
 
@@ -627,6 +630,8 @@ main:has(> .mx) > [data-notice-holder] {
 .mx.mx-page .mx-row .mx-name { justify-content: space-between; }
 .mx.mx-page .mx-row .mx-name b { font-size: var(--fs-16); font-weight: 650; letter-spacing: -.015em; }
 .mx.mx-page .mx-row .mx-addr { display: block; font-size: var(--fs-13); }
+.mx.mx-page .mx-row .mx-plans { margin: 0; }
+.mx.mx-page .mx-divider { padding-inline: 21px; }
 .mx.mx-page .mx-row .mx-line { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; }
 .mx.mx-page .mx-row .mx-line .mx-status { margin: 0; }
 .mx.mx-page .mx-row .mx-line .mx-status { flex: 1 1 auto; white-space: nowrap; }
@@ -701,6 +706,8 @@ main:has(> .mx) > [data-notice-holder] {
     touch-action: pan-x pan-y; overscroll-behavior-x: contain;
   }
   .mx.mx-page:not(.mx-listing) .mx-rows::-webkit-scrollbar { display: none; }
+  /* Each card says its own answer: no line between two of them. */
+  .mx.mx-page:not(.mx-listing) .mx-divider { display: none; }
   .mx.mx-page:not(.mx-listing) .mx-row {
     flex: 0 0 calc(100% - 18px); min-width: 0; scroll-snap-align: start; scroll-snap-stop: always;
     padding: 10px 13px 12px; gap: 11px; border: 1px solid var(--rule); border-radius: 14px; background: var(--paper);

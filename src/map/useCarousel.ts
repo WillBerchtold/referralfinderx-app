@@ -15,7 +15,7 @@ function swiped() {
 
 /** The distance from one card to the next, or 0 when the cards stand in a column. */
 function step(strip: HTMLElement) {
-  const [a, b] = strip.children
+  const [a, b] = strip.querySelectorAll('[data-row]')
   return a instanceof HTMLElement && b instanceof HTMLElement ? b.offsetLeft - a.offsetLeft : 0
 }
 
@@ -61,7 +61,7 @@ export function useCarousel(strip: RefObject<HTMLElement | null>, count: number,
       if (step(el) <= 0 || el.scrollLeft > 0 || el.getClientRects().length === 0 || typeof el.animate !== 'function') return
       played.current = true
       const frames = [{ transform: 'translateX(0)' }, { transform: `translateX(-${NUDGE}px)`, offset: .42 }, { transform: 'translateX(0)' }]
-      running = [...el.children].slice(0, 3).map(card => card.animate(frames, { duration: NUDGE_TIME, easing: 'cubic-bezier(.33, 0, .2, 1)' }))
+      running = [...el.querySelectorAll('[data-row]')].slice(0, 3).map(card => card.animate(frames, { duration: NUDGE_TIME, easing: 'cubic-bezier(.33, 0, .2, 1)' }))
     }, NUDGE_WAIT)
     // A touch stops it at once; a new list of offices lets it finish.
     el.addEventListener('pointerdown', stop)

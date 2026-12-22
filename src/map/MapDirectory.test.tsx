@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
 import { offices } from '../dev/fixtureData'
+import type { Office } from '../lib/types'
 import type { MapPanelProps } from './MapPanel'
 import MapDirectory from './MapDirectory'
 import { CAPPED_RINGS, MIDDLE_NOTE, WIDE_NOTE, cappedLine } from './words'
@@ -455,5 +456,66 @@ describe('past the cap, and offices with no point', () => {
     fireEvent.click(screen.getByText('Map area'))
     expect(ids()).toContain(list[2].id)
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('1 not on the map')
+  })
+})
+
+describe('with a plan picked', () => {
+  /* The nearest office has not been asked, the next said yes, the third was asked and nobody knows. */
+  const held: Office[] = [
+    { ...list[0], insurance: {} },
+    { ...list[1], insurance: { Medicaid: 'accepted' } },
+    { ...list[2], insurance: { Medicaid: 'unknown' } },
+  ]
+  const page = (over: object = {}) => <MemoryRouter><MapDirectory {...model} offices={held} plans={['Medicaid']} {...over} /></MemoryRouter>
+  const divider = () => document.querySelector('.mx-divider')
+
+  it('says where every office stands on it, the confirmed ones first, and loses none', async () => {
+    render(page())
+    await screen.findByText('Origin')
+    expect(ids()).toEqual([list[1].id, list[0].id, list[2].id])
+    expect(rows().map(row => row.querySelector('.mx-plans')!.textContent)).toEqual(['Medicaid: Accepts', 'Medicaid: Not sure', 'Medicaid: Not sure'])
+    expect(rows().map(row => row.querySelector('.mx-letter')!.textContent)).toEqual(['A', 'B', 'C'])
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('3 offices, 1 confirmed for Medicaid')
+    expect(divider()).toHaveTextContent('Not confirmed for Medicaid')
+    expect(divider()!.nextElementSibling).toBe(rows()[1])
+  })
+
+  it('keeps each group in the chosen order', async () => {
+    render(page())
+    await screen.findByText('Origin')
+    fireEvent.change(screen.getByLabelText('Sort by'), { target: { value: 'name' } })
+    expect(ids()).toEqual([list[1].id, list[2].id, list[0].id])
+  })
+
+  it('says none is confirmed when none is, and draws no line when all are', async () => {
+    const { rerender } = render(page({ offices: held.slice(0, 1) }))
+    await screen.findByText('Origin')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('1 office, none confirmed for Medicaid')
+    expect(divider()!.nextElementSibling).toBe(rows()[0])
+    rerender(page({ offices: held.slice(1, 2) }))
+    expect(divider()).toBeNull()
+  })
+
+  it('answers for each plan when several are picked, and counts an office that takes one of them', async () => {
+    render(page({ plans: ['Medicaid', 'Medicare'] }))
+    await screen.findByText('Origin')
+    expect(rows()[0].querySelector('.mx-plans')).toHaveTextContent('Medicaid: AcceptsMedicare: Not sure')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('1 confirmed for Medicaid or Medicare')
+  })
+
+  it('says it on the card and in the list of one building', async () => {
+    render(page())
+    await screen.findByText('Origin')
+    fireEvent.click(screen.getByText('Two suites'))
+    expect([...document.querySelectorAll('.mx-sibling')].map(s => s.querySelector('.mx-plans')!.textContent)).toEqual(['Medicaid: Accepts', 'Medicaid: Not sure'])
+    fireEvent.click(document.querySelectorAll('.mx-sibling button')[1])
+    expect([...document.querySelectorAll('.mx-fact')].map(f => f.textContent)).toContain('MedicaidNot sure')
+  })
+
+  it('adds nothing without a plan', async () => {
+    await mount()
+    expect(document.querySelector('.mx-plans')).toBeNull()
+    expect(divider()).toBeNull()
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('3 offices')
   })
 })

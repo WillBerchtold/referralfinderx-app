@@ -24,6 +24,21 @@ export function unplacedLine(n: number): string {
   return `${n.toLocaleString()} not on the map`
 }
 
+/** The picked plans in a sentence: "Medicaid", "Medicaid or Medicare", "these plans". */
+function planNames(plans: readonly string[]) {
+  return plans.length > 2 ? 'these plans' : plans.join(' or ')
+}
+
+/** Beside the count above the list, with a plan picked: "12 offices, 3 confirmed for Medicaid". */
+export function confirmedLine(n: number, of: number, plans: readonly string[]): string {
+  return `${n === 0 ? 'none ' : n < of ? n.toLocaleString() + ' ' : of > 1 ? 'all ' : ''}confirmed for ${planNames(plans)}`
+}
+
+/** Above the offices whose answer on the picked plans is not known, after the confirmed ones. */
+export function unconfirmedLine(plans: readonly string[]): string {
+  return `Not confirmed for ${planNames(plans)}`
+}
+
 /** In the row of an office with no point yet. */
 export const NOT_ON_MAP = 'Not on the map'
 

@@ -12,6 +12,7 @@ import { BuildingList } from './BuildingList'
 import { MileButton, OriginHandle } from './OriginHandle'
 
 type SourceData = Parameters<GeoJSONSource['setData']>[0]
+const NO_PLANS: readonly string[] = []
 
 export interface Scene {
   /** The full map page's All offices / Taking new patients switch, at the map's foot. */
@@ -21,6 +22,8 @@ export interface Scene {
   outlines?: readonly string[]
   pending: boolean
   rows: Candidate[]
+  /** The plans the search is filtered by: the cards beside a marker say where each office stands on them. */
+  plans?: readonly string[]
   selected?: Candidate
   suites?: Candidate[]
   street: boolean
@@ -68,7 +71,7 @@ export default function Overlay({ map, scene, fitKey, styleVersion = 0 }: { map:
   const [rings, setRings] = useState<boolean | null>(null)
   const prior = useRef<{ center: [number, number]; zoom: number } | null>(null)
   const latest = useRef(scene)
-  const { rows, selected, radius, onHover, onOpen } = scene
+  const { rows, selected, radius, onHover, onOpen, plans = NO_PLANS } = scene
   // Over a country-wide answer the page says distances mean little: no starting dot.
   const origin = scene.wide ? null : scene.origin
   // A starting point dropped with a radius on: the view moves once to the new ring.
@@ -192,8 +195,8 @@ export default function Overlay({ map, scene, fitKey, styleVersion = 0 }: { map:
         <MileButton key={r} map={map} origin={origin} miles={r} pressed={radius === r} onRadius={scene.onRadius} />)}
       {origin && <OriginHandle map={map} origin={origin} onMove={onMove} />}
       {peek && !listed && !peek.rows.some(r => r.office.id === openId) &&
-        <HoverCard map={map} group={peek} wide={scene.wide} foot={cover.foot} inset={cover.inset} />}
-      {listed && <BuildingList key={listed.key} map={map} group={listed} foot={cover.foot} inset={cover.inset}
+        <HoverCard map={map} group={peek} plans={plans} wide={scene.wide} foot={cover.foot} inset={cover.inset} />}
+      {listed && <BuildingList key={listed.key} map={map} group={listed} plans={plans} foot={cover.foot} inset={cover.inset}
         onClose={() => setList(null)} onOpen={onOpen} onHover={onHover} />}
     </div>
   </>

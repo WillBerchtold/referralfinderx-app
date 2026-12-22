@@ -28,6 +28,20 @@ export function checkedWords(verifiedAt: string | null, verifiedBy: string | nul
     : `Checked ${day} by your team: ${verifiedBy}`
 }
 
+/** Each searched plan with the office's answer in words, in the order picked: "Accepts", "Does not accept", "Not sure". */
+export function planAnswers(
+  insurance: Record<string, InsuranceStatus>,
+  plans: readonly string[],
+  fromList: ReadonlySet<string> = new Set(),
+): { plan: string; answer: InsuranceStatus; word: string }[] {
+  return plans.map((plan) => {
+    const answer = insurance[plan] ?? 'unknown'
+    const word = answer === 'accepted' ? 'Accepts' : answer === 'declined' ? 'Does not accept'
+      : insurance[plan] === undefined && fromList.has(plan) ? NOT_YET_CHECKED : 'Not sure'
+    return { plan, answer, word }
+  })
+}
+
 /**
  * The searched plans' answer, or how many plans the office takes when no plan is searched.
  * `fromList` is the set of plans picked from the standard
@@ -41,17 +55,13 @@ export function insuranceFact(
 ): { word: string; tone: 'ok' | 'no' | 'unk'; title: string } | null {
   if (!insurance) return null
   if (plans.length > 0) {
-    const answers = plans.map((p) => insurance[p] ?? 'unknown')
-    const unchecked = plans.map((p) => insurance[p] === undefined && fromList.has(p))
-    const word = (a: InsuranceStatus, i: number) =>
-      a === 'accepted' ? 'Accepts' : a === 'declined' ? 'Does not accept' : unchecked[i] ? NOT_YET_CHECKED : 'Not sure'
-    const title = plans.map((p, i) => `${p}: ${word(answers[i], i)}`).join('; ')
-    if (answers.includes('accepted')) return { word: 'Accepts', tone: 'ok', title }
-    if (answers.every((a) => a === 'declined')) return { word: 'Does not accept', tone: 'no', title }
+    const answers = planAnswers(insurance, plans, fromList)
+    const title = answers.map((a) => `${a.plan}: ${a.word}`).join('; ')
+    if (answers.some((a) => a.answer === 'accepted')) return { word: 'Accepts', tone: 'ok', title }
+    const open = answers.filter((a) => a.answer === 'unknown')
+    if (open.length === 0) return { word: 'Does not accept', tone: 'no', title }
     // Not sure unless every plan still open was never checked.
-    const open = answers.map((a, i) => (a === 'unknown' ? i : -1)).filter((i) => i >= 0)
-    if (open.length > 0 && open.every((i) => unchecked[i])) return { word: NOT_YET_CHECKED, tone: 'unk', title }
-    return { word: 'Not sure', tone: 'unk', title }
+    return { word: open.every((a) => a.word === NOT_YET_CHECKED) ? NOT_YET_CHECKED : 'Not sure', tone: 'unk', title }
   }
   const all = Object.values(insurance)
   if (all.length === 0) return { word: 'Not recorded', tone: 'unk', title: 'No plans recorded' }

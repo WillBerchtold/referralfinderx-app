@@ -184,13 +184,13 @@ describe('Search with the map', () => {
 
   it('restores the map query on browser Back after a plan is cleared in the directory', async () => {
     renderSearch('/?locations=town%3A5507953000&insurances=3#within=2')
-    await waitFor(() => expect(countLine()).toBe('8 offices'))
+    await waitFor(() => expect(countLine()).toBe('8 offices, 7 confirmed for Northfield Health Plan'))
     fireEvent.click(screen.getByRole('button', { name: 'Back to directory' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Clear Insurance' }))
     await waitFor(() => expect(listCall().insurances).toBeUndefined())
     fireEvent.click(screen.getByRole('button', { name: 'Browser back' }))
     await screen.findByRole('button', { name: 'Remove Northfield Health Plan' })
-    await waitFor(() => expect(countLine()).toBe('8 offices'))
+    await waitFor(() => expect(countLine()).toBe('8 offices, 7 confirmed for Northfield Health Plan'))
     expect(screen.getByRole('button', { name: 'Remove Within 2 mi' })).toBeVisible()
   })
 
@@ -212,7 +212,7 @@ describe('Search with the map', () => {
 
   it('shares intake and its default with the directory and keeps identifiers only within the search', async () => {
     renderSearch('/?locations=town%3A5507953000&insurances=3')
-    await waitFor(() => expect(countLine()).toBe('25 offices'))
+    await waitFor(() => expect(countLine()).toBe('25 offices, 19 confirmed for Northfield Health Plan'))
     expect(listCall()).toMatchObject({ new_patients: true, show_unknown: true })
     const labels = () => Array.from(document.querySelectorAll('[data-row] .mx-letter'), el => el.textContent)
     await waitFor(() => expect(labels()[0]).toBe('A'))
@@ -220,7 +220,7 @@ describe('Search with the map', () => {
     const taking = (pressed: boolean) => screen.getByRole('button', { name: /^Taking new patients/, pressed })
     expect(taking(true)).toHaveTextContent('or not recorded')
     fireEvent.click(taking(true))
-    await waitFor(() => expect(countLine()).toBe('31 offices'))
+    await waitFor(() => expect(countLine()).toBe('31 offices, 24 confirmed for Northfield Health Plan'))
     expect(document.querySelector('[data-row="' + first + '"] .mx-letter')).toHaveTextContent('A')
     // Past Z an office has no letter: never a numeral.
     expect(labels()).toContain('Z')
@@ -230,7 +230,7 @@ describe('Search with the map', () => {
     expect(taking(false)).toBeVisible()
     expect(listCall().new_patients).toBeUndefined()
     fireEvent.click(screen.getByRole('button', { name: 'Show map' }))
-    await waitFor(() => expect(countLine()).toBe('31 offices'))
+    await waitFor(() => expect(countLine()).toBe('31 offices, 24 confirmed for Northfield Health Plan'))
     const remove = screen.getByRole('button', { name: 'Remove Northfield Health Plan' })
     expect(remove.querySelectorAll('svg')).toHaveLength(1)
     fireEvent.click(remove)
@@ -242,11 +242,11 @@ describe('Search with the map', () => {
 
   it('uses the directory intake menu for confirmed offices only and restores it on Clear all', async () => {
     renderSearch('/?locations=town%3A5507953000&insurances=3')
-    await waitFor(() => expect(countLine()).toBe('25 offices'))
+    await waitFor(() => expect(countLine()).toBe('25 offices, 19 confirmed for Northfield Health Plan'))
     fireEvent.click(screen.getByRole('button', { name: 'Which offices count as taking' }))
     fireEvent.click(screen.getByRole('button', { name: /^Taking\s*Only offices recorded/ }))
     // Confirmed only also excludes offices where the selected plan is unrecorded.
-    await waitFor(() => expect(countLine()).toBe('15 offices'))
+    await waitFor(() => expect(countLine()).toBe('15 offices, all confirmed for Northfield Health Plan'))
     expect(pointsCall()[0]).toMatchObject({ new_patients: true, show_unknown: false })
     fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
     fireEvent.click(screen.getByRole('button', { name: 'Clear all' }))

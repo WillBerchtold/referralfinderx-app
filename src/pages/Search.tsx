@@ -1928,6 +1928,7 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
         return c
       }) : foldChips.filter(c => c.key !== 'taking')}
       town={locations.length === 1 && locations[0].startsWith('town:') ? placeName(locations[0]) : ''}
+      plans={insurances}
       outlines={outlineIds(locations)}
       session={JSON.stringify(session)}
       intakeToggle={intakeToggle}

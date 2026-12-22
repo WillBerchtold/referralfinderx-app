@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { building, type Candidate } from './directory'
+import { PlanAnswers } from './OfficeCard'
 import type { Group } from './markers'
 import { popPlace } from './placement'
 import { useAnchor } from './useAnchor'
@@ -9,9 +10,11 @@ import { useAnchor } from './useAnchor'
  * A shared building's offices, listed at its marker and moving with it.
  * Escape or a press outside closes it; focus goes back to the map.
  */
-export function BuildingList({ map, group, foot, inset, onClose, onOpen, onHover }: {
+export function BuildingList({ map, group, plans, foot, inset, onClose, onOpen, onHover }: {
   map: MapLibreMap
   group: Group
+  /** The plans the search is filtered by. */
+  plans: readonly string[]
   foot: number
   inset: number
   onClose: () => void
@@ -51,7 +54,7 @@ export function BuildingList({ map, group, foot, inset, onClose, onOpen, onHover
     {group.rows.map(row => <button key={row.office.id} onClick={() => { onClose(); onOpen([row], map.getCanvas()) }}
       onMouseEnter={() => onHover(row.office.id)} onMouseLeave={() => onHover(null)}>
       <span className={'mx-letter' + (row.letter ? '' : ' mx-dot')}>{row.letter}</span>
-      <span><b>{row.office.provider_name}</b><small>{row.office.specialty}</small></span>
+      <span><b>{row.office.provider_name}</b><small>{row.office.specialty}</small><PlanAnswers office={row.office} plans={plans} /></span>
     </button>)}
   </div>
 }

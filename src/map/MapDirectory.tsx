@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 // The map page's stylesheet, unlayered (it restyles maplibre's own elements,
 // whose stylesheet, fetched with the map, is unlayered too). It loads with this
@@ -12,12 +12,12 @@ import { useSettings } from '../lib/SettingsProvider'
 import RfxMark from '../ui/RfxMark'
 import type { Office, OfficePoint } from '../lib/types'
 import type { DropFilter } from '../ui/EmptyState'
-import { candidates, formatted, inArea, miles, order, street, taking, type Candidate, type Position, type Sort } from './directory'
+import { candidates, confirmed, formatted, inArea, miles, order, street, taking, type Candidate, type Position, type Sort } from './directory'
 import { RADII, useMapHash } from './hashState'
 import { Icon } from './Icon'
 import MapStage from './MapStage'
-import { CAPPED_RINGS, MIDDLE_NOTE, NOT_ON_MAP, WIDE_NOTE, cappedLine, unplacedLine } from './words'
-import { OfficeCard, Status, SuitePicker, Telephone } from './OfficeCard'
+import { CAPPED_RINGS, MIDDLE_NOTE, NOT_ON_MAP, WIDE_NOTE, cappedLine, confirmedLine, unconfirmedLine, unplacedLine } from './words'
+import { OfficeCard, PlanAnswers, Status, SuitePicker, Telephone } from './OfficeCard'
 import { BASE, DEMO } from '../lib/site'
 import type { Scene } from './Overlay'
 import type { MapPins } from './useMapPins'
@@ -40,6 +40,8 @@ interface Props {
   chips: FoldChip[]
   drop?: DropFilter
   town: string
+  /** The insurance plans the search is filtered by: every office says where it stands on them. */
+  plans?: readonly string[]
   /** The towns and counties the search is filtered by, whose borders the map draws. */
   outlines?: readonly string[]
   session: string
@@ -100,12 +102,15 @@ function MiddleNote({ wide, onTown }: { wide: boolean; onTown: () => void }) {
     : <>Distances are from the middle of these results. {town}<span className="mx-drag">, or drag the point,</span> to measure from there.</>
 }
 
-function Result({ row, hot, town, hover, open, current, mapped, badged, full }: {
+const NO_PLANS: readonly string[] = []
+
+function Result({ row, hot, town, plans, hover, open, current, mapped, badged, full }: {
   /** The full map page's row: name and miles, the address, then intake, phone and fax. */
   full?: boolean
   row: Candidate
   hot: boolean
   town: string
+  plans: readonly string[]
   hover: (id: number | null) => void
   open: (rows: Candidate[], trigger: HTMLElement) => void
   /** The one row the Tab key reaches; arrows move it (MapDirectory). */
@@ -130,6 +135,7 @@ function Result({ row, hot, town, hover, open, current, mapped, badged, full }: 
           : mapped && !row.point && <span className="mx-dist mx-off">{NOT_ON_MAP}</span>}
       </div>
       <div className="mx-addr">{[office.specialty, address, !town && office.location].filter(Boolean).join(' · ')}</div>
+      <PlanAnswers office={office} plans={plans} />
       <div className="mx-line">
         <Status row={row} compact />
         <span className="mx-phone"><Icon name="phone" size={13} /><span className="mx-caption">Phone </span><Telephone number={office.phone} tabIndex={-1} /></span>
@@ -153,6 +159,7 @@ function Result({ row, hot, town, hover, open, current, mapped, badged, full }: 
           : mapped && !row.point && <span className="mx-dist mx-off">{NOT_ON_MAP}</span>}
       </div>
       <div className="mx-addr">{[address, office.location].filter(Boolean).join(' · ')}</div>
+      <PlanAnswers office={office} plans={plans} />
       <div className="mx-line">
         <span className="mx-fax">Fax <strong>{formatted(office.fax)}</strong></span>
         <span className="mx-phone"><span className="mx-caption">Phone </span><Telephone number={office.phone} tabIndex={-1} /></span>
@@ -163,7 +170,7 @@ function Result({ row, hot, town, hover, open, current, mapped, badged, full }: 
 }
 
 export default function MapDirectory(props: Props) {
-  const { offices, pins, active, pending, town, session } = props
+  const { offices, pins, active, pending, town, session, plans = NO_PLANS } = props
   const [sort, setSort] = useState<Sort>('distance')
   const [list, setList] = useState(false)
   const strip = useRef<HTMLDivElement>(null)
@@ -222,7 +229,7 @@ export default function MapDirectory(props: Props) {
   const start = useMemo(() => pins.points.length ? startOf(town, pins.points) : null, [town, pins.points])
   const origin = custom ?? start?.point ?? null
   const { rows: base, letters } = useMemo(() =>
-    candidates(offices, pins.points, origin, registry.letters), [offices, pins.points, origin, registry.letters])
+    candidates(offices, pins.points, origin, registry.letters, plans), [offices, pins.points, origin, registry.letters, plans])
   if (registry.session !== session) {
     setRegistry({ session, letters: new Map() })
   } else if (ready && letters.size !== registry.letters.size) setRegistry({ session, letters })
@@ -234,7 +241,7 @@ export default function MapDirectory(props: Props) {
   const onlyTaking = !!props.full && hash.taking
   const eligible = base.filter(row => matches(row))
   const scope = onlyTaking ? eligible.filter(row => taking(row.office)) : eligible
-  const ordered = order(scope, sort)
+  const ordered = order(scope, sort, plans)
   const rows = preview ? ordered.map(r => r.point ? { ...r, distance: miles(preview, r.point) } : r) : ordered
   const summary = props.summary
   useFaxLine(summary?.count && (radius || area) ? {
@@ -351,7 +358,7 @@ export default function MapDirectory(props: Props) {
   </div> : undefined
   const scene: Scene = {
     scope: intakeSwitch,
-    rows, selected, town, outlines: props.outlines, pending: !ready, suites: chosen.length > 1 ? chosen : undefined, street: zoomed, origin: preview ?? origin,
+    rows, plans, selected, town, outlines: props.outlines, pending: !ready, suites: chosen.length > 1 ? chosen : undefined, street: zoomed, origin: preview ?? origin,
     from, radius, hot, custom: !!custom, note, wide: !!middle?.wide, capped, expanded, onExpand: props.full ? undefined : setExpanded, onBadged: setBadged,
     onArea: box => { props.onBrowse(); setArea(box); if (open) setSelection([]) },
     onRadius: changeRadius,
@@ -377,6 +384,7 @@ export default function MapDirectory(props: Props) {
   // different thousand: the capped line says what the page holds instead.
   const unplaced = ready && !capped && pins.status !== 'nomap' && pins.status !== 'error' ? rows.length - projected.length : 0
   const visiblePins = { ...pins, key: lastKey, points: projected }
+  const known = plans.length ? rows.filter(r => confirmed(r.office, plans)).length : 0
   const current = rows.some(r => r.office.id === cursor) ? cursor : rows[0]?.office.id
   function move(e: React.KeyboardEvent) {
     const at = rows.findIndex(r => r.office.id === current)
@@ -453,8 +461,9 @@ export default function MapDirectory(props: Props) {
       <section className="mx-results" data-tour="results" hidden={open}>
         <div className="mx-summary">
           <h1 aria-live="polite" data-tour="result-count">{!active ? 'Find an office' : pending && !offices.length ? 'Searching…' :
-            rows.length + (rows.length === 1 ? ' office' : ' offices')}{active && unplaced > 0 && !(pending && !offices.length) &&
-            <span className="mx-unplaced">, {unplacedLine(unplaced)}</span>}</h1>
+            rows.length + (rows.length === 1 ? ' office' : ' offices')}{active && !(pending && !offices.length) && <>
+            {plans.length > 0 && rows.length > 0 && <span className="mx-aside">, {confirmedLine(known, rows.length, plans)}</span>}
+            {unplaced > 0 && <span className="mx-aside">, {unplacedLine(unplaced)}</span>}</>}</h1>
           {active && <label className="mx-sort"><Icon name="sort" size={15} />
             <select value={sort} aria-label="Sort by" title="Nearest uses straight-line miles" onChange={e => setSort(e.target.value as Sort)}>
               <option value="distance">Nearest first</option><option value="name">Name</option><option value="taking">Taking first</option>
@@ -471,9 +480,12 @@ export default function MapDirectory(props: Props) {
           {!active ? <p className="mx-empty">Type a name or choose a specialty, town or plan in Filters.</p> :
             rows.length === 0 && !pending ? props.empty ?? <div className="mx-empty">No offices match these filters.
               {drop && <button onClick={drop.onDrop}>Remove {drop.label} · {drop.count} {drop.count === 1 ? 'office' : 'offices'}</button>}
-            </div> : rows.map(row => <Result key={row.office.id} row={row} town={town} hot={hot === row.office.id} hover={setHot} open={show}
-              current={row.office.id === current} mapped={pins.status !== 'nomap' && pins.status !== 'error'}
-              badged={!badged || badged.has(row.office.id)} full={props.full} />)}
+            </div> : rows.map((row, i) => <Fragment key={row.office.id}>
+              {plans.length > 0 && i === known && <h2 className="mx-divider">{unconfirmedLine(plans)}</h2>}
+              <Result row={row} town={town} plans={plans} hot={hot === row.office.id} hover={setHot} open={show}
+                current={row.office.id === current} mapped={pins.status !== 'nomap' && pins.status !== 'error'}
+                badged={!badged || badged.has(row.office.id)} full={props.full} />
+            </Fragment>)}
         </div>
       </section>
       {open && <section className="mx-card" aria-label="Office details">
@@ -485,8 +497,8 @@ export default function MapDirectory(props: Props) {
             <button className="mx-icon" aria-label="Next office" disabled={index + 1 === rows.length} onClick={() => step(index + 1)}><Icon name="right" /></button>
           </>}
         </div>
-        {selected ? <OfficeCard key={selected.office.id} row={selected} from={from} zoomed={zoomed} onStreet={() => setZoomed(!zoomed)} /> :
-          <SuitePicker rows={chosen} choose={id => { setSelection([id]); setZoomed(true) }} />}
+        {selected ? <OfficeCard key={selected.office.id} row={selected} plans={plans} from={from} zoomed={zoomed} onStreet={() => setZoomed(!zoomed)} /> :
+          <SuitePicker rows={chosen} plans={plans} choose={id => { setSelection([id]); setZoomed(true) }} />}
       </section>}
     </MapStage>
   </div>
