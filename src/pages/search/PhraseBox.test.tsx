@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import PhraseBox, { SETTLE_MS } from './PhraseBox'
+import PhraseBox, { ARRIVE_MS, SETTLE_MS } from './PhraseBox'
 import { findPlace, placeById, placeLabel, resetPlacesForTests, setZipsForTests } from '../../map/placeIndex'
 import type { PhraseVocabulary } from '../../lib/phrase'
 
@@ -142,6 +142,31 @@ describe('the phrase box', () => {
     // Once there, the box follows the page again.
     rerender(<PhraseBox vocabulary={lists} current={was} onApply={() => {}} />)
     expect(box.value).toContain('Milwaukee')
+  })
+
+  it('follows the page again once the search it sent has had time to arrive', () => {
+    vi.useFakeTimers()
+    const { rerender } = render(<PhraseBox vocabulary={lists} current={none} onApply={() => {}} />)
+    const box = screen.getByRole('combobox') as HTMLInputElement
+    fireEvent.change(box, { target: { value: 'pediatrics' } })
+    rerender(<PhraseBox vocabulary={lists} current={{ ...none, location: 'town:5507953000' }} onApply={() => {}} />)
+    expect(box.value).toBe('pediatrics')
+    act(() => { vi.advanceTimersByTime(ARRIVE_MS) })
+    rerender(<PhraseBox vocabulary={lists} current={{ ...none, specialty: 'Cardiology' }} onApply={() => {}} />)
+    expect(box.value).toContain('cardiolog')
+  })
+
+  it('follows the page again as soon as the search it sent arrives', () => {
+    vi.useFakeTimers()
+    const { rerender } = render(<PhraseBox vocabulary={lists} current={none} onApply={() => {}} />)
+    const box = screen.getByRole('combobox') as HTMLInputElement
+    fireEvent.change(box, { target: { value: 'pediatrics' } })
+    rerender(<PhraseBox vocabulary={lists} current={{ ...none, specialty: 'Pediatrics' }} onApply={() => {}} />)
+    expect(box.value).toBe('pediatrics')
+    rerender(<PhraseBox vocabulary={lists} current={{ ...none, specialty: 'Cardiology' }} onApply={() => {}} />)
+    expect(box.value).toContain('cardiolog')
+    act(() => { vi.advanceTimersByTime(ARRIVE_MS) })
+    expect(box.value).toContain('cardiolog')
   })
 
   it('keeps the words being typed when the lists arrive late', () => {
