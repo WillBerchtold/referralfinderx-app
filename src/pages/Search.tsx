@@ -67,7 +67,7 @@ import { faxWords } from './search/faxWords'
 import { recordNoteLines, referralOf, specialistNoteLookup, SpecialistNotesContext, type SpecialistNoteLookup } from './search/specialistReferred'
 import HowDoI from '../components/HowDoI'
 import { useTutorial } from '../components/tutorialContext'
-import { formatMapHash, useMapHash } from '../map/hashState'
+import { NEAR_MILES, formatMapHash, useMapHash } from '../map/hashState'
 import { mapAllowed, mapDrawable } from '../map/access'
 import { outlineIds } from '../map/outlines'
 import { findPlace, isIndexId, loadPlaceIndex, loadZips, milesBetween, onPlacesLoaded, peekPlaceIndex, placeById, placeLabel, plain as plainWords, type Place } from '../map/placeIndex'
@@ -1897,35 +1897,42 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
   )
 
   if (mapOn) {
-    const phraseCurrent = { specialty: specialty[0] ?? null, location: locations[0] ?? null, plan: insurances[0] ?? null, taking: mapHash.taking }
+    const phraseCurrent: PhraseFilters = {
+      specialty: specialty[0] ?? null, location: locations[0] ?? null, within: nearId ? mapHash.within : null,
+      plan: insurances[0] ?? null, taking: mapHash.taking, spanish, children: ageBand === 'child',
+    }
     const applyPhrase = (next: PhraseFilters, replace = false) => {
-      const qs = searchQueryString(next.specialty ? [next.specialty] : [], next.location ? [next.location] : [],
-        next.plan ? [next.plan] : [], insurancePlans)
-      const townChanged = next.location !== phraseCurrent.location
-      navigate({ search: qs, hash: formatMapHash({ ...mapHash, card: [], taking: next.taking, within: townChanged ? null : mapHash.within }) }, { replace })
+      // The box holds one of each: what it leaves as it was keeps every value the filters hold.
+      const values = (held: string[], was: string | null, now: string | null) => now === was ? held : now ? [now] : []
+      const qs = searchQueryString(values(specialty, phraseCurrent.specialty, next.specialty),
+        values(locations, phraseCurrent.location, next.location), values(insurances, phraseCurrent.plan, next.plan), insurancePlans)
+      const sameRing = next.location === phraseCurrent.location && next.within === phraseCurrent.within
+      if (next.spanish !== spanish) setSpanish(next.spanish)
+      if (next.children !== phraseCurrent.children) chooseBand('child')
+      navigate({ search: qs, hash: formatMapHash({ ...mapHash, card: [], taking: next.taking, within: sameRing ? mapHash.within : next.within }) }, { replace })
     }
     const pending = loading || (hasActiveCriteria && !error && answeredFor !== filters) || (near && placeCenter === undefined)
     // Every town's offices are shown only around a known center, and never a list the server cut short.
     const partial = answeredFor === everyTown && (near ? placeCenter === undefined : cut === everyTown && filters !== everyTown)
-    const findOffices = (text: string) => api.listOffices({ name: text, search_field: 'provider_name', limit: 3 })
-      .then((page): OfficeHit[] => page.rows.map((o) => ({ id: o.id, name: o.provider_name, detail: `${o.specialty} · ${o.location}`, location: o.location })))
-    // An office picked by name opens on its own town's map, its card open.
+    const findOffices = (text: string) => api.listOffices({ name: text, search_field: 'provider_name', limit: 10 })
+      .then((page): OfficeHit[] => page.rows.map((o) => ({ id: o.id, name: o.provider_name, detail: `${o.specialty} · ${o.location}`, location: o.town ?? o.location })))
+    // An office picked by name opens on its own town's map, its card open: no other filter is left to hide it.
     const openOffice = (office: OfficeHit) => {
-      const [city, st] = office.location.split(/,\s*/)
-      const town = sampleTown.get(plainWords(city ?? '') + '|' + (st ?? ''))
-      navigate({ search: searchQueryString([], town ? [town] : [], [], insurancePlans), hash: formatMapHash({ ...mapHash, card: [office.id], taking: false, within: null }) })
+      setName(''); setSubspecialtyFilter([]); setTagPicks([]); clearAge(); setSpanish(false)
+      navigate({ search: searchQueryString([], [office.location], [], insurancePlans), hash: formatMapHash({ ...mapHash, card: [office.id], taking: false, within: null }) })
     }
     // A place with no sample offices: the map still goes there, and one line points to the nearest sample city.
     const here = locations.length === 1 && isIndexId(locations[0]) ? placeById(locations[0]) : null
-    const nearest = here && results.length === 0 && !pending ? [...sampleTown.entries()]
+    const nearest = here && (near || results.length === 0) && !pending ? [...sampleTown.entries()]
       .filter(([key]) => key.startsWith('city:'))
       .map(([key, town]) => ({ town, place: placeById(key) }))
       .filter((t): t is { town: string; place: Place } => t.place !== null)
       .map((t) => ({ ...t, miles: milesBetween(here, t.place) }))
       .sort((a, b) => a.miles - b.miles)[0] : undefined
-    const emptyPlace = here && results.length === 0 && !pending ? <div className="empty">
-      No sample offices in {placeLabel(here)}.
-      {nearest && <button onClick={() => applyPhrase({ ...phraseCurrent, location: nearest.town })}>
+    const emptyPlace = here && (near || results.length === 0) && !pending ? <div className="empty">
+      {near ? `No sample offices match within ${mapHash.within} mi of` : 'No sample offices in'} {placeLabel(here)}.
+      {!near && <button onClick={() => applyPhrase({ ...phraseCurrent, within: NEAR_MILES })}>Look within {NEAR_MILES} mi</button>}
+      {nearest && <button onClick={() => applyPhrase({ ...phraseCurrent, location: nearest.town, within: null })}>
         Nearest sample city: {nearest.place.name}, {nearest.place.state} · {Math.round(nearest.miles).toLocaleString('en-US')} mi
       </button>}
     </div> : undefined

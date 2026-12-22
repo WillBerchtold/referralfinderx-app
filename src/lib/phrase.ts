@@ -1,9 +1,11 @@
+import { MAX_MILES, NEAR_MILES } from '../map/hashState'
 import { STATE_NAMES, plain, stateAfter } from '../map/placeIndex'
 
 /**
  * A typed phrase ("cardiologist in Milwaukee taking new patients") read into
- * the search's own filters: one specialty, one town or county, one plan, and
- * whether only offices taking new patients count. Only the words of the
+ * the search's own filters: one specialty, one town or county and how far
+ * around it, one plan, children, Spanish, and whether only offices taking
+ * new patients count. Only the words of the
  * directory's own lists are read; any other word is left over and never
  * stops the rest from applying. Runs in the browser only.
  */
@@ -26,9 +28,15 @@ export interface PhraseVocabulary {
 export interface PhraseFilters {
   specialty: string | null
   location: string | null
+  /** Miles around the location ("within 5 miles of", "near"); null looks in the place itself. */
+  within: number | null
   plan: string | null
   taking: boolean
+  spanish: boolean
+  children: boolean
 }
+
+export const NO_PHRASE: PhraseFilters = { specialty: null, location: null, within: null, plan: null, taking: false, spanish: false, children: false }
 
 export interface PhraseReading extends PhraseFilters {
   /** Words that matched nothing, in the order typed. */
@@ -37,7 +45,7 @@ export interface PhraseReading extends PhraseFilters {
 
 export const FILLER = new Set(('a an and any are at by doctor doctors find for from i in is me near nearby of office offices on ' +
   'please practice practices show some specialist specialists that the to who with which takes take taking accepts accept ' +
-  'accepting covers cover covered insurance plan plans around close zip').split(' '))
+  'accepting covers cover covered insurance plan plans around close zip within speak speaks speaking').split(' '))
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
@@ -65,31 +73,38 @@ function placeWords(label: string): string[] {
   return [...new Set([lower, lower.replace(',', ''), bare])]
 }
 
-/** A plan's typed names: its whole name, and its first word when that is a name of its own ("Northfield"). */
+/** A plan's typed names: its whole name, and as many of its first words as no other plan starts with ("Northfield", "Upland Crest"). */
 function planWords(name: string, all: readonly string[]): string[] {
-  const lower = name.toLowerCase()
-  const first = lower.split(' ')[0]
-  const unique = all.filter(p => p.toLowerCase().split(' ')[0] === first).length === 1
-  return unique && first.length > 3 && first !== lower ? [lower, first] : [lower]
+  const words = name.toLowerCase().split(' ')
+  return words.map((_, i) => words.slice(0, i + 1).join(' ')).filter((start, i) => i === words.length - 1 ||
+    start.length > 3 && all.filter(p => (p.toLowerCase() + ' ').startsWith(start + ' ')).length === 1)
 }
 
-type Term = { kind: 'specialty' | 'location' | 'plan' | 'taking'; value: string; pattern: RegExp; length: number; state?: string }
+type Flag = 'taking' | 'spanish' | 'children'
+type Term = { kind: 'specialty' | 'location' | 'plan' | Flag; value: string; pattern: RegExp; length: number; state?: string }
 
 function termsOf(vocabulary: PhraseVocabulary): Term[] {
   const terms: Term[] = []
   const add = (kind: Term['kind'], value: string, word: string, state?: string) => {
     // A town of the sample's takes its own state after it too: "Columbus, Ohio".
     const tail = state && STATE_NAMES[state] ? `(?:[\\s,]+(?:${state.toLowerCase()}|${escape(STATE_NAMES[state].toLowerCase()).replace(/ /g, '\\s+')}))?` : ''
-    terms.push({ kind, value, state, length: word.length, pattern: new RegExp('(^|[^a-z0-9])' + escape(word).replace(/\\? /g, '[\\s,]+') + tail + '(?=$|[^a-z0-9])', 'i') })
+    // "pediatric" is read last: with another specialty it says whose doctor ("pediatric cardiologist").
+    terms.push({ kind, value, state, length: word === 'pediatric' ? 0 : word.length, pattern: new RegExp('(^|[^a-z0-9])' + escape(word).replace(/\\? /g, '[\\s,]+') + tail + '(?=$|[^a-z0-9])', 'i') })
   }
   for (const s of vocabulary.specialties) for (const w of specialtyWords(s)) add('specialty', s, w)
   for (const p of vocabulary.places) for (const w of placeWords(p.label)) add('location', p.id, w, p.state)
   for (const p of vocabulary.plans) for (const w of planWords(p, vocabulary.plans)) add('plan', p, w)
   for (const w of ['taking new patients', 'accepting new patients', 'new patients', 'new patient', 'taking new', 'open to new patients'])
     add('taking', '1', w)
+  for (const w of ['spanish', 'spanish-speaking', 'spanish speaking']) add('spanish', '1', w)
+  for (const w of ['child', 'children', 'kid', 'kids', 'pediatric']) add('children', '1', w)
   // Longest first: "Milwaukee County" before "Milwaukee".
   return terms.sort((a, b) => b.length - a.length)
 }
+
+/** "within 5 miles of", "10 mi from", "3 miles". */
+const DISTANCE = /(?:\bwithin\s+)?(?<![\w.])(\d+(?:\.\d+)?)[\s-]*(?:miles?|mi)\b(?:\s+(?:of|from))?/
+const NEAR = /\b(?:near|nearby|around|close)\b/
 
 const cache = new WeakMap<PhraseVocabulary, Term[]>()
 
@@ -98,9 +113,14 @@ export function readPhrase(text: string, vocabulary: PhraseVocabulary): PhraseRe
   let terms = cache.get(vocabulary)
   if (!terms) cache.set(vocabulary, terms = termsOf(vocabulary))
   let rest = ' ' + text.toLowerCase().replace(/[’']/g, "'") + ' '
-  const found: PhraseFilters = { specialty: null, location: null, plan: null, taking: false }
+  const found: PhraseFilters = { ...NO_PHRASE }
+  const distance = DISTANCE.exec(rest)
+  if (distance && Number(distance[1]) > 0 && Number(distance[1]) <= MAX_MILES) {
+    found.within = Number(distance[1])
+    rest = rest.replace(distance[0], ' near ')
+  }
   for (const term of terms) {
-    const taken = term.kind === 'taking' ? found.taking : found[term.kind] !== null
+    const taken = Boolean(found[term.kind])
     const hit = taken ? null : term.pattern.exec(rest)
     if (!hit) continue
     // "Columbus, GA" is not the sample's Columbus, Ohio: another state named right after it.
@@ -109,7 +129,7 @@ export function readPhrase(text: string, vocabulary: PhraseVocabulary): PhraseRe
       if (named && named !== term.state) continue
     }
     rest = rest.replace(term.pattern, '$1 ')
-    if (term.kind === 'taking') found.taking = true
+    if (term.kind === 'taking' || term.kind === 'spanish' || term.kind === 'children') found[term.kind] = true
     else found[term.kind] = term.value
   }
   let words = plain(rest).split(' ').filter(Boolean)
@@ -120,20 +140,50 @@ export function readPhrase(text: string, vocabulary: PhraseVocabulary): PhraseRe
       words = [...words.slice(0, place.from), ...words.slice(place.to)]
     }
   }
-  return { ...found, rest: words.filter(w => !FILLER.has(w)) }
+  const reading = { ...found, rest: words.filter(w => !FILLER.has(w)) }
+  if (found.location?.startsWith('state:')) return noDistance(reading)
+  // Near a place without a number, and a ZIP code, too small an area to look in alone, look a set distance around it.
+  if (found.location && found.within === null && (NEAR.test(rest) || found.location.startsWith('zip:'))) reading.within = NEAR_MILES
+  return reading
+}
+
+/** A distance with nowhere to measure it from is left over, as words. */
+function noDistance(reading: PhraseReading): PhraseReading {
+  return reading.within === null ? reading : { ...reading, within: null, rest: [...reading.rest, reading.within + ' miles'] }
+}
+
+/** Whether the words name anything the search can use. */
+export function namesAny(reading: PhraseFilters) {
+  return Boolean(reading.specialty || reading.location || reading.plan || reading.taking || reading.spanish || reading.children || reading.within)
+}
+
+/** Words that name no place keep the one the page shows, and its distance unless they say another. */
+export function keepPlace(reading: PhraseReading, current: PhraseFilters): PhraseReading {
+  if (reading.location) return reading
+  const { location } = current
+  return location && !location.startsWith('state:') ? { ...reading, location, within: reading.within ?? current.within }
+    : { ...noDistance(reading), location }
+}
+
+/** The place and its distance in words: "in Milwaukee", "within 10 miles of Milwaukee"; '' for a place with no name yet. */
+export function writePlace({ location, within }: Pick<PhraseFilters, 'location' | 'within'>, vocabulary: PhraseVocabulary): string {
+  if (!location) return ''
+  const own = vocabulary.places.find(p => p.id === location)?.label.replace(/,\s*[A-Z]{2}$/, '')
+  // Any other place keeps its state ("Cleveland, OH"), so the words read back as the same place.
+  const place = own ?? vocabulary.placeLabel?.(location)
+  if (!place) return ''
+  return within === null ? 'in ' + place : `within ${within} ${within === 1 ? 'mile' : 'miles'} of ${place}`
 }
 
 /** The phrase a set of filters reads as, for the box after a chip is removed or the page is reloaded. */
 export function writePhrase(filters: PhraseFilters, vocabulary: PhraseVocabulary): string {
   const lower = filters.specialty?.toLowerCase()
   const specialty = lower && (lower.endsWith('ology') ? lower.slice(0, -1) + 'ist' : lower === 'pediatrics' ? 'pediatrician' : lower === 'ent' ? 'ENT' : lower)
-  const own = filters.location ? vocabulary.places.find(p => p.id === filters.location)?.label.replace(/,\s*[A-Z]{2}$/, '') : undefined
-  // Any other place keeps its state ("Cleveland, OH"), so the words read back as the same place.
-  const place = own ?? (filters.location ? vocabulary.placeLabel?.(filters.location) : undefined)
-  return [specialty, place && 'in ' + place, filters.plan && 'who takes ' + filters.plan, filters.taking && 'taking new patients']
+  const does = [filters.spanish && 'speaks Spanish', filters.plan && 'takes ' + filters.plan].filter(Boolean).join(' and ')
+  return [specialty, filters.children && 'for children', writePlace(filters, vocabulary), does && 'who ' + does, filters.taking && 'taking new patients']
     .filter(Boolean).join(' ')
 }
 
 export function samePhraseFilters(a: PhraseFilters, b: PhraseFilters) {
-  return a.specialty === b.specialty && a.location === b.location && a.plan === b.plan && a.taking === b.taking
+  return (Object.keys(NO_PHRASE) as (keyof PhraseFilters)[]).every(k => a[k] === b[k])
 }

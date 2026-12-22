@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import type { MutableRefObject } from 'react'
 import Search from './Search'
 import type { OfficeFilters } from '../lib/types'
@@ -141,13 +141,19 @@ function BrowserBack() {
   return <button onClick={() => navigate(-1)}>Browser back</button>
 }
 
-function renderSearch(path = '/?specialty=Cardiology') {
+function Address() {
+  const { search, hash } = useLocation()
+  return <p data-testid="address">{decodeURIComponent(search) + hash}</p>
+}
+
+function renderSearch(path = '/?specialty=Cardiology', full = false) {
   const paletteRef: MutableRefObject<PagePaletteHandlers> = { current: {} }
   return render(
     <PaletteContext.Provider value={paletteRef}>
       <MemoryRouter initialEntries={[path]}>
         <BrowserBack />
-        <Routes><Route path="/" element={<Search />} /></Routes>
+        <Address />
+        <Routes><Route path="/" element={<Search full={full} />} /></Routes>
       </MemoryRouter>
     </PaletteContext.Provider>,
   )
@@ -407,6 +413,46 @@ describe('where no map can be drawn, the ordinary directory opens', () => {
     expect(screen.queryByRole('button', { name: 'Show map' })).toBeNull()
     expect(api.listOfficePoints).not.toHaveBeenCalled()
     expect(engine.loads).toBe(0)
+  })
+})
+
+describe('the full map page', () => {
+  const box = () => screen.getByRole<HTMLInputElement>('combobox', { name: 'Search by specialty, place or plan' })
+  const address = () => screen.getByTestId('address').textContent
+  beforeEach(() => {
+    api.listPlaces.mockImplementation((...a: unknown[]) => (fixtureApi.listPlaces as (...a: unknown[]) => Promise<never>)(...a))
+    api.listSpecialties.mockImplementation(() => fixtureApi.listSpecialties!() as Promise<never>)
+  })
+
+  it('keeps the town, its distance and every plan picked when a specialty is typed', async () => {
+    renderSearch('/?locations=town%3A5507953000&insurances=3,5#within=10', true)
+    const plan = insurancePlans.find((p) => p.id === 3)!.name
+    await waitFor(() => expect(box().value).toBe(`within 10 miles of Milwaukee who takes ${plan}`))
+    fireEvent.change(box(), { target: { value: `cardiologist who takes ${plan}` } })
+    await waitFor(() => expect(address()).toBe('?specialty=Cardiology&locations=town:5507953000&insurances=3,5#within=10'))
+    expect(screen.getByText('Still within 10 miles of Milwaukee.')).toBeVisible()
+    fireEvent.change(box(), { target: { value: '' } })
+    await waitFor(() => expect(address()).toBe(''))
+  })
+
+  it('sets the children and Spanish filters from words, and lets them go again', async () => {
+    renderSearch('/?locations=town%3A5507953000', true)
+    await waitFor(() => expect(box().value).toBe('in Milwaukee'))
+    fireEvent.change(box(), { target: { value: 'pediatric cardiologist who speaks Spanish' } })
+    await waitFor(() => expect(listCall()).toMatchObject({ specialty: 'Cardiology', spanish: true, age_from_months: 0, age_under_months: 216 }))
+    fireEvent.change(box(), { target: { value: 'cardiologist' } })
+    await waitFor(() => expect(listCall().spanish).toBeUndefined())
+    expect(listCall().age_under_months).toBeUndefined()
+  })
+
+  it('opens an office picked by name whose town the place names do not hold', async () => {
+    renderSearch('/?locations=town%3A5507953000', true)
+    await waitFor(() => expect(box().value).toBe('in Milwaukee'))
+    fireEvent.focus(box())
+    fireEvent.change(box(), { target: { value: 'Kestrow Regional Breast Health' } })
+    fireEvent.keyDown(box(), { key: 'Enter' })
+    const card = await screen.findByRole('region', { name: 'Office details' })
+    await waitFor(() => expect(card).toHaveTextContent('Kestrow Regional Breast Health'))
   })
 })
 
