@@ -395,6 +395,15 @@ export interface DocFigure {
 }
 
 /**
+ * The sign-in a part of a guide is true of. A build carries one sign-in (auth/signInKind.ts): passwords kept by the app,
+ * or the clinic's own identity system. A part with no mark is true of both.
+ */
+export type DocSignIn = 'password' | 'organization'
+interface ForSignIn {
+  signIn?: DocSignIn
+}
+
+/**
  * One block of a readable object.
  *
  * There is no `table` member, on purpose: the app's design rules forbid a table, and
@@ -402,7 +411,7 @@ export interface DocFigure {
  * wearing a table's clothes. `terms` is what they become here -- a `<dl>`,
  * which reflows at 390px instead of scrolling sideways, and loses nothing.
  */
-export type DocBlock =
+export type DocBlock = ForSignIn & (
   /** A numbered section heading -- `4.2  Filter controls`. */
   | { type: 'section'; id: string; number: string; title: string }
   /** An unnumbered sub-heading under one. */
@@ -418,8 +427,9 @@ export type DocBlock =
   /** Do this, do not do that, side by side. */
   | { type: 'guidance'; items: { stance: 'do' | 'dont'; title: string; text: DocText }[] }
   /** A definition list: a term and what it means. */
-  | { type: 'terms'; caption: string; items: { term: string; text: DocText }[] }
+  | { type: 'terms'; caption: string; items: ({ term: string; text: DocText } & ForSignIn)[] }
   | { type: 'figure'; figure: DocFigure }
+)
 
 /** One guide's content, keyed in `DocBodies` by its `DocEntry.id`. */
 export interface DocBody {
@@ -431,6 +441,17 @@ export interface DocBody {
 
 /** `bodies.json`: every guide's content. */
 export type DocBodies = Record<string, DocBody>
+
+/** The guides as a build with this sign-in shows them: the parts marked for the other sign-in are left out. */
+export function bodiesForSignIn(bodies: DocBodies, signIn: DocSignIn): DocBodies {
+  const kept = (part: ForSignIn) => part.signIn === undefined || part.signIn === signIn
+  return Object.fromEntries(Object.entries(bodies).map(([id, body]) => [id, {
+    ...body,
+    blocks: body.blocks.filter(kept).map((block) => (
+      block.type === 'terms' ? { ...block, items: block.items.filter(kept) } : block
+    )),
+  }]))
+}
 
 /**
  * The measure a guide's prose is capped at, in rem.

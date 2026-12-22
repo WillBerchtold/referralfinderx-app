@@ -1,4 +1,6 @@
+import { USES_SETUP_LINKS } from '../auth/signInKind'
 import {
+  bodiesForSignIn,
   docEntryById,
   docLevelFor,
   docReadableBy,
@@ -16,7 +18,9 @@ import type { Role } from './types'
  *
  * To change a guide, edit the two files above: `manifest.json` lists the
  * guides (title, the line under it, the level it is for), and `bodies.json`
- * holds their words. The guides carry no pictures.
+ * holds their words. The guides carry no pictures. A block, or a term in a
+ * list of terms, that is true of one sign-in only carries
+ * `"signIn": "password"` or `"signIn": "organization"` (`DocSignIn`).
  *
  * They are imported rather than fetched, deliberately. The shell reads the
  * manifest to build the palette's GUIDES group and the breadcrumb on first
@@ -34,8 +38,11 @@ import type { Role } from './types'
 /** The manifest the app is reading. */
 export const DOCS_MANIFEST = manifestJson as unknown as DocsManifest
 
-/** The bodies behind it, keyed by `DocEntry.id`. */
-export const DOCS_BODIES = renameIn(bodiesJson as unknown as DocBodies, APP_NAME)
+/** The bodies behind it, keyed by `DocEntry.id`, with only the parts that are true of this build's sign-in. */
+export const DOCS_BODIES = renameIn(
+  bodiesForSignIn(bodiesJson as unknown as DocBodies, USES_SETUP_LINKS ? 'organization' : 'password'),
+  APP_NAME,
+)
 
 /**
  * What a guide is called, for the breadcrumb -- and only when this reader

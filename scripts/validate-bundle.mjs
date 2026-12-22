@@ -43,6 +43,7 @@ const BLOCK_TYPES = new Set(['section', 'subsection', 'p', 'note', 'list', 'step
 const INLINE_KINDS = new Set(['ui', 'strong', 'em', 'code', 'chip'])
 const TONES = new Set(['info', 'caution', 'danger'])
 const STANCES = new Set(['do', 'dont'])
+const SIGN_INS = new Set(['password', 'organization'])
 
 /** The guides have no pictures (there is no public/docs). Set this to false when one is added. */
 const NO_FIGURES = true
@@ -156,8 +157,14 @@ function checkFigure(at, figure) {
   }
 }
 
+/** A mark with any other word would leave the part out of every build. */
+function checkSignIn(at, part) {
+  if (part?.signIn !== undefined && !SIGN_INS.has(part.signIn)) fail(at, `signIn is ${JSON.stringify(part.signIn)}`)
+}
+
 function checkBlock(at, block) {
   if (!block || typeof block !== 'object') { fail(at, 'is not a block'); return }
+  checkSignIn(at, block)
   if (!BLOCK_TYPES.has(block.type)) { fail(at, `type is ${JSON.stringify(block.type)}`); return }
   switch (block.type) {
     case 'section':
@@ -197,6 +204,7 @@ function checkBlock(at, block) {
       if (!Array.isArray(block.items) || !block.items.length) { fail(at, 'has no items'); break }
       block.items.forEach((item, i) => {
         if (typeof item?.term !== 'string' || !item.term) fail(`${at}.items[${i}]`, 'has no term')
+        checkSignIn(`${at}.items[${i}]`, item)
         checkText(`${at}.items[${i}].text`, item?.text)
       })
       break
