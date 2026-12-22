@@ -130,7 +130,7 @@ const CREATED_AT = '2025-01-10T09:00:00Z'
 const UPDATED_AT = '2026-09-01T10:00:00Z'
 /** When the data hygiene engine's fill landed -- shared with the harvest_apply
  *  history event below, since both describe the same run. */
-const HARVEST_VERIFIED_AT = '2026-09-16T13:07:53Z'
+const ENGINE_VERIFIED_AT = '2026-09-16T13:07:53Z'
 const DANA_VERIFIED_AT = '2026-08-12T15:20:00Z'
 
 interface OfficeSeed {
@@ -151,9 +151,9 @@ interface OfficeSeed {
   notes?: string
   /** Several specialties, the main one first. */
   specialties?: SpecialtyName[]
-  /** Who last verified this record, if anyone. 'harvest' also sets `website`,
+  /** Who last verified this record, if anyone. 'engine' also sets `website`,
    *  matching an enrichment run that only ever finds a site to link. */
-  verify?: 'harvest' | 'dana'
+  verify?: 'engine' | 'dana'
   website?: string
   closed?: {
     reason: string
@@ -170,11 +170,11 @@ let nextOfficeId = 1
 function makeOffice(seed: OfficeSeed): Office {
   const id = nextOfficeId++
   const verified_at =
-    seed.verify === 'harvest' ? HARVEST_VERIFIED_AT : seed.verify === 'dana' ? DANA_VERIFIED_AT : null
+    seed.verify === 'engine' ? ENGINE_VERIFIED_AT : seed.verify === 'dana' ? DANA_VERIFIED_AT : null
   // The API names the data hygiene engine as verifier when a fill set the
   // badge with no person recorded (the API's office routes; never
-  // "Harvest pipeline"); the fixture says the same.
-  const verified_by = seed.verify === 'dana' ? 'Dana Whitmore' : seed.verify === 'harvest' ? ENGINE_NAME : null
+  // an older name); the fixture says the same.
+  const verified_by = seed.verify === 'dana' ? 'Dana Whitmore' : seed.verify === 'engine' ? ENGINE_NAME : null
   return {
     id,
     provider_name: seed.provider_name,
@@ -191,17 +191,17 @@ function makeOffice(seed: OfficeSeed): Office {
     spanish: seed.spanish,
     booking_delay: seed.booking_delay,
     notes: seed.notes ?? '',
-    website: seed.verify === 'harvest' ? (seed.website ?? '') : '',
+    website: seed.verify === 'engine' ? (seed.website ?? '') : '',
     is_closed: Boolean(seed.closed),
     closure: seed.closed ? { ...seed.closed } : null,
     updated_at: UPDATED_AT,
     verified_at,
     verified_by,
     insurance: ins(seed.insurance),
-    // Insurance attribution (seed-007): the harvest run checked these
+    // Insurance attribution (seed-007): the engine's run checked these
     // answers the same day it checked the record; any other seed reads
     // null, the way an office with no dated plans does.
-    insurance_verified: seed.verify === 'harvest'
+    insurance_verified: seed.verify === 'engine'
       ? { method: 'ReferralFinderX data hygiene engine', verified_at: '2026-09-16' }
       : null,
     custom: {},
@@ -291,7 +291,7 @@ export const sampleCityMappings: LocationMapping[] = sampleData.towns.map((t, i)
   id: 17 + i, town: `${t.town}, ${t.state}`, region: t.county,
 }))
 
-const SAMPLE_VERIFY: Record<string, 'harvest' | 'dana' | undefined> = { engine: 'harvest', person: 'dana' }
+const SAMPLE_VERIFY: Record<string, 'engine' | 'dana' | undefined> = { engine: 'engine', person: 'dana' }
 
 /** Each generated office's street, by office id: the API sends
  *  `address_line` on the record read only, so fixtureApi.ts adds it there. */
@@ -410,7 +410,7 @@ function programTagId(name: string): number {
 }
 
 /** Gives a fixture office its own rows: `[min, under, program?]`. */
-function setAges(o: Office, rows: [number, number | null, string?][]): void {
+export function setAges(o: Office, rows: [number, number | null, string?][]): void {
   o.age_ranges = rows
     .map(([m, u, program]) => ({
       min_age_months: m, under_age_months: u, program: program ?? null,
@@ -473,7 +473,7 @@ export const orrisvaleSites = [
 export const kestrowBreastHealth = makeOffice({
   provider_name: 'Kestrow Regional Breast Health', specialty: 'Oncology', subspecialty: 'Breast Health',
   town: 'Caledonia', phone: '(262) 555-0102', fax: '(920) 555-0102', new_patients: 'accepted', pedi: 'declined', spanish: 'accepted',
-  booking_delay: '1 week', insurance: 'AAAAAAA', verify: 'harvest', website: 'https://kestrowregionalhealth.example/breast-health',
+  booking_delay: '1 week', insurance: 'AAAAAAA', verify: 'engine', website: 'https://kestrowregionalhealth.example/breast-health',
 })
 
 // Figmoor Acupuncture Wellness -- the harvest_apply history event below
@@ -482,13 +482,13 @@ export const kestrowBreastHealth = makeOffice({
 export const figmoorAcupunctureWellness = makeOffice({
   provider_name: 'Figmoor Acupuncture Wellness', specialty: 'Acupuncture', subspecialty: 'Pain Management',
   town: 'Caledonia', phone: '(262) 555-0103', fax: '(920) 555-0104', new_patients: 'accepted', pedi: 'unknown', spanish: 'unknown',
-  booking_delay: '3-5 days', insurance: 'UAUAAUU', verify: 'harvest', website: 'https://figmooracupuncturewellness.example',
+  booking_delay: '3-5 days', insurance: 'UAUAAUU', verify: 'engine', website: 'https://figmooracupuncturewellness.example',
 })
 
 export const brindlecoveCardiologyWaukesha = makeOffice({
   provider_name: 'Brindlecove Cardiology Associates', specialty: 'Cardiology', subspecialty: 'Interventional Cardiology',
   town: 'Waukesha', phone: '(262) 555-0120', fax: '(920) 555-0133', new_patients: 'accepted', pedi: 'declined', spanish: 'accepted',
-  booking_delay: '2 weeks', insurance: 'AAAAAAU', verify: 'harvest', website: 'https://brindlecovecardiology.example',
+  booking_delay: '2 weeks', insurance: 'AAAAAAU', verify: 'engine', website: 'https://brindlecovecardiology.example',
 })
 export const brindlecoveCardiologyMenomoneeFalls = makeOffice({
   provider_name: 'Brindlecove Cardiology Associates', specialty: 'Cardiology', subspecialty: 'Interventional Cardiology',
@@ -499,13 +499,13 @@ export const brindlecoveCardiologyMenomoneeFalls = makeOffice({
 export const nantlemereEndocrinology = makeOffice({
   provider_name: 'Nantlemere Endocrinology', specialty: 'Endocrinology', subspecialty: 'Diabetes Care',
   town: 'Paddock Lake', phone: '(262) 555-0122', fax: '(920) 555-0122', new_patients: 'accepted', pedi: 'unknown', spanish: 'declined',
-  booking_delay: '3 weeks', insurance: 'AAAAAAA', verify: 'harvest', website: 'https://nantlemereendo.example',
+  booking_delay: '3 weeks', insurance: 'AAAAAAA', verify: 'engine', website: 'https://nantlemereendo.example',
 })
 
 export const bracklewoodValleyNeurology = makeOffice({
   provider_name: 'Bracklewood Valley Neurology', specialty: 'Neurology', subspecialty: 'Headache Medicine',
   town: 'Brookfield', phone: '(262) 555-0123', fax: '(920) 555-0123', new_patients: 'accepted', pedi: 'declined', spanish: 'unknown',
-  booking_delay: '4 weeks', insurance: 'AAAUAAA', verify: 'harvest', website: 'https://bracklewoodvalleyneuro.example',
+  booking_delay: '4 weeks', insurance: 'AAAUAAA', verify: 'engine', website: 'https://bracklewoodvalleyneuro.example',
 })
 
 // Corvane Dermatology -- the target of the rejected booking-delay request
@@ -514,13 +514,13 @@ export const bracklewoodValleyNeurology = makeOffice({
 export const corvaneDermatology = makeOffice({
   provider_name: 'Corvane Dermatology', specialty: 'Dermatology', subspecialty: 'Medical Dermatology',
   town: 'Twin Lakes', phone: '(262) 555-0124', fax: '(920) 555-0124', new_patients: 'accepted', pedi: 'unknown', spanish: 'declined',
-  booking_delay: '2-3 weeks', insurance: 'AAAAUAA', verify: 'harvest', website: 'https://corvanederm.example',
+  booking_delay: '2-3 weeks', insurance: 'AAAAUAA', verify: 'engine', website: 'https://corvanederm.example',
 })
 
 export const aldermoorOrthopedicsSheboygan = makeOffice({
   provider_name: 'Aldermoor Orthopedics', specialty: 'Orthopedics', subspecialty: 'Sports Medicine',
   town: 'Sheboygan', phone: '(262) 555-0125', fax: '(920) 555-0125', new_patients: 'accepted', pedi: 'accepted', spanish: 'unknown',
-  booking_delay: '2 weeks', insurance: 'AAAAAAU', verify: 'harvest', website: 'https://aldermoorortho.example',
+  booking_delay: '2 weeks', insurance: 'AAAAAAU', verify: 'engine', website: 'https://aldermoorortho.example',
 })
 export const aldermoorOrthopedicsCedarGrove = makeOffice({
   provider_name: 'Aldermoor Orthopedics', specialty: 'Orthopedics', subspecialty: 'Sports Medicine',
@@ -531,7 +531,7 @@ export const aldermoorOrthopedicsCedarGrove = makeOffice({
 export const southwynPtSalemLakes = makeOffice({
   provider_name: 'Southwyn Physical Therapy', specialty: 'Physical Therapy', subspecialty: 'Sports Rehab',
   town: 'Salem Lakes', phone: '(262) 555-0127', fax: '(920) 555-0127', new_patients: 'accepted', pedi: 'accepted', spanish: 'declined',
-  booking_delay: '1 week', insurance: 'AAAAAAA', verify: 'harvest', website: 'https://southwynpt.example',
+  booking_delay: '1 week', insurance: 'AAAAAAA', verify: 'engine', website: 'https://southwynpt.example',
 })
 export const southwynPtPaddockLake = makeOffice({
   provider_name: 'Southwyn Physical Therapy', specialty: 'Physical Therapy', subspecialty: 'Sports Rehab',
@@ -542,7 +542,7 @@ export const southwynPtPaddockLake = makeOffice({
 export const pellmoorHeartVascularWaukesha = makeOffice({
   provider_name: 'Pellmoor Heart & Vascular', specialty: 'Cardiology', subspecialty: 'Electrophysiology',
   town: 'Waukesha', phone: '(262) 555-0129', fax: '(920) 555-0129', new_patients: 'accepted', pedi: 'declined', spanish: 'accepted',
-  booking_delay: '3 weeks', insurance: 'AAAAAAU', verify: 'harvest', website: 'https://pellmoorheartvascular.example',
+  booking_delay: '3 weeks', insurance: 'AAAAAAU', verify: 'engine', website: 'https://pellmoorheartvascular.example',
 })
 export const pellmoorHeartVascularNewBerlin = makeOffice({
   provider_name: 'Pellmoor Heart & Vascular', specialty: 'Cardiology', subspecialty: 'Electrophysiology',
@@ -559,7 +559,7 @@ export const glenmarrowFamilyOrthopedics = makeOffice({
 export const wrenmoorNeurologyAssociates = makeOffice({
   provider_name: 'Wrenmoor Neurology Associates', specialty: 'Neurology', subspecialty: 'Sleep Medicine',
   town: 'Oconomowoc', phone: '(262) 555-0132', fax: '(920) 555-0132', new_patients: 'accepted', pedi: 'declined', spanish: 'unknown',
-  booking_delay: '4-6 weeks', insurance: 'AAAAAAU', verify: 'harvest', website: 'https://wrenmoorneuro.example',
+  booking_delay: '4-6 weeks', insurance: 'AAAAAAU', verify: 'engine', website: 'https://wrenmoorneuro.example',
 })
 
 export const kestrowDermatologyCaledonia = makeOffice({
@@ -582,13 +582,13 @@ export const bracklewoodAcupunctureWellness = makeOffice({
 export const brackenvaleEndocrineSpecialists = makeOffice({
   provider_name: 'Brackenvale Endocrine Specialists', specialty: 'Endocrinology', subspecialty: 'Thyroid Disorders',
   town: 'Jefferson', phone: '(262) 555-0136', fax: '(920) 555-0137', new_patients: 'accepted', pedi: 'declined', spanish: 'declined',
-  booking_delay: '3 weeks', insurance: 'AAAAAAA', verify: 'harvest', website: 'https://brackenvaleendocrine.example',
+  booking_delay: '3 weeks', insurance: 'AAAAAAA', verify: 'engine', website: 'https://brackenvaleendocrine.example',
 })
 
 export const nantlemereOncologyWaukesha = makeOffice({
   provider_name: 'Nantlemere Oncology Center', specialty: 'Oncology', subspecialty: 'Medical Oncology',
   town: 'Waukesha', phone: '(262) 555-0137', fax: '(920) 555-0138', new_patients: 'accepted', pedi: 'declined', spanish: 'accepted',
-  booking_delay: '1 week', insurance: 'AAAAAAU', verify: 'harvest', website: 'https://nantlemereoncology.example',
+  booking_delay: '1 week', insurance: 'AAAAAAU', verify: 'engine', website: 'https://nantlemereoncology.example',
 })
 export const nantlemereOncologyNewBerlin = makeOffice({
   provider_name: 'Nantlemere Oncology Center', specialty: 'Oncology', subspecialty: 'Medical Oncology',
@@ -601,7 +601,7 @@ export const wexmoorPhysicalTherapyCenter = makeOffice({
   town: 'Twin Lakes', phone: '(262) 555-0139', fax: '(920) 555-0140', new_patients: 'unknown', pedi: 'unknown', spanish: 'unknown',
   booking_delay: '', insurance: 'UUUUUUU',
 })
-/** Added from a clinic's list (the onboarding list step): new patients, ages,
+/** Added from a clinic's list (Load a spreadsheet): new patients, ages,
  *  Spanish, the booking delay and every insurance plan are left unknown/empty,
  *  and no notes are taken,
  *  so its screens agree with that step's line ("new patients is left blank;
@@ -737,7 +737,7 @@ offices.push(makeOffice({
 export const hollowmereCancerCenter = makeOffice({
   provider_name: 'Hollowmere Cancer Center', specialty: 'Hematology', subspecialty: 'Medical Oncology',
   town: 'Waukesha', phone: '(262) 555-0151', fax: '(920) 555-0151', new_patients: 'accepted', pedi: 'declined', spanish: 'accepted',
-  booking_delay: '2 weeks', insurance: 'AAAAAAA', verify: 'harvest', website: 'https://hollowmerecancercenter.example',
+  booking_delay: '2 weeks', insurance: 'AAAAAAA', verify: 'engine', website: 'https://hollowmerecancercenter.example',
   specialties: [{ name: 'Hematology', main: true }, { name: 'Oncology', main: false }],
 })
 offices.push(hollowmereCancerCenter)
@@ -748,7 +748,7 @@ offices.push(hollowmereCancerCenter)
 export const mossgroveRehab = makeOffice({
   provider_name: 'Mossgrove Rehabilitation', specialty: 'Physical Medicine and Rehabilitation', subspecialty: '',
   town: 'Brookfield', phone: '(262) 555-0152', fax: '(920) 555-0152', new_patients: 'accepted', pedi: 'declined', spanish: 'declined',
-  booking_delay: '1 week', insurance: 'AAAAAAA', verify: 'harvest', website: 'https://mossgroverehab.example',
+  booking_delay: '1 week', insurance: 'AAAAAAA', verify: 'engine', website: 'https://mossgroverehab.example',
   specialties: [{ name: 'Physical Medicine and Rehabilitation', main: true }, { name: 'Pain Medicine', main: false }],
 })
 offices.push(mossgroveRehab)
@@ -765,7 +765,7 @@ export const worstCaseLongOffice = makeOffice({
   provider_name: 'Comprehensive Pediatric Rehabilitation and Developmental Therapy Center',
   specialty: 'Physical Therapy', subspecialty: 'Pediatric Rehabilitation',
   town: 'Oconomowoc', phone: '(262) 555-0153', fax: '(920) 555-0153', new_patients: 'accepted', pedi: 'accepted', spanish: 'unknown',
-  booking_delay: '3+ months', insurance: 'AAUAAUA', verify: 'harvest',
+  booking_delay: '3+ months', insurance: 'AAUAAUA', verify: 'engine',
   website: 'https://www.comprehensivepediatricrehabilitationanddevelopmentaltherapycenter.example/newpatientreferralintakeandscheduling',
 })
 offices.push(worstCaseLongOffice)
@@ -779,7 +779,7 @@ export const worstCaseClosedOffice = makeOffice({
   closed: {
     reason: 'Practice closed after the lead neurologist retired and the remaining clinicians joined other groups',
     closed_on: '2026-08-29',
-    notes: 'The building lease ended on the last day of August. Patients in active developmental evaluations were offered '
+    notes: 'The building lease ended that week. Patients in active developmental evaluations were offered '
       + 'transfers to Comprehensive Pediatric Rehabilitation and Developmental Therapy Center; everyone else received a '
       + 'letter listing three nearby practices. Records requests go to the custodian named in the closing notice.',
     successor_office_id: null,
@@ -823,7 +823,7 @@ export function withSpecialistReferred<T extends { value: string }>(row: T): T &
 export const neuroEyeInstitute = makeOffice({
   provider_name: 'Nantlemere Neuro-Eye Institute', specialty: 'Neuro-ophthalmology', subspecialty: '',
   town: 'Waukesha', phone: '(262) 555-0155', fax: '(920) 555-0155', new_patients: 'accepted', pedi: 'declined', spanish: 'unknown',
-  booking_delay: '3 weeks', insurance: 'AAAAUAA', verify: 'harvest', website: 'https://nantlemereneuroeye.example',
+  booking_delay: '3 weeks', insurance: 'AAAAUAA', verify: 'engine', website: 'https://nantlemereneuroeye.example',
   specialties: [{ name: 'Neuro-ophthalmology', main: true, specialist_referred: specialistReferredOf('Neuro-ophthalmology') }],
 })
 offices.push(neuroEyeInstitute)
@@ -831,7 +831,7 @@ offices.push(neuroEyeInstitute)
 export const radiationOncologyCenter = makeOffice({
   provider_name: 'Byrnmoor Radiation Oncology Center', specialty: 'Radiation Oncology', subspecialty: '',
   town: 'Caledonia', phone: '(262) 555-0156', fax: '(920) 555-0156', new_patients: 'accepted', pedi: 'declined', spanish: 'accepted',
-  booking_delay: '1 week', insurance: 'AAAAAAA', verify: 'harvest', website: 'https://byrnmoorradonc.example',
+  booking_delay: '1 week', insurance: 'AAAAAAA', verify: 'engine', website: 'https://byrnmoorradonc.example',
   specialties: [{ name: 'Radiation Oncology', main: true, specialist_referred: specialistReferredOf('Radiation Oncology') }],
 })
 offices.push(radiationOncologyCenter)
@@ -968,6 +968,7 @@ const GEO_BY_ID = new Map(GEO_ALL.map((g) => [g.id, g]))
 
 // The later cities' state (see "The later cities" below), declared here: the picker's first count reads it.
 let moreOn = false
+let settleMore: ((rows: Office[]) => void) | undefined
 let moreLoad: Promise<void> | null = null
 let moreDone = false
 let standIns: Office[] = []
@@ -1061,10 +1062,12 @@ const boroughOf = (t: MoreTown, n: number) => (t.boroughs ? [...t.boroughs].reve
 const FIRST_STATES = new Set([...sampleData.towns.map((t) => t.state), 'WI', 'OR'].map((st) => STATE_FIPS[st]))
 
 
-/** The later cities' towns and counties in every list (the demo turns this on once, before its first read). */
-export function enableMoreSample(): void {
+/** The later cities' towns and counties in every list (the demo turns this on once, before its first read).
+ *  `settle` is given their offices when they load, before any read sees them. */
+export function enableMoreSample(settle?: (rows: Office[]) => void): void {
   if (moreOn) return
   moreOn = true
+  settleMore = settle
   const towns = MORE_TOWNS.map((t): FixtureGeo => ({
     id: `town:${t.geoid}`, kind: 'town', label: t.town, state: t.state, county_id: t.county_fips,
     texts: [`${t.town}, ${t.state}`.toLowerCase()],
@@ -1126,6 +1129,7 @@ export function loadMoreSample(): Promise<void> {
       return sampleOffice(s)
     })
     nextOfficeId = before
+    settleMore?.(rows)
     offices.push(...rows)
     moreDone = true
   }, (err: unknown) => {
@@ -1295,7 +1299,7 @@ export const ref = (o: Office): HistoryOfficeRef => ({ id: o.id, provider_name: 
 // exactly as they are; tests read them by id).
 
 const CHANGE_REQUEST_PEOPLE = [
-  'Dana Whitmore', 'Priya Sample', 'Jordan Castellano', 'Morgan Ibarra', 'Casey Faulkner',
+  'Dana Whitmore', 'Priya Ashdown', 'Jordan Castellano', 'Morgan Ibarra', 'Casey Faulkner',
   'Reese Okafor', 'Avery Sorensen', 'Quinn Tavares', 'Rowan Delgado', 'Skyler Marchetti',
 ]
 const CHANGE_TYPE_WEIGHTS: [string, number][] = [
@@ -1335,6 +1339,23 @@ function newPracticePayload(i: number, office: Office): ChangeRequest['payload']
   }
 }
 
+/** The words a generated request carries, picked by its index for the same reason. */
+const REQUEST_NOTES = [
+  'Send the referral by fax; they call the patient within two days.',
+  'Parking is behind the building. The elevator is by the pharmacy.',
+  'Ask for the referral coordinator, not the front desk.',
+  'New patients need a photo ID and an insurance card at the first visit.',
+  'Closed Wednesday afternoons.',
+]
+const REJECTION_REASONS = [
+  'The front desk confirmed the number on file this week.',
+  'Two people called and got the old answer. Please check again.',
+  'This belongs to their other office. I corrected that record instead.',
+  'Already changed by an earlier request.',
+]
+const websiteOf = (office: Office) =>
+  office.website || `https://${office.provider_name.toLowerCase().replace(/[^a-z0-9]+/g, '')}.example`
+
 function generateBulkChangeRequests(pool: Office[], count: number): ChangeRequest[] {
   const out: ChangeRequest[] = []
   for (let i = 1; i <= count; i++) {
@@ -1344,7 +1365,7 @@ function generateBulkChangeRequests(pool: Office[], count: number): ChangeReques
     const submittedBy = rngPick(CHANGE_REQUEST_PEOPLE)
     const createdAt = bulkDateWithinDays(548) // ~18 months
     const decided = status !== 'Pending'
-    const processedBy = decided ? rngPick(['Morgan Ellery', 'Dana Whitmore', 'Priya Sample']) : null
+    const processedBy = decided ? rngPick(['Morgan Ellery', 'Dana Whitmore', 'Priya Ashdown']) : null
     // Decided 1-72 hours after it came in, but never after the generator's
     // own "now" (a request from yesterday can't have been decided tomorrow).
     const processedAt = decided
@@ -1352,7 +1373,7 @@ function generateBulkChangeRequests(pool: Office[], count: number): ChangeReques
       : null
     const field = rngPick(CHANGE_REQUEST_FIELDS)
     const before = String(office[field] ?? '')
-    const after = field === 'phone' || field === 'fax' ? bulkPhone() : field === 'booking_delay' ? rngPick(BULK_BOOKING_DELAYS) : `${before} (updated)`
+    const after = field === 'phone' || field === 'fax' ? bulkPhone() : field === 'booking_delay' ? rngPick(BULK_BOOKING_DELAYS) : field === 'website' ? websiteOf(office) : REQUEST_NOTES[i % REQUEST_NOTES.length]
     const pending = status === 'Pending'
     const drawnCount = status === 'Rejected' ? null : rngInt(0, 3)
     const newPractice = changeType === 'add_offices' ? newPracticePayload(i, office) : null
@@ -1377,7 +1398,7 @@ function generateBulkChangeRequests(pool: Office[], count: number): ChangeReques
       submitted_by: submittedBy,
       processed_by: processedBy,
       processed_at: processedAt,
-      rejection_reason: status === 'Rejected' ? 'Did not match what the front desk confirmed this week.' : '',
+      rejection_reason: status === 'Rejected' ? REJECTION_REASONS[i % REJECTION_REASONS.length] : '',
       created_at: createdAt,
       changed_count: changedCount,
       // A decided request that changed nothing on file (`changed_count === 0`)
@@ -1588,7 +1609,7 @@ export const changeRequests: ChangeRequest[] = [
     payload: { phone: corvaneDermatology.phone },
     changes_summary: 'Phone',
     status: 'Pending',
-    submitted_by: 'Priya Sample',
+    submitted_by: 'Priya Ashdown',
     processed_by: null,
     processed_at: null,
     rejection_reason: '',
@@ -1699,14 +1720,14 @@ export const historyEvents: HistoryEvent[] = [
     decided_at: '2026-10-28T13:40:00Z',
     submitted_by: 'Dana Whitmore',
     decided_by: 'Morgan Ellery',
-    summary: 'Close office: The practice moves into the hospital clinic at the end of the month.',
+    summary: 'Close office: The practice moves into the hospital clinic.',
     offices: [ref(scheduledClosingOffice)],
     office_count: 1,
     changes: [],
     sites: [],
     closure: {
       closed_on: SCHEDULED_CLOSING_ON,
-      reason: 'The practice moves into the hospital clinic at the end of the month.',
+      reason: 'The practice moves into the hospital clinic.',
       notes: '',
       successor_office_id: null,
       takes_effect_on: SCHEDULED_CLOSING_ON,
@@ -1734,7 +1755,7 @@ export const historyEvents: HistoryEvent[] = [
     closure: null,
     rejection_reason: '',
   })),
-  // An office the onboarding list step added to the clinic's own directory
+  // An office Load a spreadsheet added to the clinic's own directory
   // from the list it sent -- `clinic_list`, no account and not the engine. The app reads it "Added from your list on {day}".
   {
     id: 'hist-list-1',
@@ -1778,13 +1799,13 @@ export const historyEvents: HistoryEvent[] = [
   },
   // The data hygiene engine's run on Figmoor Acupuncture Wellness -- never
   // a request, so submitted_by/decided_by both name the engine rather than an
-  // account in the queue (GD21: a clinic read never names the partner).
+  // account in the queue.
   {
     id: 'hist-2',
     change_type: 'harvest_apply',
     outcome: 'applied',
-    submitted_at: HARVEST_VERIFIED_AT,
-    decided_at: HARVEST_VERIFIED_AT,
+    submitted_at: ENGINE_VERIFIED_AT,
+    decided_at: ENGINE_VERIFIED_AT,
     submitted_by: ENGINE_NAME,
     decided_by: ENGINE_NAME,
     // The summary the API writes for an engine fill.
@@ -1802,7 +1823,7 @@ export const historyEvents: HistoryEvent[] = [
     rejection_reason: '',
     // What the API sends a clinic reader: the engine and the day. The full
     // provenance stays server-side.
-    provenance: { method: ENGINE_NAME, verified_at: HARVEST_VERIFIED_AT },
+    provenance: { method: ENGINE_NAME, verified_at: ENGINE_VERIFIED_AT },
   },
   // Mirrors change request (f): an ordinary approved field update.
   {
@@ -2034,48 +2055,88 @@ export const FIXTURE_TICKET_ROUTES: TicketRouteRow[] = [
 
 const FX_TIME = '2026-09-24T14:00:00Z'
 
-function fxTicket(over: Partial<TicketFull> & Pick<TicketFull, 'id' | 'number' | 'subject'>): TicketFull {
-  const raiser = over.submitted_by ?? 'Rosa Sample'
+function fxTicket(
+  over: Partial<TicketFull> & Pick<TicketFull, 'id' | 'number' | 'subject'>, body = '', answer = '',
+): TicketFull {
+  const raiser = over.submitted_by ?? 'Rosa Kestrin'
+  const at = over.created_at ?? FX_TIME
+  // The first message and the created event are the raiser's own, at the
+  // ticket's own time (the ticket names its raiser once, on this message).
+  const messages: TicketFull['messages'] = [{
+    id: (over.number ?? 0) * 10, kind: 'reply', author_id: over.user_id ?? 'fx-rosa',
+    author_name: raiser,
+    from_submitter: true, body: body || 'The number on the record rings through to a fax line.', removed: false,
+    created_at: at,
+  }]
+  if (answer) {
+    messages.push({
+      id: (over.number ?? 0) * 10 + 1, kind: 'reply', author_id: over.holder_id ?? 'fx-dev',
+      author_name: over.holder_name || 'Dev Marlowe',
+      from_submitter: false, body: answer, removed: false, created_at: over.resolved_at ?? at,
+    })
+  }
   return {
     category: 'data_problem', category_label: 'Wrong or missing directory info', status: 'open',
     team_id: 'fx-referrals', team_name: 'Referrals', team_kind: 'team', team_archived: false,
-    user_id: 'fx-rosa', submitted_by: 'Rosa Sample', raised_by_app: false,
+    user_id: 'fx-rosa', submitted_by: 'Rosa Kestrin', raised_by_app: false,
     holder_id: null, holder_name: '', escalated_at: null, escalated_by: '',
-    message_count: 1, created_at: FX_TIME, updated_at: FX_TIME, resolved_at: null, about: null, context_route: '',
+    message_count: messages.length, created_at: FX_TIME, updated_at: FX_TIME, resolved_at: null, about: null, context_route: '',
     overdue_reason: null,
-    // The first message and the created event are the raiser's own, at the
-    // ticket's own time (the ticket names its raiser once, on this message).
-    messages: [{
-      id: (over.number ?? 0) * 10, kind: 'reply', author_id: over.user_id ?? 'fx-rosa',
-      author_name: raiser,
-      from_submitter: true, body: 'The number on the record rings through to a fax line.', removed: false,
-      created_at: over.created_at ?? FX_TIME,
-    }],
+    messages,
     events: [{
       id: (over.number ?? 0) * 10, type: 'created', actor_kind: 'person', actor_id: over.user_id ?? 'fx-rosa',
       actor_name: raiser,
       from_team_id: null, from_team_name: null, to_team_id: over.team_id ?? 'fx-referrals',
       to_team_name: over.team_name ?? 'Referrals', subject_user_id: null, subject_user_name: '',
-      from_value: null, to_value: null, created_at: over.created_at ?? FX_TIME,
+      from_value: null, to_value: null, created_at: at,
     }],
     actions: [], notice: '',
     ...over,
   }
 }
 
+/** What a ticket about an office carries, as Ask or report fills it in. */
+const aboutOffice = (o: Office): Pick<TicketFull, 'about' | 'context_route'> => ({
+  about: { kind: 'office', id: String(o.id), label: `${o.provider_name} (${o.location})`, can_open: true },
+  context_route: '/offices/:id',
+})
+
 // ─── Bulk-generated tickets (Tickets list, at scale) ───────────────────────
 
 const BULK_TICKET_PEOPLE = [
-  'Rosa Sample', 'Dev Sample', 'Priya Sample', 'Maureen Sample', 'Jordan Castellano', 'Morgan Ibarra',
+  'Rosa Kestrin', 'Dev Marlowe', 'Priya Ashdown', 'Maureen Holloway', 'Jordan Castellano', 'Morgan Ibarra',
   'Casey Faulkner', 'Reese Okafor', 'Avery Sorensen', 'Quinn Tavares',
 ]
 const BULK_TICKET_STATUSES: TicketFull['status'][] = ['open', 'in_progress', 'waiting', 'resolved']
-const BULK_TICKET_SUBJECTS: Record<TicketCategory, string[]> = {
-  data_problem: ['Wrong phone number on file', 'Address is out of date', 'Insurance list looks stale', 'Duplicate listing for this office'],
-  question: ['How do I export a filtered list?', 'How do I save this search?', 'Where do I see my past requests?'],
-  access: ['Need Advanced access to edit the lists', 'Locked out of Master settings', 'New hire needs an account'],
-  bug: ['Filter chips do not clear', 'Page will not load on my phone', 'Export button spins forever'],
-  feature_request: ['Add a filter for booking delay', 'Let me sort by last verified', 'Bulk-verify from the queue'],
+/** What is asked, in the raiser's words, and the answer a resolved one got. */
+interface TicketWords { subject: string; body: string; answer: string }
+const BULK_TICKET_WORDS: Record<TicketCategory, TicketWords[]> = {
+  data_problem: [
+    { subject: 'Wrong phone or fax', body: 'The fax number on the record is busy all day. The front desk gave me a new one this morning.', answer: 'Thank you. The new fax number is on the record.' },
+    { subject: 'Moved or closed', body: 'Their voicemail says they moved. The address here is the old one.', answer: 'I called to confirm. The address is corrected.' },
+    { subject: 'Insurance is wrong', body: 'They told me they stopped taking Bramblecote PPO. The record still says accepted.', answer: 'Confirmed with their billing desk. The record now says not accepted.' },
+    { subject: 'Not taking referrals', body: 'They sent my referral back. They are full until spring.', answer: 'New patients now reads no on their record.' },
+  ],
+  question: [
+    { subject: 'How do I export a filtered list?', body: 'I need the orthopedic offices in Waukesha as a spreadsheet.', answer: 'Set the filters first, then use Export. It takes the list you see.' },
+    { subject: 'How do I save a search?', body: 'I run the same dermatology search every morning.', answer: 'Use Save this search. It stays under Saved.' },
+    { subject: 'Where do I see my past requests?', body: 'I suggested a fax change last week and want to know if it went through.', answer: 'It went through on Tuesday. Your requests are under Updates and data.' },
+  ],
+  access: [
+    { subject: 'Need Advanced access to review requests', body: 'I am covering for our coordinator this month.', answer: 'Done. You are Advanced on Referrals.' },
+    { subject: 'New phone, no sign-in codes', body: 'My codes still go to my old phone.', answer: 'I reset your second step. Set it up again at your next sign-in.' },
+    { subject: 'New hire needs an account', body: 'They start Monday at the front desk.', answer: 'The account is ready. The setup link went to their work email.' },
+  ],
+  bug: [
+    { subject: 'The printout cuts off the last column', body: 'The fax column is missing when I print the list.', answer: 'Turn the page sideways in the print window and it fits.' },
+    { subject: 'The app is slow on the old desk computer', body: 'The one by the window takes a long time to open a record.', answer: 'Its browser was out of date. It is updated now.' },
+    { subject: 'The page is too wide on my phone', body: 'I have to scroll sideways to read a record.', answer: 'The phone was zoomed in. It reads fine at normal size.' },
+  ],
+  feature_request: [
+    { subject: 'Add a field for parking', body: 'I get asked if there is a lot or only street parking.', answer: 'There is a Parking field on every record now.' },
+    { subject: 'Add a field for wheelchair access', body: 'Some offices are up a flight of stairs.', answer: 'Added. Please fill it in when you call an office.' },
+    { subject: 'Add a field for interpreters', body: 'We ask every new office if they have one.', answer: 'Added, with room for phone or video.' },
+  ],
 }
 
 /** Fills the Tickets list out to `count` more rows, spread evenly across
@@ -2092,10 +2153,14 @@ function generateBulkTickets(count: number): TicketFull[] {
     const submittedBy = rngPick(BULK_TICKET_PEOPLE)
     const createdAt = bulkDateWithinDays(180)
     const n = number++
+    const words = rngPick(BULK_TICKET_WORDS[category])
+    // Picked by the ticket's index, never from the shared rng.
+    const office = category === 'data_problem' ? changeRequestPool[(i * 37) % changeRequestPool.length] : null
     out.push(fxTicket({
       id: `fx-ticket-${n}`,
       number: n,
-      subject: rngPick(BULK_TICKET_SUBJECTS[category]),
+      subject: office ? `${words.subject}: ${office.provider_name}` : words.subject,
+      ...(office ? aboutOffice(office) : null),
       category,
       category_label: TICKET_CATEGORY_LABEL[category],
       status,
@@ -2108,47 +2173,51 @@ function generateBulkTickets(count: number): TicketFull[] {
       updated_at: createdAt,
       resolved_at: status === 'resolved' ? createdAt : null,
       holder_id: status === 'in_progress' || status === 'waiting' ? 'fx-dev' : null,
-      holder_name: status === 'in_progress' || status === 'waiting' ? 'Dev Sample' : '',
-    }))
+      holder_name: status === 'in_progress' || status === 'waiting' ? 'Dev Marlowe' : '',
+    }, words.body, status === 'resolved' ? words.answer : ''))
   }
   return out
 }
 
 /** The fixture's tickets: two new in Referrals (one raised from an office),
  *  one held, one waiting on the raiser, one in Master triage sent up with a
- *  suggested team, one answered by ReferralFinderX. */
+ *  suggested team, one resolved. */
 export const fixtureTickets: TicketFull[] = [
   fxTicket({
-    id: 'fx-ticket-42', number: 42, subject: 'Wrong phone or fax: Sample Cardiology (Main St)',
-    about: { kind: 'office', id: '1', label: 'Sample Cardiology (Main St)', can_open: true }, context_route: '/offices/:id',
+    id: 'fx-ticket-42', number: 42, subject: `Wrong phone or fax: ${brindlecoveCardiologyWaukesha.provider_name}`,
+    ...aboutOffice(brindlecoveCardiologyWaukesha),
   }),
-  fxTicket({ id: 'fx-ticket-43', number: 43, subject: 'Moved or closed: Sample Family Practice' }),
+  fxTicket({
+    id: 'fx-ticket-43', number: 43, subject: `Moved or closed: ${sablemoorEndocrineCare.provider_name}`,
+    ...aboutOffice(sablemoorEndocrineCare),
+  }, 'There is a moving notice on the door, and nobody answers the phone.'),
   fxTicket({
     id: 'fx-ticket-44', number: 44, subject: 'How do I save a filter?', category: 'question',
     category_label: 'Question', status: 'in_progress', team_id: 'fx-all-staff', team_name: 'All staff',
-    team_kind: 'all_staff', holder_id: 'fx-dev', holder_name: 'Dev Sample',
-  }),
+    team_kind: 'all_staff', holder_id: 'fx-dev', holder_name: 'Dev Marlowe',
+  }, 'I pick the same three filters every morning.'),
   fxTicket({
-    id: 'fx-ticket-45', number: 45, subject: 'Insurance is wrong: Sample Pediatrics', status: 'waiting',
-    user_id: fixtureProfile.id, submitted_by: fixtureProfile.display_name, holder_id: 'fx-priya', holder_name: 'Priya Sample',
+    id: 'fx-ticket-45', number: 45, subject: `Insurance is wrong: ${whiteakerPediatrics.provider_name}`, status: 'waiting',
+    ...aboutOffice(whiteakerPediatrics),
+    user_id: fixtureProfile.id, submitted_by: fixtureProfile.display_name, holder_id: 'fx-priya', holder_name: 'Priya Ashdown',
     overdue_reason: 'no_reply',
-  }),
+  }, 'They said no to this plan on the phone. The record says they take it.', 'Which plan was it? They take two with nearly the same name.'),
   fxTicket({
     id: 'fx-ticket-46', number: 46, subject: 'Fax number does not match the office', category: 'data_problem',
     category_label: 'Wrong or missing directory info',
-    team_id: 'fx-triage', team_name: 'Master triage', team_kind: 'master_triage', escalated_at: FX_TIME, escalated_by: 'Dev Sample',
+    team_id: 'fx-triage', team_name: 'Master triage', team_kind: 'master_triage', escalated_at: FX_TIME, escalated_by: 'Dev Marlowe',
     events: [{
-      id: 461, type: 'sent_to_triage', actor_kind: 'person', actor_id: 'fx-dev', actor_name: 'Dev Sample',
+      id: 461, type: 'sent_to_triage', actor_kind: 'person', actor_id: 'fx-dev', actor_name: 'Dev Marlowe',
       from_team_id: 'fx-referrals', from_team_name: 'Referrals', to_team_id: 'fx-scheduling', to_team_name: 'Scheduling',
       subject_user_id: null, subject_user_name: '', from_value: null,
       to_value: 'belongs_to_other_team', created_at: FX_TIME,
     }],
-  }),
+  }, 'The fax we have goes to the practice next door. They keep forwarding our pages.'),
   fxTicket({
     id: 'fx-ticket-47', number: 47, subject: 'The export button does nothing', category: 'bug',
     category_label: 'Something in the app is broken', status: 'resolved', team_id: 'fx-triage', team_name: 'Master triage',
     team_kind: 'master_triage', user_id: fixtureProfile.id, submitted_by: fixtureProfile.display_name,
-  }),
+  }, 'I press Export on the results and no file arrives.', 'The browser was blocking downloads. It is allowed now.'),
   // Bulk-generated (below): 294 more, spread across every team, category and
   // status, so the Tickets list's own paging and filters have something to
   // page and filter -- lands near ~300 tickets.
@@ -2160,19 +2229,19 @@ export const fixtureTickets: TicketFull[] = [
 export const fixtureTicketNotifications: AppNotification[] = [
   {
     id: 9001, type: 'ticket_reply', created_at: '2026-09-25T09:00:00Z', dismissed_at: null,
-    payload: { ticket_id: 'fx-ticket-45', number: 45, team_id: 'fx-referrals', team_name: 'Referrals', actor_id: 'fx-priya', actor_name: 'Priya Sample' },
+    payload: { ticket_id: 'fx-ticket-45', number: 45, team_id: 'fx-referrals', team_name: 'Referrals', actor_id: 'fx-priya', actor_name: 'Priya Ashdown' },
   },
   {
     id: 9002, type: 'ticket_new', created_at: '2026-09-25T08:30:00Z', dismissed_at: null,
-    payload: { ticket_id: 'fx-ticket-42', number: 42, category: 'data_problem', team_id: 'fx-referrals', team_name: 'Referrals', actor_id: 'fx-rosa', actor_name: 'Rosa Sample' },
+    payload: { ticket_id: 'fx-ticket-42', number: 42, category: 'data_problem', team_id: 'fx-referrals', team_name: 'Referrals', actor_id: 'fx-rosa', actor_name: 'Rosa Kestrin' },
   },
   {
     id: 9003, type: 'ticket_new', created_at: '2026-09-25T08:20:00Z', dismissed_at: null,
-    payload: { ticket_id: 'fx-ticket-43', number: 43, category: 'data_problem', team_id: 'fx-referrals', team_name: 'Referrals', actor_id: 'fx-rosa', actor_name: 'Rosa Sample' },
+    payload: { ticket_id: 'fx-ticket-43', number: 43, category: 'data_problem', team_id: 'fx-referrals', team_name: 'Referrals', actor_id: 'fx-rosa', actor_name: 'Rosa Kestrin' },
   },
   {
     id: 9004, type: 'team_access_changed', created_at: '2026-09-24T12:00:00Z', dismissed_at: '2026-09-24T12:05:00Z',
-    payload: { team_id: 'fx-site-a', team_name: 'Site A front desk', reason: 'ceiling', previous: 'staff', current: 'lite', actor_id: 'fx-maureen', actor_name: 'Maureen Sample' },
+    payload: { team_id: 'fx-site-a', team_name: 'Site A front desk', reason: 'ceiling', previous: 'staff', current: 'lite', actor_id: 'fx-maureen', actor_name: 'Maureen Holloway' },
   },
 ]
 
@@ -2326,7 +2395,7 @@ function generateBulkLogs(count: number): LogRow[] {
       event_type: eventType,
       details: eventType === 'phi.swept'
         ? { rule: rngPick(['ssn_pattern', 'dob_pattern', 'free_text_name']), field: rngPick(['note', 'ticket_message']) }
-        : { source: 'fixture' },
+        : {},
       created_at: bulkDateWithinDays(90),
       user_id: user.id,
       user_email: user.email,
@@ -2337,69 +2406,3 @@ function generateBulkLogs(count: number): LogRow[] {
 
 /** ~2,000 rows, newest first (the shape `GET /logs` sends them in). */
 export const fixtureLogs: LogRow[] = generateBulkLogs(2000)
-
-// ─── A calm sample clinic (`?sample=calm`) ──────────────────────────────────
-//
-// The fixture clinic is
-// a worst case on purpose: 191 changes waiting, the oldest 487 days, and a team
-// whose name is as long as a clinic writes one with a warning beside it. The
-// public website's dashboard pictures show a gentler clinic, so a dev-only
-// address flag, `?sample=calm`, settles the same data into one that is up to
-// date: six changes waiting (the oldest under four days), a handful of tickets
-// in Master triage with none overdue, every team with a lead and everyone on a
-// team, so Needs attention has no setup prompts. Read once, when this module
-// loads, from the address; it is in the fixture only, so it is never in the
-// production bundle. Off unless asked for, so every other fixture view is
-// unchanged.
-export function calmSample(): boolean {
-  return typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('sample') === 'calm'
-}
-
-function applyCalmSample(): void {
-  const DAY = 86_400_000
-  const now = Date.now()
-  const decider = 'Casey Faulkner'
-
-  // Six changes waiting, filed in the last four days; the rest were decided
-  // a day or two after they came in.
-  const pending = changeRequests
-    .filter((r) => r.status === 'Pending')
-    .sort((a, b) => b.created_at.localeCompare(a.created_at))
-  const FRESH_DAYS = [0.2, 0.9, 1.6, 2.3, 3.1, 3.9]
-  pending.slice(0, FRESH_DAYS.length).forEach((r, i) => { r.created_at = new Date(now - FRESH_DAYS[i] * DAY).toISOString() })
-  for (const r of pending.slice(FRESH_DAYS.length)) {
-    r.status = 'Approved'
-    r.processed_by = decider
-    r.processed_at = new Date(Math.min(now - 3_600_000, Date.parse(r.created_at) + 1.4 * DAY)).toISOString()
-  }
-
-  // Master triage: three new tickets, the rest answered; nothing overdue.
-  const triage = fixtureTickets
-    .filter((t) => t.team_kind === 'master_triage' && t.status === 'open')
-    .sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? ''))
-  for (const t of triage.slice(3)) { t.status = 'resolved'; t.resolved_at = t.created_at }
-  for (const t of fixtureTickets) t.overdue_reason = null
-
-  // Every team has a lead and every person is on a team.
-  const allStaff = FIXTURE_TEAMS.find((t) => t.kind === 'all_staff')
-  const onATeam = new Set(Object.values(FIXTURE_TEAM_MEMBERS).flatMap((list) => list.map((m) => m.user_id)))
-  if (allStaff) {
-    for (const u of fixtureUsers) {
-      if (u.id === fixtureProfile.id || u.role === 'owner' || u.disabled_at || onATeam.has(u.id)) continue
-      FX_ALL_STAFF_MEMBERS.push({
-        user_id: u.id, name: u.display_name || u.username, granted_role: FX_LEVEL_LABEL[u.role], team_role: 'Lite',
-        is_lead: false, can_work: false, disabled: false,
-      })
-    }
-    if (FX_ALL_STAFF_MEMBERS[0]) FX_ALL_STAFF_MEMBERS[0].is_lead = true
-    allStaff.acting_counts = { Lite: FX_ALL_STAFF_MEMBERS.length }
-    allStaff.has_lead = true
-  }
-  const longName = FIXTURE_TEAMS.find((t) => t.id === 'fx-long-name')
-  if (longName) {
-    longName.takes_tickets = true
-    if (FX_LONG_NAME_MEMBERS[0]) FX_LONG_NAME_MEMBERS[0].is_lead = true
-    longName.has_lead = FX_LONG_NAME_MEMBERS.some((m) => m.is_lead)
-  }
-}
-if (calmSample()) applyCalmSample()

@@ -115,12 +115,12 @@ const FIXTURE_QUALITY_REPORT = {
     ['Sleep Medicine', 'Sleep Disorders', 0.83],
   ] as [string, string, number][],
   offices_without_town: [
-    { office_id: offices[0].id, provider_name: offices[0].provider_name, location: 'Apponaug' },
-    { office_id: offices[1].id, provider_name: offices[1].provider_name, location: 'Chepachet' },
+    { office_id: offices[0].id, provider_name: offices[0].provider_name, location: 'Kettle Corners' },
+    { office_id: offices[1].id, provider_name: offices[1].provider_name, location: 'Caledonia Twp' },
   ],
 }
 
-const FIXTURE_SNAPSHOTS: Snapshot[] = [
+export const FIXTURE_SNAPSHOTS: Snapshot[] = [
   {
     id: 'snap-5', action: 'insurance_plan_renamed',
     description: 'Renamed “BHP PPO” to “Bramblecote PPO”',
@@ -290,21 +290,22 @@ function withAges(rows: Office[], filters: OfficeFilters): Office[] {
 
 const tierRank = (o: Office) => (o.age_match ? TIER_ORDER.indexOf(o.age_match) : 0)
 
+export const FIXTURE_NOTES = [
+  { id: 9201, office_id: offices[8]?.id, text: 'Ask for the referral coordinator; the front desk transfers fax questions there.', created_at: '2026-09-28T13:40:00Z', updated_at: null },
+  { id: 9202, office_id: offices[20]?.id, text: 'New patients wait about three weeks; mention urgent cases on the cover sheet.', created_at: '2026-09-15T09:05:00Z', updated_at: '2026-10-02T16:20:00Z' },
+]
+
 /** The signed-in user's own notes in the fixture: read fresh
  *  from the offices so a renamed office reads its new name. */
 function fixtureNotes(): PersonalNoteWithOffice[] {
-  const seeds = [
-    { id: 9201, office_id: offices[8]?.id, text: 'Ask for the referral coordinator; the front desk transfers fax questions there.', created_at: '2026-09-28T13:40:00Z', updated_at: null },
-    { id: 9202, office_id: offices[20]?.id, text: 'New patients wait about three weeks; mention urgent cases on the cover sheet.', created_at: '2026-09-15T09:05:00Z', updated_at: '2026-10-02T16:20:00Z' },
-  ]
-  return seeds.flatMap((n) => {
+  return FIXTURE_NOTES.flatMap((n) => {
     const o = offices.find((x) => x.id === n.office_id)
     return o ? [{ ...n, office_id: o.id, provider_name: o.provider_name, specialty: o.specialty, location: o.location, office_is_closed: o.is_closed }] : []
   })
 }
 
 /** Advanced settings › Custom fields, in the fixture. */
-const FIXTURE_CUSTOM_COLUMNS: CustomColumn[] = [
+export const FIXTURE_CUSTOM_COLUMNS: CustomColumn[] = [
   { id: 1, name: 'Parking' },
   { id: 2, name: 'Wheelchair access' },
   // Worst case for containment: a column name as long as a clinic writes one.
@@ -678,7 +679,7 @@ export const FIXTURE_POINTS_CAP = 1000
 
 // ─── Activity log details (Master Settings > Logs) ──────────────────────────
 //
-// fixtureData.ts's log rows carry a placeholder `{ source: 'fixture' }` for
+// fixtureData.ts's log rows carry a empty details for
 // every event but the daily check. The Logs tab's Details column is judged on
 // its words, so each row gets details that match its event -- an office by
 // name, a ticket by number, a level change -- picked from the fixture's own
@@ -712,7 +713,7 @@ function logDetails(row: LogRow): Record<string, unknown> {
     return { source: find.source, field: find.field, rules: [...PHI_SWEPT_RULES[i % PHI_SWEPT_RULES.length]] }
   }
   const office = offices[(i * 7) % offices.length]
-  const officeName = office?.provider_name ?? 'Sample Family Practice'
+  const officeName = office?.provider_name ?? 'Juniperwick Pediatrics'
   const ticket = fixtureTickets[(i * 3) % Math.max(fixtureTickets.length, 1)]
   const ticketNo = ticket?.number != null ? `T-${ticket.number}` : `T-${40 + (i % 12)}`
   const person = fixtureUsers[(i * 11) % fixtureUsers.length]
@@ -1507,16 +1508,22 @@ const SENDER_LINE = {
   unchecked: 'Checked by the data hygiene engine. Nothing to compare it with yet. Waiting for a reviewer.',
 } as const
 
+/** Whether requests carry the checks above. The public demo turns them off: they need a
+ *  connected data source, which a clinic's own copy does not have. */
+let requestChecks = true
+export function setFixtureRequestChecks(on: boolean): void { requestChecks = on }
+
 /** `cr` with the tour's check on it, when it has one (a copy; the stored row stays as it is). */
 function withTourCheck(cr: ChangeRequest): ChangeRequest {
   const base = cr.id.startsWith('cr-own-') ? cr.id.replace('cr-own-', 'cr-') : cr.id
   const check = TOUR_CHECKS[base]
-  if (!check || cr.status !== 'Pending') return cr
+  if (!requestChecks || !check || cr.status !== 'Pending') return cr
   return { ...cr, verification: check }
 }
 
 /** The sender's one line (the API sends it on their own requests that have a check). */
 function withSenderLine(cr: ChangeRequest): ChangeRequest {
+  if (!requestChecks) return cr
   const check = cr.verification
   const line = cr.status === 'Approved'
     ? SENDER_LINE.approved
@@ -1544,7 +1551,7 @@ let tourOwnCache: ChangeRequest[] | null = null
  * captures show (ShellFixture.test.tsx).
  */
 function tourOwnRequests(): ChangeRequest[] {
-  if (!signedInAsOwner()) return []
+  if (!requestChecks || !signedInAsOwner()) return []
   if (!tourOwnCache) {
     const pick = (id: string) => changeRequests.find((r) => r.id === id)
     const own = (src: ChangeRequest | undefined, id: string, patch: Partial<ChangeRequest> = {}) =>
@@ -1559,7 +1566,7 @@ function tourOwnRequests(): ChangeRequest[] {
 }
 
 /** The Your areas tab's rows; a create, rename or delete in the fixture changes them for the session. */
-const areaRows = fixtureAreaRows()
+export const areaRows = fixtureAreaRows()
 let nextAreaId = areaRows.reduce((n, a) => Math.max(n, a.area_id), 0) + 1
 
 export const fixtureApi: Partial<typeof api> = {
@@ -1876,7 +1883,7 @@ export const fixtureApi: Partial<typeof api> = {
       closure: office?.closure ?? null,
       // The approved closing still ahead (the fixture's one).
       scheduled_closure: office && !office.is_closed && office.closing_on
-        ? { closing_on: office.closing_on, approved_by: 'Morgan Ellery', approved_at: '2026-10-28T13:40:00Z' }
+        ? { closing_on: office.closing_on, approved_by: 'Morgan Ellery', approved_at: matching.find((e) => e.closure?.takes_effect_on === office.closing_on)?.decided_at ?? '2026-10-28T13:40:00Z' }
         : null,
     }
   },
