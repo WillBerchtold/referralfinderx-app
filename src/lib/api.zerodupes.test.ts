@@ -131,6 +131,29 @@ describe('the log export is a POST', () => {
 
 })
 
+// So is the download of the whole list.
+describe('the list download is a POST', () => {
+  it('sends POST with no body and no parameters, and hands back the CSV', async () => {
+    const f = mockFetchOnce({}, 200)
+    const blob = await api.exportList()
+    const [url, init] = f.mock.calls[0] as [string, RequestInit]
+    expect(init.method).toBe('POST')
+    expect(init.body).toBeUndefined()
+    expect(url.endsWith('/list-export')).toBe(true)
+    expect(blob).toBeInstanceOf(Blob)
+  })
+
+  it('a refusal reads as one plain sentence', async () => {
+    mockFetchOnce({ detail: 'Forbidden' }, 403)
+    await expect(api.exportList()).rejects.toMatchObject({ status: 403, message: 'Could not download the list. Try again in a minute.' })
+  })
+
+  it('an older server, which has no such page, is said to need an update', async () => {
+    mockFetchOnce({ detail: 'Not Found' }, 404)
+    await expect(api.exportList()).rejects.toMatchObject({ status: 404, message: 'Your clinic’s ReferralFinderX server needs an update before it can send the list.' })
+  })
+})
+
 // The API refuses text
 // shaped like page code with a 422 whose message is a whole sentence; it is
 // shown on its own, as a patient-information refusal is.

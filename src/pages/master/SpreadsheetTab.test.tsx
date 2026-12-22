@@ -17,7 +17,7 @@ Object.assign(globalThis, { DecompressionStream, ReadableStream })
 
 const h = vi.hoisted(() => ({
   listImportState: vi.fn(), previewList: vi.fn(), applyList: vi.fn(), listInsurancePlans: vi.fn(), listInsurers: vi.fn(),
-  mapPlaces: vi.fn(), mapSwitch: vi.fn(),
+  mapPlaces: vi.fn(), mapSwitch: vi.fn(), exportList: vi.fn(),
 }))
 vi.mock('../../lib/api', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../lib/api')>()
@@ -569,5 +569,82 @@ describe('Load a spreadsheet', () => {
     h.listImportState.mockResolvedValue({ offices: 0, can_load: false, towns_loaded: true, states: [] })
     render(<MemoryRouter><SpreadsheetTab /></MemoryRouter>)
     expect(await screen.findByText(/Only a clinic’s own directory/)).toBeInTheDocument()
+  })
+})
+
+describe('downloading the clinic’s whole list', () => {
+  const open = async (offices: number) => {
+    h.listImportState.mockResolvedValue({ offices, can_load: true, towns_loaded: true, states: ['RI'] })
+    render(<MemoryRouter><SpreadsheetTab /></MemoryRouter>)
+    await screen.findByRole('button', { name: 'Choose a spreadsheet' })
+  }
+
+  it('says what the file leaves out', async () => {
+    await open(3)
+    expect(screen.getByText(/^Not in the file: notes, wait times, ages seen, .*closed offices, hidden plans, your own columns and check dates\. This is not a backup\.$/)).toBeInTheDocument()
+  })
+
+  it('one button saves the file the server sends, keeps its width meanwhile, and says the file was saved', async () => {
+    const file = new Blob(['name\r\n'], { type: 'text/csv' })
+    let send: (b: Blob) => void = () => {}
+    h.exportList.mockReturnValue(new Promise<Blob>((resolve) => { send = resolve }))
+    const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(212)
+    const names: string[] = []
+    const made = vi.fn(() => 'blob:list')
+    const freed = vi.fn()
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(function (this: HTMLAnchorElement) { names.push(this.download) })
+    const { createObjectURL, revokeObjectURL } = URL
+    Object.assign(URL, { createObjectURL: made, revokeObjectURL: freed })
+    try {
+      await open(1204)
+      const button = screen.getByRole('button', { name: 'Download your list' })
+      fireEvent.click(button)
+      expect(button).toHaveTextContent('Downloading')
+      expect(button).toBeDisabled()
+      expect(button).toHaveStyle({ minWidth: '212px' })
+      expect(screen.queryByText(/^Saved as/)).toBeNull()
+      send(file)
+      expect(await screen.findByRole('status')).toHaveTextContent('Saved as referralfinderx-offices.csv.')
+      expect(names).toEqual(['referralfinderx-offices.csv'])
+      expect(button).toHaveTextContent('Download your list')
+      expect(h.exportList).toHaveBeenCalledTimes(1)
+      expect(made).toHaveBeenCalledWith(file)
+      expect(screen.queryByText('The list was not downloaded')).toBeNull()
+    } finally {
+      Object.assign(URL, { createObjectURL, revokeObjectURL })
+      click.mockRestore()
+      width.mockRestore()
+    }
+  })
+
+  it('loaded again, the file is sent as the clinic’s own, each plan by its whole name and no line asked', async () => {
+    h.listInsurancePlans.mockResolvedValue([{ id: 7, name: 'Harbor A' }, { id: 8, name: 'Harbor A+' }])
+    await open(3)
+    const own = readFileSync(resolve(__dirname, '../../test/sheets/own-list.csv'), 'utf8')
+      .replace('insurer:Harbor Example Plan', 'insurer:Harbor A+').replace('insurer:Non-Medicaid', 'insurer:Harbor A')
+    fireEvent.change(document.querySelector('input[type=file]')!, { target: { files: [new File([own], 'own.csv')] } })
+    await review()
+    const body = h.previewList.mock.calls[0][0] as ListLoadBody
+    expect(body.own_list).toBe(true)
+    expect(body.plans?.filter((p) => p.plan_id)).toEqual([{ column: 'Harbor A+', plan_id: 8 }, { column: 'Harbor A', plan_id: 7 }])
+    expect(body.columns).toContain('insurer:Takes Medicaid?')
+  })
+
+  it('says so when it fails, and the button works again', async () => {
+    const { ApiError } = await import('../../lib/api')
+    h.exportList.mockRejectedValueOnce(new ApiError(429, 'Could not download the list. Try again in a minute.'))
+      .mockRejectedValueOnce(new TypeError('network error'))
+    await open(3)
+    fireEvent.click(screen.getByRole('button', { name: 'Download your list' }))
+    expect(await screen.findByText('Could not download the list. Try again in a minute.')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Download your list' })).toBeEnabled())
+    fireEvent.click(screen.getByRole('button', { name: 'Download your list' }))
+    expect(await screen.findByText('The download stopped before it finished. Try again.')).toBeInTheDocument()
+  })
+
+  it('is not offered while the directory has no offices', async () => {
+    await open(0)
+    expect(screen.queryByRole('button', { name: 'Download your list' })).toBeNull()
   })
 })

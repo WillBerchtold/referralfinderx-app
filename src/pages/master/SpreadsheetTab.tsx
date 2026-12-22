@@ -4,7 +4,7 @@ import { api, ApiError } from '../../lib/api'
 import type { ListImportState, ListLoadBody, ListLoadName, ListLoadResult, StandardPlan } from '../../lib/types'
 import { SpreadsheetError, readWorkbook, type Workbook } from '../../lib/spreadsheet'
 import {
-  FIELD_LABEL, FIELD_ORDER, FORMAT_LABEL, MANY, MAX_BODY_BYTES, STATE_NAMES, allSheets, buildList, findHeader, insurerWords,
+  FIELD_LABEL, FIELD_ORDER, FORMAT_LABEL, MANY, MAX_BODY_BYTES, STATE_NAMES, allSheets, buildList, filesNeeded, findHeader, insurerWords,
   jsonBytes, leftOutCsv, looksLikePatientInformation, missingColumns, planOfColumn, readColumns, senseLabel, YES_NO, yesMeans, type Doubtful, tagWords, rowWords, sampleCsv, type Column, type Evidence,
   type Field, type Note,
 } from '../../lib/listColumns'
@@ -29,8 +29,8 @@ const plural = (n: number, one: string, many: string) => `${n.toLocaleString('en
 const words = (s: string) => (s.toLowerCase().match(/[a-z0-9]+/g) ?? []).join(' ')
 const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
-function download(name: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/csv' }))
+function download(name: string, content: string | Blob) {
+  const url = URL.createObjectURL(typeof content === 'string' ? new Blob([content], { type: 'text/csv' }) : content)
   const a = document.createElement('a')
   a.href = url
   a.download = name
@@ -38,10 +38,17 @@ function download(name: string, text: string) {
   URL.revokeObjectURL(url)
 }
 
+/** Whether an insurance column's heading names this plan: by its words, and in the clinic's own download by the whole
+ *  name ("Harbor A" and "Harbor A+" are two plans). */
+function answersPlan(c: Column, name: string): boolean {
+  const plan = planOfColumn(c)
+  return c.ownPlan ? plan.toLowerCase() === name.toLowerCase() : words(plan) === words(name)
+}
+
 /** The clinic's plan an insurance column's heading already names, as a choice; '' (the default) is the clinic's
  *  own plan under the heading, found by name or added. */
-function planFor(name: string, plans: StandardPlan[]): string {
-  const plan = plans.find((p) => words(p.name) === words(name))
+function planFor(c: Column, plans: StandardPlan[]): string {
+  const plan = plans.find((p) => answersPlan(c, p.name))
   return plan ? `plan:${plan.id}` : ''
 }
 
@@ -75,6 +82,52 @@ const MIN_USE_ALL = 3
 function sampleWords(samples: string[]): string {
   if (!samples.length) return 'Empty'
   return samples.map((s) => (looksLikePatientInformation(s) ? '(hidden)' : s.length > 40 ? `${s.slice(0, 39)}…` : s)).join(' · ')
+}
+
+const LIST_FILE = 'referralfinderx-offices.csv'
+
+/** The clinic's whole list back out, as a file "Choose a spreadsheet" reads again. */
+function DownloadList() {
+  const [saving, setSaving] = useState(false)
+  const [saved, setSaved] = useState(false)
+  const [error, setError] = useState('')
+  // The button's width at rest, kept while it says "Downloading".
+  const [width, setWidth] = useState<number>()
+  const save = async (button: HTMLButtonElement) => {
+    setWidth(button.offsetWidth)
+    setSaving(true)
+    setSaved(false)
+    setError('')
+    try {
+      download(LIST_FILE, await api.exportList())
+      setSaved(true)
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'The download stopped before it finished. Try again.')
+    } finally {
+      setSaving(false)
+    }
+  }
+  return (
+    <Panel title="Download your list" icon="download">
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 text-[length:var(--fs-15)] text-[var(--ink)]">
+        <p>
+          Every open office with its street, phone, fax, doctors and insurance, as a CSV file. You can load the file
+          here again.
+        </p>
+        <p>
+          Not in the file: notes, wait times, ages seen, an office’s second and later specialties, site labels, NPI and
+          license numbers, links to a group or practice, closed offices, hidden plans, your own columns and check dates.
+          This is not a backup.
+        </p>
+        <div className="grid justify-items-start gap-2">
+          <Button icon="download" loading={saving} busyLabel="Downloading" style={{ minWidth: saving ? width : undefined }}
+            onClick={(e) => void save(e.currentTarget)}>Download your list</Button>
+          {saved && <p role="status" className="byline">Saved as {LIST_FILE}.</p>}
+        </div>
+        {error && <Alert intent="negative" title="The list was not downloaded">{error}</Alert>}
+      </div>
+    </Panel>
+  )
 }
 
 interface ReviewProps {
@@ -427,7 +480,7 @@ export default function SpreadsheetTab() {
     setSheetAt(at)
     setHeaderRow(h)
     setColumns(cols)
-    setPlanChoice(Object.fromEntries(cols.filter((c) => c.field === 'insurer').map((c) => [c.index, planFor(planOfColumn(c), plans)])))
+    setPlanChoice(Object.fromEntries(cols.filter((c) => c.field === 'insurer').map((c) => [c.index, planFor(c, plans)])))
     setAnswers(new Map())
     setLineChoice(new Map())
     setDecided(new Map())
@@ -491,10 +544,10 @@ export default function SpreadsheetTab() {
   // A heading the review read as a line of the insurance list, or as an insurer whose lines it asks, is not asked here.
   const readAsList = new Set((preview?.names ?? []).filter((n) => n.kind === 'insurance' && (n.outcome !== 'own' || n.ask_state)).map((n) => words(n.typed)))
   /** The Y/N column a plan sent comes from (by its plain heading), if any. */
-  const columnOf = (name: string) => insurerCols.find((c) => words(planOfColumn(c)) === words(name))
+  const columnOf = (name: string) => insurerCols.find((c) => answersPlan(c, name))
   const askLines = insurerNames.filter((n) => {
     const col = columnOf(n)
-    return !LINE_WORDS.test(n) && !(col && planChoice[col.index]) && !readAsList.has(words(n))
+    return !LINE_WORDS.test(n) && !col?.ownPlan && !(col && planChoice[col.index]) && !readAsList.has(words(n))
   }).map((name) => {
     // How many offices the column answers: the review's count for it, else the rows with an answer.
     const k = built ? built.columns.indexOf(`insurer:${name}`) : -1
@@ -518,6 +571,7 @@ export default function SpreadsheetTab() {
         return { column: name, lines: givenLines.get(name) ?? [] }
       }),
       answers: [...given].map(([ref, a]) => ({ kind: a.kind, typed: a.typed, ref, choice: a.choice })),
+      own_list: list.ownList || undefined,
     }
   }
   const sent = body()
@@ -667,7 +721,7 @@ export default function SpreadsheetTab() {
               const [field, way] = e.target.value.split(':') as [Field, string?]
               setColumns((all) => all.map((x) => (x.index === c.index ? { ...x, field, negated: way === 'reversed' } : x)))
               if (field === 'insurer' && !planChoice[c.index]) {
-                setPlanChoice((p) => ({ ...p, [c.index]: planFor(planOfColumn(c), plans) }))
+                setPlanChoice((p) => ({ ...p, [c.index]: planFor(c, plans) }))
               }
             }}
           >
@@ -680,7 +734,7 @@ export default function SpreadsheetTab() {
               onChange={(e) => setPlanChoice((p) => ({ ...p, [c.index]: e.target.value }))}
             >
               {/* The default: the clinic's own plan by this heading, added if it is not there yet. */}
-              {!plans.some((p) => words(p.name) === words(planOfColumn(c))) && <option value="">{`Your plan “${planOfColumn(c)}”`}</option>}
+              {!plans.some((p) => answersPlan(c, p.name)) && <option value="">{`Your plan “${planOfColumn(c)}”`}</option>}
               {plans.length > 0 && (
                 <optgroup label="Your plans">
                   {plans.map((p) => <option key={p.id} value={`plan:${p.id}`}>{p.name}</option>)}
@@ -734,6 +788,7 @@ export default function SpreadsheetTab() {
           </div>
         </Panel>
       )}
+      {step === 'choose' && info.offices > 0 && <DownloadList />}
 
       {step === 'columns' && book && built && (
         <Panel
@@ -825,9 +880,9 @@ export default function SpreadsheetTab() {
               </Alert>
             )}
             {built.problem && <Alert intent="caution" title="Not ready yet">{built.problem}</Alert>}
-            {tooBig && (
+            {tooBig && !built.problem && (
               <Alert intent="caution" title="Too much to send at once">
-                Choose Do not load for the columns you do not need, or split the spreadsheet into two files.
+                Choose Do not load for the columns you do not need, or split the spreadsheet into {filesNeeded(built)} files.
               </Alert>
             )}
             {error && <Alert intent="negative" title="Not checked">{error}</Alert>}

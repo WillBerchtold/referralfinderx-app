@@ -284,7 +284,7 @@
     {
       "id": "loading-a-spreadsheet",
       "title": "Loading your offices from a spreadsheet",
-      "answers": "The file it takes, matching its columns, the review before anything is added, and what happens to rows it can’t read.",
+      "answers": "The file it takes, matching its columns, the review before anything is added, what happens to rows it can’t read, and downloading your whole list.",
       "minLevel": "master",
       "to": "/docs/loading-a-spreadsheet"
     },

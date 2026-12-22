@@ -13,3 +13,5 @@
 *.pdf binary
 *.pbf binary
 *.pmtiles binary
+# A download as the server writes it, CRLF line ends included.
+src/test/sheets/own-list.csv -text
