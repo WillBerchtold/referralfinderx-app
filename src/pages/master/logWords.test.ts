@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { detailLines } from './logWords'
+import { detailLines, eventWords } from './logWords'
 
 describe('detailLines: the daily check', () => {
   it('leaves out the Field line when Where already names the thing', () => {
@@ -39,5 +39,11 @@ describe('detailLines: the daily check', () => {
   it('keeps a field line on every other event', () => {
     const lines = detailLines({ source: 'offices.notes', field: 'notes' }, undefined, 'office.updated')
     expect(lines.map((l) => l.label)).toContain('Field')
+  })
+})
+
+describe('eventWords: a request to add a name', () => {
+  it('reads as what the person did', () => {
+    expect(eventWords('ticket.sent_to_vendor')).toBe('Asked for a name to be added')
   })
 })

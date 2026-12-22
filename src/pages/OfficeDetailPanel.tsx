@@ -71,8 +71,8 @@ import { telHref } from '../lib/site'
    only once typed. `region` is not in it: the town is picked from the list
    and brings its county.
    The name is not in it: several sites can share one name, and a rename is
-   not a detail of one office. One exception, NAME_FIELD below: the clinic's own office that is not matched
-   to the master (`name_editable` on the record) gets an Office name box. */
+   not a detail of one office. One exception, NAME_FIELD below: the clinic's own office, not copied from
+   a shared directory (`name_editable` on the record), gets an Office name box. */
 const STATIC_FIELDS = [
   'specialty', 'subspecialty', 'address_line', 'location', 'phone', 'fax',
   'new_patients', 'spanish', 'booking_delay', 'notes', 'website',
@@ -2721,7 +2721,7 @@ const OfficeDetailBody = memo(function OfficeDetailBody({
             {/* What the office does. A value new to the list gets the
                 reviewer's typo check and remap before approval
                 (NewValueReview), same as any other. */}
-            {/* The name box: only the clinic's own office that is not matched to the master. */}
+            {/* The name box: only the clinic's own office, not copied from a shared directory. */}
             {office.name_editable && (
               <Section title="What it is called">
                 <div className="grid grid-cols-[minmax(0,1fr)] gap-3">

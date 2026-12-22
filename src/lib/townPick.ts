@@ -55,6 +55,9 @@ export function townWire(pick: TownPick): { town: TownId; place?: PlaceAliasId }
 /** The three sentences the API answers a typed town with, and the words shown at the field for each. */
 const TOWN_REFUSALS: readonly (readonly [said: string, shown: string])[] = [
   ['Choose the town from the list.', 'Choose the town from the list.'],
+  ['That town is not on the list yet. Pick one from the list, or ask for it to be added.',
+    'That town is not on the list yet. Pick one from the list, or ask for it to be added.'],
+  // The same sentence as server 1.0.0 says it.
   ['That town is not on our list yet. Pick one from the list, or ask us to add it.',
     'That town is not on the list yet. Pick one from the list, or ask for it to be added.'],
   ['That place is not part of the town chosen.', 'That place is not part of the town chosen.'],

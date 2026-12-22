@@ -223,7 +223,7 @@ describe('the Town field', () => {
 describe('the API’s town refusals are shown at the field', () => {
   it.each([
     ['Choose the town from the list.', 'Choose the town from the list.'],
-    ['That town is not on our list yet. Pick one from the list, or ask us to add it.',
+    ['That town is not on the list yet. Pick one from the list, or ask for it to be added.',
       'That town is not on the list yet. Pick one from the list, or ask for it to be added.'],
     ['That place is not part of the town chosen.', 'That place is not part of the town chosen.'],
   ])('“%s”', async (said, words) => {
@@ -252,7 +252,7 @@ describe('a refusal that names one location', () => {
   it('shows the sentence under that location only', async () => {
     const api = await apiMock()
     const { ApiError } = await import('../lib/api') as unknown as { ApiError: new (s: number, m: string) => Error }
-    api.submitChangeRequest.mockRejectedValue(new ApiError(400, 'locations.1.town: That town is not on our list yet. Pick one from the list, or ask us to add it.'))
+    api.submitChangeRequest.mockRejectedValue(new ApiError(400, 'locations.1.town: That town is not on the list yet. Pick one from the list, or ask for it to be added.'))
     await toLocations()
     pickTown(0, 'Eugene')
     fireEvent.click(screen.getByRole('button', { name: 'Add another location' }))
