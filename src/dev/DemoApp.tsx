@@ -1,5 +1,6 @@
 import { lazy, Suspense, useState } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { settleDemoClinic, settleOffices } from './demoClinic'
 import { SAMPLE_OPENING } from './sampleOpening'
 import { DemoStrip, EmbedOnlyMap, EmbedTheme, ROUTER_BASE } from './DemoFrame'
 import { AuthContext } from '../auth/authContext'
@@ -48,6 +49,17 @@ export function DemoOpening() {
   return <Search full />
 }
 
+let opened = false
+/** Once, before the first read: the sample answers the API, settled into the demo's clinic (demoClinic.ts). */
+function openDemoClinic(): void {
+  if (opened) return
+  opened = true
+  installFixtureApi()
+  // The demo has every state: the later cities' towns now, their offices after the first map draws.
+  enableMoreSample(settleOffices)
+  settleDemoClinic()
+}
+
 /**
  * The public demo (`npm run build:demo`): the sample app at real addresses.
  * `/` is the map page alone, filling the window; every other page opens in
@@ -56,9 +68,7 @@ export function DemoOpening() {
  * No fixture controls.
  */
 export function DemoApp() {
-  installFixtureApi()
-  // The demo has every state: the later cities' towns now, their offices after the first map draws.
-  enableMoreSample()
+  openDemoClinic()
   setFixtureTicketRole(fixtureProfile.role)
   const teams = setFixtureTeamRole(fixtureProfile.role)
   const profile = shellProfile({ ...fixtureProfile, teams })
