@@ -30,6 +30,15 @@ export function officeFactsQuery(filters: OfficeFilters): OfficeFilters {
   return { ...query, limit: OFFICE_FACTS_LIMIT }
 }
 
+const byId = (page: { rows: Office[] }) => new Map(page.rows.map((o) => [o.id, o]))
+
+/** The same answers for a file: the ones the page holds, else read now. */
+export async function readOfficeFacts(filters: OfficeFilters, scope = ''): Promise<Map<number, Office>> {
+  const query = officeFactsQuery(filters)
+  const held = scope ? readCached<Map<number, Office>>(`facts|${scope}|${JSON.stringify(query)}`) : undefined
+  return held ?? byId(await api.listOffices(query))
+}
+
 /**
  * Offices of the current search by id, or null until the one read lands (or
  * when there are no filters to read with, or the read fails -- the tree then
@@ -58,9 +67,9 @@ export function useOfficeFacts(filters: OfficeFilters | undefined, enabled = tru
       .then(() => api.listOffices(query, { signal: controller.signal }))
       .then((page) => {
         if (controller.signal.aborted) return
-        const byId = new Map(page.rows.map((o) => [o.id, o]))
-        if (cacheKey) writeCached(cacheKey, byId)
-        setState({ key, byId })
+        const found = byId(page)
+        if (cacheKey) writeCached(cacheKey, found)
+        setState({ key, byId: found })
       })
       .catch(() => {
         // A failed join is not an error on screen: the tree stands without it.

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
-  exportCsvText, nodeExportRow, officeExportRow,
+  exportCsvText, listExportRows, nodeExportRow, officeExportRow, treeExportRows,
 } from './exportRows'
-import type { OfficeNode } from '../../lib/directory'
+import type { DirectoryEntry, OfficeNode } from '../../lib/directory'
 import type { Office } from '../../lib/types'
 
 const office = (over: Partial<Office> = {}): Office => ({
@@ -95,5 +95,30 @@ describe('exportRows specialties', () => {
       'Office Name,Specialty,Subspecialty,Location,Region,Phone,New Patients,Ages seen,Spanish,Why listed',
     )
     expect(line).toContain('"Hematology; Oncology"')
+  })
+})
+
+describe('a search by plan', () => {
+  const plans = { names: ['Medicare', '=Plan, "Plus"'], fromList: new Set(['Medicare']) }
+  const held = office({ insurance: { Medicare: 'accepted', '=Plan, "Plus"': 'unknown' } })
+  const cells = (text: string) => text.split('\n').map((line) => [...line.matchAll(/(?:^|,)(?:"((?:[^"]|"")*)"|([^,]*))/g)].map((m) => m[1] ?? m[2]))
+
+  it('gives each picked plan a column with the row’s own words, its name kept as text', () => {
+    const [header, one, none] = cells(exportCsvText(listExportRows([held, office()], [], '', plans), plans.names))
+    expect(header.slice(6, 10)).toEqual(['New Patients', 'Medicare', '\'=Plan, ""Plus""', 'Ages seen'])
+    expect(one.slice(7, 9)).toEqual(['Accepts', 'Not sure'])
+    expect(none).toHaveLength(header.length)
+    expect(none[7]).toBe('Not yet checked')
+  })
+
+  it('adds no column when no plan is picked', () => {
+    expect(exportCsvText(listExportRows([held], [], '')).split('\n')[0])
+      .toBe('Office Name,Specialty,Subspecialty,Location,Region,Phone,New Patients,Ages seen,Spanish,Why listed')
+  })
+
+  it('reads By group’s answers beside its list, and says so where there is none', () => {
+    const entry = { kind: 'group', practice_matches: [], group: null, places: [], offices: [node(), node({ id: 12 }), node({ id: 13, context: true })] } as unknown as DirectoryEntry
+    const rows = treeExportRows([entry], '', plans, new Map([[11, held]]))
+    expect(rows.map((r) => r.plans)).toEqual([['Accepts', 'Not sure'], ['Not recorded', 'Not recorded'], []])
   })
 })
