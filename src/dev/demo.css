@@ -63,7 +63,8 @@
 }
 .demo-about p { margin: 0; }
 .demo-strip .demo-about a { justify-self: start; gap: 4px; color: var(--ds-color-accent-strong); font-weight: var(--ds-type-weight-semibold); text-decoration: none; }
-.demo-strip .demo-about a:hover { text-decoration: underline; }
+.demo-strip .demo-about a:hover, .demo-strip .demo-about .demo-inline { text-decoration: underline; }
+.demo-strip .demo-about .demo-inline { display: inline; }
 .demo-about .small { color: var(--ds-color-muted); font-size: var(--ds-type-size-12); }
 
 html.demo #root { padding-top: var(--demo-strip, 34px); }
