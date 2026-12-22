@@ -85,7 +85,6 @@ function eventLine(e: TicketEventRow): ReactNode {
     case 'category_changed':
       return <>{actor} changed the kind from {categoryLabel(e.from_value)} to {categoryLabel(e.to_value)}</>
     case 'text_removed': return <>The daily check removed {e.to_value === 'subject' ? 'the subject' : 'a reply'}</>
-    case 'migrated': return <>Carried over in the upgrade</>
     default: {
       const state = e.to_value && e.to_value in STATE_WORD ? STATE_WORD[e.to_value as TicketState] : ''
       return <>{actor} updated it{state ? `: ${state}` : ''}</>

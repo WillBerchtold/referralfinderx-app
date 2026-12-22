@@ -157,8 +157,8 @@ export interface TicketRow {
   resolved_at: string | null
   about: TicketAbout | null
   context_route: string
-  /** `new_in_team`, `new_in_triage`, `no_progress`, `no_reply`, `moved_often`
-   *  or `escalated_before_upgrade`, computed when read. */
+  /** `new_in_team`, `new_in_triage`, `no_progress`, `no_reply` or
+   *  `moved_often`, computed when read. */
   overdue_reason: string | null
 }
 

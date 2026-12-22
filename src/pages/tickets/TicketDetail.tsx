@@ -675,7 +675,7 @@ export default function TicketDetail({ ticketId, knownNumber, layout, meId, onBa
       </div>
       {/* Who raised it is the first message's header, and where it went the
           event under it (the mock-up's order); a ticket sent up keeps the
-          one line that says by whom, which a migrated one has no event for. */}
+          one line that says by whom. */}
       {t.escalated_at && (
         <div className="mt-2 text-[length:var(--fs-13)] text-[var(--ds-color-muted)]"><EscalationNote ticket={t} /></div>
       )}

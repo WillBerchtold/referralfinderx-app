@@ -97,7 +97,7 @@ describe('tickets: states', () => {
       might_be_app_problem: 'Might be an app problem',
     })
     expect(Object.keys(OVERDUE_LABEL).sort()).toEqual([
-      'escalated_before_upgrade', 'moved_often', 'new_in_team', 'new_in_triage', 'no_progress', 'no_reply',
+      'moved_often', 'new_in_team', 'new_in_triage', 'no_progress', 'no_reply',
     ])
     expect(OVERDUE_LABEL.no_reply).toBe('No reply in 5 days: resolve or chase')
     // The raiser reads their own line, not the team's instruction.

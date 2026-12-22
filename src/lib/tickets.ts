@@ -214,7 +214,6 @@ export const OVERDUE_LABEL: Record<string, string> = {
   no_progress: 'No progress in 4 working days',
   no_reply: 'No reply in 5 days: resolve or chase',
   moved_often: 'Moved 3 or more times',
-  escalated_before_upgrade: 'Sent up before the upgrade',
 }
 
 /** The same fact as the person who raised it reads it: OVERDUE_LABEL is
@@ -228,7 +227,6 @@ export const OVERDUE_LABEL_RAISER: Record<string, string> = {
   no_progress: 'No progress in 4 working days',
   no_reply: 'Waiting on your answer for over 5 days',
   moved_often: 'Moved 3 or more times',
-  escalated_before_upgrade: 'Sent up before the upgrade',
 }
 
 /** The overdue line for whoever is looking, or '' when it is not overdue. */
@@ -328,7 +326,7 @@ export function ticketNotificationText(n: AppNotification): TicketNotificationTe
     case 'ticket_assigned':
       return out('info', `${actorOf(p)} gave you ${num}`)
     case 'ticket_reply': {
-      // An older row (before the upgrade) named its author and no actor id.
+      // A row may name its author and no actor id.
       const who = p.actor_id ? actorOf(p) : (p.author_name ?? '').trim() || SOMEONE
       const team = p.actor_id && hasTeam(p) ? ` (${teamOf(p)})` : ''
       return out('info', `${who}${team} replied on ${num}`)
