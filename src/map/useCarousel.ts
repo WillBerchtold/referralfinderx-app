@@ -30,8 +30,9 @@ function step(strip: HTMLElement) {
 export function useCarousel(strip: RefObject<HTMLElement | null>, count: number, list: string) {
   const [seen, setSeen] = useState({ list, at: 0 })
   const at = seen.list === list ? seen.at : 0
-  // The browser keeps the card it had snapped to in view wherever the new order puts it.
-  useLayoutEffect(() => strip.current?.scrollTo?.({ left: 0, behavior: 'instant' }), [strip, list])
+  // The browser keeps the card it had snapped to in view wherever the new order puts it. (In braces: newer browsers
+  // return a promise from scrollTo, which React would take for the effect's cleanup.)
+  useLayoutEffect(() => { strip.current?.scrollTo?.({ left: 0, behavior: 'instant' }) }, [strip, list])
   const played = useRef(false)
   useEffect(() => {
     const el = strip.current
