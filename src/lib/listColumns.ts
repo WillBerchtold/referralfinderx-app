@@ -19,10 +19,6 @@ export const MAX_CELL = 200
 /** A tags cell holds several names. They are kept with the subspecialty in one text, the one the office editor
  *  saves, so the cap is the editor's. */
 export const MAX_TAGS_CELL = 400
-/** The columns with a longer cap of their own, as the server has them: what the office itself may hold, and everyone
- *  a doctor cell names. */
-const CELL_CAPS: ReadonlyMap<string, number> = new Map([['name', 400], ['subspecialty', 400], ['tags', MAX_TAGS_CELL],
-  ['street', 300], ['website', 500], ['doctor', 10_000]])
 export const MAX_INSURER_NAME = 120
 /** The API's request limit, less room for the rest of the body. */
 export const MAX_BODY_BYTES = 1_000_000 - 20_000
@@ -75,15 +71,20 @@ const OWN_COLUMNS: ReadonlyMap<string, Field> = new Map<string, Field>([
   ['phone', 'phone'], ['fax', 'fax'], ['website', 'website'], ['new patients', 'newPatients'], ['children', 'children'],
   ['Spanish', 'spanish'],
 ])
-/** Of those, the ones not sent as written: a ZIP saved as a number gets its zeros back, and answers are read. */
-const OWN_READ: ReadonlySet<Field> = new Set(['postal', 'newPatients', 'children', 'spanish'])
+/** Of those, the ones not sent as written, for the rows a person adds: a state by its name or "R.I." is its two
+ *  letters, a ZIP saved as a number gets its zeros back, and answers are read. */
+const OWN_READ: ReadonlySet<Field> = new Set(['state', 'postal', 'newPatients', 'children', 'spanish'])
+/** Its longer cells, as the server has them: what the office itself may hold, and everyone a doctor cell names. */
+const OWN_CELL_CAPS: ReadonlyMap<string, number> = new Map([['name', 400], ['subspecialty', 400], ['tags', MAX_TAGS_CELL],
+  ['street', 300], ['website', 500], ['doctor', 10_000]])
 
 /** Its insurance columns, one for each plan: "insurer:Example Health". */
 const OWN_PLAN = /^insurer\s*:\s*/i
 
 /** Whether a header row is that download's: every one of its columns, by name. Its cells are then sent as written;
- *  splitting a street or writing a phone number another way would change the clinic's own records. */
-function isOwnList(header: string[] | undefined): boolean {
+ *  splitting a street or writing a phone number another way would change the clinic's own records. The rules it needs
+ *  (here and on the server, which is told with `own_list`) are for this file alone. */
+export function isOwnList(header: string[] | undefined): boolean {
   const held = new Set((header ?? []).map((h) => (h ?? '').trim()))
   return [...OWN_COLUMNS.keys()].every((c) => held.has(c))
 }
@@ -372,6 +373,8 @@ export interface Column {
   /** Its heading has a negative or doubtful sense ("Ins NOT accepted", "Pediatric exclusion"): asked, with
    *  nothing chosen, until the person says what a Y (or a plan named) means. */
   doubt?: boolean
+  /** A plan's column in the clinic's own download: its heading is the plan's name, whatever words it holds. */
+  ownPlan?: boolean
 }
 
 // ── Headings and cells that say no ──────────────────────────────────────────
@@ -394,8 +397,9 @@ export function withoutNegation(header: string): string {
 }
 
 /** The plan a Y/N column answers, by its plain words, any negation taken out ("Not taking Medicaid" is Medicaid). */
-export function planOfColumn(c: { header: string; negated?: boolean; doubt?: boolean }): string {
+export function planOfColumn(c: { header: string; negated?: boolean; doubt?: boolean; ownPlan?: boolean }): string {
   const h = c.header.replace(/^insurer\s*:\s*/i, '')
+  if (c.ownPlan) return h.replace(/\s+/g, ' ').trim()
   return planHeading(c.negated || c.doubt ? withoutNegation(h) : h)
 }
 
@@ -689,8 +693,8 @@ export function readColumns(rows: string[][], headerRow: number, known?: Readonl
     // Three different values, so a column of one town repeated still shows what else it holds.
     const samples = [...new Set(cells.map((c) => c.trim()).filter(Boolean))].slice(0, 3)
     const title = h.trim() || `Column ${index + 1}`
-    const ownField = !own ? undefined
-      : OWN_PLAN.test(title) && !negatedHeading(title.replace(OWN_PLAN, '')) ? 'insurer' : OWN_COLUMNS.get(title)
+    if (own && OWN_PLAN.test(title)) return { index, header: title, samples, field: 'insurer' as Field, sure: true, ownPlan: true }
+    const ownField = own ? OWN_COLUMNS.get(title) : undefined
     if (ownField) return { index, header: title, samples, field: ownField, sure: true }
     if (h.trim() && isNotesColumn(h)) return { index, header: title, samples, field: 'skip' as Field, locked: NOTES_REASON, sure: true }
     const read = readOne(h, cells, evidence, headless || !h.trim(), groups[index] ?? '')
@@ -902,6 +906,8 @@ export interface BuiltList {
   /** Values that were not a plain answer (yes or no cells, plan cells, insurance list entries), each once per column,
    *  most offices first: left unknown unless the person answers it in the review (`decided`). */
   doubtful: Doubtful[]
+  /** This is the clinic's own download: the server is told, and reads it by the same rules. */
+  ownList: boolean
 }
 
 /** One value that was not a plain answer, in one column: the review asks it once, Yes / No / Leave unknown. */
@@ -1006,16 +1012,14 @@ export function buildList(rows: string[][], headerRow: number, columns: Column[]
   want('Spanish', has('spanish'))
   // Insurance columns by the plan they answer: a heading's plain words ("Takes Medicaid?" is Medicaid). Two
   // columns that answer one plan are sent as one, combined row by row where they agree.
-  const own = isOwnList(rows[headerRow])
-  const asWritten = new Set(chosen.filter((c) => own && OWN_COLUMNS.get(c.header) === c.field && !OWN_READ.has(c.field)))
+  const ownList = isOwnList(rows[headerRow])
+  const asWritten = new Set(chosen.filter((c) => ownList && OWN_COLUMNS.get(c.header) === c.field && !OWN_READ.has(c.field)))
   const sentName = new Map<string, string>()
-  const planOf = (name: string) => (own ? name.toLowerCase() : words(planHeading(name)))
+  const planOf = (name: string) => (ownList ? name.toLowerCase() : words(planHeading(name)))
   // A heading asked as a question is sent by its plain words ("Takes Medicaid?" is Medicaid); in the clinic's own
   // download it is the plan's name.
-  const planName = (c: Column) => {
-    const heading = c.header.replace(/\s+/g, ' ').trim().replace(/^insurer\s*:\s*/i, '')
-    return (own && !negatedHeading(heading) ? heading : planHeading(withoutNegation(heading))).slice(0, MAX_INSURER_NAME)
-  }
+  const planName = (c: Column) => (c.ownPlan ? planOfColumn(c)
+    : planHeading(withoutNegation(c.header.trim().replace(/^insurer\s*:\s*/i, '')))).slice(0, MAX_INSURER_NAME)
   const columnsOf = new Map<string, string[]>()
   const insurerNames: string[] = []
   for (const c of insurers) {
@@ -1059,7 +1063,7 @@ export function buildList(rows: string[][], headerRow: number, columns: Column[]
 
   const built: BuiltList = {
     columns: out, rows: [], fileRows: [], skipped: [], notes: [], patientRows: [], patientColumns: [],
-    hasState: false, noState: [], commonState: '', problem: null, formats: {}, doubtful: [],
+    hasState: false, noState: [], commonState: '', problem: null, formats: {}, doubtful: [], ownList,
     combined: [...columnsOf.entries()].filter(([, cols]) => cols.length > 1)
       .map(([key, cols]) => ({ plan: sentName.get(key) ?? key, columns: cols })),
   }
@@ -1250,7 +1254,7 @@ export function buildList(rows: string[][], headerRow: number, columns: Column[]
       row[at('doctor')] = `${`${first} ${last}`.replace(/\s+/g, ' ').trim()}${creds ? `, ${creds}` : ''}`
     } else if (creds && row[at('doctor')] && !row[at('doctor')].includes(creds)) row[at('doctor')] = `${row[at('doctor')]}, ${creds}`
     row.forEach((v, k) => {
-      const cap = CELL_CAPS.get(out[k]) ?? MAX_CELL
+      const cap = (ownList ? OWN_CELL_CAPS.get(out[k]) : out[k] === 'tags' ? MAX_TAGS_CELL : undefined) ?? MAX_CELL
       if (v.length > cap) skip = `A cell is longer than ${cap.toLocaleString('en-US')} characters.`
     })
     if (row.some(looksLikePatientInformation)) built.patientRows.push(fileRow)
@@ -1302,24 +1306,32 @@ export function filesNeeded({ columns, rows }: Pick<BuiltList, 'columns' | 'rows
 
 // ── The CSV files ───────────────────────────────────────────────────────────
 
-/** The start of a cell a spreadsheet would read as a formula: = + - @, a tab or a return, after any blanks (which do
- *  not stop it) and any apostrophes. The server's download guards the same cells (app/list_export.py). */
-const FORMULA = /^'*[\s\u200b]*[=+\-@\t\r\uff1d\uff0b\uff0d\uff20]/
+const quoted = (v: string) => (/[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v)
 
-/** A cell as CSV: quoted when needed, and a cell a spreadsheet would read as a formula starts with ' so it stays
- *  text. One that already starts with ' gets one more, so `plainCell` gives back exactly what was written. */
+/** A cell as CSV: quoted when needed, and a cell a spreadsheet would read as a formula (after any spaces) starts
+ *  with ' so it stays text. */
 export function csvCell(value: string): string {
-  const v = FORMULA.test(value) ? `'${value}` : value
-  return /[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v
+  // Spaces (or other blank characters) before the sign do not stop a spreadsheet reading a formula.
+  return quoted(/^[\s\u00a0\u2000-\u200b\u3000\ufeff]*[=+\-@\t\r\uff1d\uff0b\uff0d\uff20]/.test(value) ? `'${value}` : value)
 }
 
-/** A cell read back: the ' that `csvCell` or the server's download put before a formula sign comes off. */
+/** The start of a cell the clinic's own download guards with a ' (app/list_export.py on the server): a formula's
+ *  start, after any blanks and any apostrophes the cell already has. */
+const GUARDED = /^'*[\s\u200b]*[=+\-@\t\r\uff1d\uff0b\uff0d\uff20]/
+
+/** A cell of that download as CSV. One that already starts with ' gets one more, so `plainCell` gives back exactly
+ *  what was written. */
+export function ownCsvCell(value: string): string {
+  return quoted(GUARDED.test(value) ? `'${value}` : value)
+}
+
+/** A cell of that download read back: the ' put before a formula sign comes off. */
 export function plainCell(text: string): string {
-  return text.startsWith("'") && FORMULA.test(text) ? text.slice(1) : text
+  return text.startsWith("'") && GUARDED.test(text) ? text.slice(1) : text
 }
 
-export function toCsv(rows: string[][]): string {
-  return `﻿${rows.map((r) => r.map(csvCell).join(',')).join('\r\n')}\r\n`
+export function toCsv(rows: string[][], cell = csvCell): string {
+  return `﻿${rows.map((r) => r.map(cell).join(',')).join('\r\n')}\r\n`
 }
 
 /**
@@ -1337,7 +1349,7 @@ export function leftOutCsv(rows: string[][], columns: Column[], leftOut: Note[],
     const r = rows[rowNumbers ? index.get(row) ?? -1 : row - 1] ?? []
     out.push([label(row), byRow.get(row)!.join(' '), ...kept.map((c) => r[c.index] ?? '')])
   }
-  return toCsv(out)
+  return toCsv(out, isOwnList(out[0]) ? ownCsvCell : csvCell)
 }
 
 /** The sample spreadsheet: invented offices, 555 numbers, laid out the way clinics keep theirs. */

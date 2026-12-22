@@ -12,10 +12,11 @@
  *   (XFD1048576) or one very wide line never builds a grid of empty cells (`MAX_SHEET_ROWS`, `MAX_SHEET_COLUMNS`).
  * - `.csv` (or tab-separated text): UTF-8, UTF-16 with its byte-order mark, else Windows-1252; comma, semicolon or
  *   tab, whichever the first lines use; quoted cells with line breaks and doubled quotes.
- * - The ' a download puts before a cell that starts like a formula ("'+1 401...") comes off (`plainCell`).
+ * - In the clinic's own download, known by its header row, the ' before a cell that starts like a formula
+ *   ("'+1 401...") comes off (`plainCell`), and that header settles the separator.
  * - An old `.xls`, a password-protected file, or a damaged one gets one plain sentence saying what to do.
  */
-import { plainCell } from './listColumns'
+import { isOwnList, plainCell } from './listColumns'
 
 export interface Sheet {
   name: string
@@ -79,8 +80,17 @@ export function decodeText(bytes: Uint8Array): string {
   }
 }
 
-/** The separator the first lines use most, outside quotes: comma, semicolon or tab. */
+const SEPARATORS = [',', ';', '\t']
+/** The first rows, among which a header row is looked for; and the text that is sure to hold the download's. */
+const TOP_ROWS = 20
+const HEADER_TEXT = 60_000
+
+/** The separator the first lines use most, outside quotes: comma, semicolon or tab. The clinic's own download is
+ *  known by its header row: its doctors are joined with ";", which can outnumber its commas. */
 export function guessSeparator(text: string): string {
+  const top = text.slice(0, HEADER_TEXT)
+  const own = SEPARATORS.find((s) => readCsv(top, s).slice(0, TOP_ROWS).some(isOwnList))
+  if (own) return own
   const head = text.slice(0, 20_000)
   const counts: Record<string, number> = { ',': 0, ';': 0, '\t': 0 }
   let quoted = false
@@ -176,11 +186,12 @@ function compact(cells: Cells): { rows: string[][]; rowNumbers: number[]; filled
     }
   }
   const order = [...columns].sort((a, b) => a - b)
+  const own = used.slice(0, TOP_ROWS).some((r) => isOwnList([...cells.get(r)!.values()]))
   let filled = 0
   const rows = used.map((r) => {
     const row = cells.get(r)!
     filled += row.size
-    return order.map((c) => row.get(c) ?? '')
+    return order.map((c) => (own ? plainCell(row.get(c) ?? '') : row.get(c) ?? ''))
   })
   return { rows, rowNumbers: used.map((r) => r + 1), filled }
 }
@@ -196,7 +207,7 @@ function put(cells: Cells, r: number, c: number, text: string) {
     if (cells.columns.size >= MAX_SHEET_COLUMNS) throw new SpreadsheetError(TOO_WIDE)
     cells.columns.add(c)
   }
-  row.set(c, plainCell(text))
+  row.set(c, text)
 }
 
 export function csvWorkbook(bytes: Uint8Array, name = 'Sheet'): Workbook {

@@ -750,6 +750,8 @@ export const api = {
   exportList: async () => {
     const headers = await authHeaders()
     const res = await fetch(`${API_URL}/list-export`, { method: 'POST', headers })
+    // A server from before this download has no such page.
+    if (res.status === 404) throw new ApiError(404, 'Your clinic’s ReferralFinderX server needs an update before it can send the list.')
     if (!res.ok) throw new ApiError(res.status, 'Could not download the list. Try again in a minute.')
     return res.blob()
   },

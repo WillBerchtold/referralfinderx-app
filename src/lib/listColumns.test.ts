@@ -109,10 +109,10 @@ describe('patient information, long cells, too many rows', () => {
     }
   })
 
-  it('a cell over its length leaves its row out, with its reason; over 5,000 rows is refused plainly', () => {
-    const rows = plain(`${header}\n${'x'.repeat(401)},Providence,RI,,\nOk Example,Providence,RI,,\n`)
+  it('a cell over 200 characters leaves its row out, with its reason; over 5,000 rows is refused plainly', () => {
+    const rows = plain(`${header}\n${'x'.repeat(201)},Providence,RI,,\nOk Example,Providence,RI,,\n`)
     const list = buildList(rows, 0, readColumns(rows, 0))
-    expect(list.skipped).toEqual([{ row: 2, reason: 'A cell is longer than 400 characters.' }])
+    expect(list.skipped).toEqual([{ row: 2, reason: 'A cell is longer than 200 characters.' }])
     expect(list.fileRows).toEqual([3])
     const many = [['Name', 'Town'], ...Array.from({ length: MAX_ROWS + 1 }, (_, i) => [`Example ${i}`, 'Providence'])]
     expect(buildList(many, 0, readColumns(many, 0)).problem).toMatch(/^This spreadsheet has 5,001 rows\. Up to 5,000/)

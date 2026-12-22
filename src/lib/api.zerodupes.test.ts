@@ -147,6 +147,11 @@ describe('the list download is a POST', () => {
     mockFetchOnce({ detail: 'Forbidden' }, 403)
     await expect(api.exportList()).rejects.toMatchObject({ status: 403, message: 'Could not download the list. Try again in a minute.' })
   })
+
+  it('an older server, which has no such page, is said to need an update', async () => {
+    mockFetchOnce({ detail: 'Not Found' }, 404)
+    await expect(api.exportList()).rejects.toMatchObject({ status: 404, message: 'Your clinic’s ReferralFinderX server needs an update before it can send the list.' })
+  })
 })
 
 // The API refuses text

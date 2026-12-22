@@ -579,9 +579,16 @@ describe('downloading the clinic’s whole list', () => {
     await screen.findByRole('button', { name: 'Choose a spreadsheet' })
   }
 
-  it('one button saves the file the server sends', async () => {
+  it('says what the file leaves out', async () => {
+    await open(3)
+    expect(screen.getByText(/^Not in the file: notes, wait times, ages seen, .*closed offices, hidden plans, your own columns and check dates\. This is not a backup\.$/)).toBeInTheDocument()
+  })
+
+  it('one button saves the file the server sends, keeps its width meanwhile, and says the file was saved', async () => {
     const file = new Blob(['name\r\n'], { type: 'text/csv' })
-    h.exportList.mockResolvedValue(file)
+    let send: (b: Blob) => void = () => {}
+    h.exportList.mockReturnValue(new Promise<Blob>((resolve) => { send = resolve }))
+    const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(212)
     const names: string[] = []
     const made = vi.fn(() => 'blob:list')
     const freed = vi.fn()
@@ -591,15 +598,37 @@ describe('downloading the clinic’s whole list', () => {
     Object.assign(URL, { createObjectURL: made, revokeObjectURL: freed })
     try {
       await open(1204)
-      fireEvent.click(screen.getByRole('button', { name: 'Download your list' }))
-      await waitFor(() => expect(names).toEqual(['referralfinderx-offices.csv']))
+      const button = screen.getByRole('button', { name: 'Download your list' })
+      fireEvent.click(button)
+      expect(button).toHaveTextContent('Downloading')
+      expect(button).toBeDisabled()
+      expect(button).toHaveStyle({ minWidth: '212px' })
+      expect(screen.queryByText(/^Saved as/)).toBeNull()
+      send(file)
+      expect(await screen.findByRole('status')).toHaveTextContent('Saved as referralfinderx-offices.csv.')
+      expect(names).toEqual(['referralfinderx-offices.csv'])
+      expect(button).toHaveTextContent('Download your list')
       expect(h.exportList).toHaveBeenCalledTimes(1)
       expect(made).toHaveBeenCalledWith(file)
       expect(screen.queryByText('The list was not downloaded')).toBeNull()
     } finally {
       Object.assign(URL, { createObjectURL, revokeObjectURL })
       click.mockRestore()
+      width.mockRestore()
     }
+  })
+
+  it('loaded again, the file is sent as the clinic’s own, each plan by its whole name and no line asked', async () => {
+    h.listInsurancePlans.mockResolvedValue([{ id: 7, name: 'Harbor A' }, { id: 8, name: 'Harbor A+' }])
+    await open(3)
+    const own = readFileSync(resolve(__dirname, '../../test/sheets/own-list.csv'), 'utf8')
+      .replace('insurer:Harbor Example Plan', 'insurer:Harbor A+').replace('insurer:Non-Medicaid', 'insurer:Harbor A')
+    fireEvent.change(document.querySelector('input[type=file]')!, { target: { files: [new File([own], 'own.csv')] } })
+    await review()
+    const body = h.previewList.mock.calls[0][0] as ListLoadBody
+    expect(body.own_list).toBe(true)
+    expect(body.plans?.filter((p) => p.plan_id)).toEqual([{ column: 'Harbor A+', plan_id: 8 }, { column: 'Harbor A', plan_id: 7 }])
+    expect(body.columns).toContain('insurer:Takes Medicaid?')
   })
 
   it('says so when it fails, and the button works again', async () => {

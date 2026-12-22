@@ -1710,6 +1710,8 @@ export interface ListLoadBody {
   /** The person's answers in the review: "keep", or one of a value's suggestions, with the entry's own `ref`. One
    *  covers every row. */
   answers?: { kind: ListLoadName['kind']; typed: string; ref?: string; state?: string; choice: string }[]
+  /** The rows are the clinic's own download, whose cells and plan names are read as they stand. */
+  own_list?: true
 }
 
 /** One typed value of the spreadsheet as the review lists it: what it becomes, and on how many offices. */
