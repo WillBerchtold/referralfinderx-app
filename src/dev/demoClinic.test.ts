@@ -2,9 +2,10 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { fixtureApi, ticketsFixtureApi } from './fixtureApi'
 import {
   FIXTURE_TEAMS, FIXTURE_TEAM_MEMBERS, changeRequests, enableMoreSample, fixtureLogs, fixtureTicketNotifications,
-  fixtureTickets, fixtureUsers, historyEvents, loadMoreSample, offices, savedFilters,
+  fixtureTickets, fixtureUsers, historyEvents, loadMoreSample, offices, savedFilters, setFixtureTeamRole,
 } from './fixtureData'
 import { movedTime, settleDemoClinic, settleOffices } from './demoClinic'
+import { ticketNotificationText } from '../lib/tickets'
 
 // The public demo's clinic (demoClinic.ts), as a visitor meets it on the day they visit.
 
@@ -83,6 +84,15 @@ describe('the demo clinic', () => {
     for (const n of fixtureTicketNotifications) {
       if (typeof n.payload.ticket_id === 'string') await expect(ticketsFixtureApi.get(n.payload.ticket_id)).resolves.toBeTruthy()
     }
+  })
+
+  it('lists the bell newest first, with an access row that fits a Master', async () => {
+    setFixtureTeamRole('owner')
+    const bell = await ticketsFixtureApi.bell()
+    const days = bell.map((n) => n.created_at)
+    expect(days).toEqual([...days].sort().reverse())
+    const access = bell.find((n) => n.type === 'team_access_changed')!
+    expect(ticketNotificationText(access)?.sentence).toMatch(/^You were taken off .+\. You work as Master\.$/)
   })
 
   it('has a lead on every team, everyone on a team, and one person to a name', () => {

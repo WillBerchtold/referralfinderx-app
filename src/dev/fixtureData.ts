@@ -273,7 +273,7 @@ const BULK_SURNAMES = [
   'Whitfield', 'Alcantara', 'Beaumont', 'Kowalski', 'Delgado', 'Farrow', 'Okafor', 'Lindqvist',
   'Marchetti', 'Osei', 'Pruitt', 'Quintero', 'Rasheed', 'Sorensen', 'Tavares', 'Ubaldi', 'Vance',
   'Winslow', 'Yamamoto', 'Zielinski', 'Abernathy', 'Brennan', 'Castellano', 'Doyle', 'Ekwueme',
-  'Faulkner', 'Gagnon', 'Harrington', 'Ibarra', 'Joseph', 'Kessler', 'Lachance', 'Monteiro',
+  'Faulkner', 'Gagnon', 'Harrington', 'Ibarra', 'Joseph', 'Kimura', 'Lachance', 'Monteiro',
   'Nakamura', 'Ortega', 'Paquette', 'Reyes', 'Stavros', 'Tomlinson', 'Underhill', 'Vasquez',
 ]
 const BULK_BOOKING_DELAYS = ['Same week', '1-2 weeks', '2-4 weeks', '1-2 months', '3+ months']
@@ -476,9 +476,8 @@ export const kestrowBreastHealth = makeOffice({
   booking_delay: '1 week', insurance: 'AAAAAAA', verify: 'engine', website: 'https://kestrowregionalhealth.example/breast-health',
 })
 
-// Figmoor Acupuncture Wellness -- the harvest_apply history event below
-// describes exactly this run, so phone/fax/website here match its `after`
-// values: the harvest already landed, this is the directory today.
+// Figmoor Acupuncture Wellness: its phone, fax and website match the `after`
+// values of the history event below, which filled them in.
 export const figmoorAcupunctureWellness = makeOffice({
   provider_name: 'Figmoor Acupuncture Wellness', specialty: 'Acupuncture', subspecialty: 'Pain Management',
   town: 'Caledonia', phone: '(262) 555-0103', fax: '(920) 555-0104', new_patients: 'accepted', pedi: 'unknown', spanish: 'unknown',
@@ -1953,8 +1952,8 @@ export const FIXTURE_TEAMS: Team[] = [
     id: 'fx-all-staff', name: 'All staff', kind: 'all_staff', takes_tickets: true, ceiling: 'steward',
     members: FX_ALL_STAFF_MEMBERS, acting_counts: { Lite: 1 }, has_lead: false, open_tickets: 0,
     // No ticket kind routes here: Questions go to Referrals (below), so the
-    // Needs attention list on the dashboard and Teams shows the notes' three
-    // prompts, not a fourth "All staff still receives Questions".
+    // Needs attention list on the dashboard and Teams shows three prompts,
+    // not a fourth "All staff still receives Questions".
     receives: [],
   },
   {
@@ -2041,6 +2040,18 @@ export function setFixtureTeamRole(role: Role): MyTeam[] {
     for (const m of members) if (m.team_role) counts[m.team_role] = (counts[m.team_role] ?? 0) + 1
     team.acting_counts = counts
     team.has_lead = members.some((m) => m.is_lead)
+  }
+  // The bell's access row fits the person: a Master is on no team, so theirs
+  // says they were taken off one; anyone else's says a team's level changed.
+  const access = fixtureTicketNotifications.find((n) => n.type === 'team_access_changed')
+  const team = FIXTURE_TEAMS.find((t) => t.id === (role === 'owner' ? 'fx-scheduling' : 'fx-site-a'))
+  if (access && team) {
+    access.payload = {
+      ...access.payload, team_id: team.id, team_name: team.name,
+      ...(role === 'owner'
+        ? { reason: 'removed', previous: 'owner', current: 'owner' }
+        : { reason: 'ceiling', previous: 'staff', current: 'lite' }),
+    }
   }
   return out
 }
@@ -2225,22 +2236,24 @@ export const fixtureTickets: TicketFull[] = [
 ]
 
 /** The bell's fixture rows: a reply, a folded pair of new tickets, and a
- *  team access change, in the API's own sentences. */
+ *  team access change (`setFixtureTeamRole` fits it to who is signed in), in
+ *  the API's own sentences. The bell lists them by id, so the newest has the
+ *  highest. */
 export const fixtureTicketNotifications: AppNotification[] = [
   {
-    id: 9001, type: 'ticket_reply', created_at: '2026-09-25T09:00:00Z', dismissed_at: null,
+    id: 9004, type: 'ticket_reply', created_at: '2026-09-25T09:00:00Z', dismissed_at: null,
     payload: { ticket_id: 'fx-ticket-45', number: 45, team_id: 'fx-referrals', team_name: 'Referrals', actor_id: 'fx-priya', actor_name: 'Priya Ashdown' },
   },
   {
-    id: 9002, type: 'ticket_new', created_at: '2026-09-25T08:30:00Z', dismissed_at: null,
-    payload: { ticket_id: 'fx-ticket-42', number: 42, category: 'data_problem', team_id: 'fx-referrals', team_name: 'Referrals', actor_id: 'fx-rosa', actor_name: 'Rosa Kestrin' },
-  },
-  {
-    id: 9003, type: 'ticket_new', created_at: '2026-09-25T08:20:00Z', dismissed_at: null,
+    id: 9003, type: 'ticket_new', created_at: '2026-09-25T08:30:00Z', dismissed_at: null,
     payload: { ticket_id: 'fx-ticket-43', number: 43, category: 'data_problem', team_id: 'fx-referrals', team_name: 'Referrals', actor_id: 'fx-rosa', actor_name: 'Rosa Kestrin' },
   },
   {
-    id: 9004, type: 'team_access_changed', created_at: '2026-09-24T12:00:00Z', dismissed_at: '2026-09-24T12:05:00Z',
+    id: 9002, type: 'ticket_new', created_at: '2026-09-25T08:20:00Z', dismissed_at: null,
+    payload: { ticket_id: 'fx-ticket-42', number: 42, category: 'data_problem', team_id: 'fx-referrals', team_name: 'Referrals', actor_id: 'fx-rosa', actor_name: 'Rosa Kestrin' },
+  },
+  {
+    id: 9001, type: 'team_access_changed', created_at: '2026-09-24T12:00:00Z', dismissed_at: '2026-09-24T12:05:00Z',
     payload: { team_id: 'fx-site-a', team_name: 'Site A front desk', reason: 'ceiling', previous: 'staff', current: 'lite', actor_id: 'fx-maureen', actor_name: 'Maureen Holloway' },
   },
 ]

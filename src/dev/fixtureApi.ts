@@ -78,8 +78,8 @@ if (!offices.some((o) => o.id === TREE_ROW_IDS.sheboygan)) {
   offices.push(
     treeRow({ id: TREE_ROW_IDS.sheboygan, provider_name: 'Briarcombe Health Cardiovascular Institute', location: 'Sheboygan', region: 'Sheboygan', phone: '1-855-555-0187', fax: '262-555-0191', new_patients: 'unknown', group_name: 'Briarcombe Health', practice_name: 'Cardiovascular Institute' }),
     treeRow({ id: TREE_ROW_IDS.eastWaukesha, provider_name: 'Briarcombe Health Cardiovascular Institute', location: 'Menomonee Falls', region: 'Waukesha', phone: '1-855-555-0187', fax: '262-555-0192', new_patients: 'unknown', group_name: 'Briarcombe Health', practice_name: 'Cardiovascular Institute' }),
-    treeRow({ id: TREE_ROW_IDS.hearthlow, provider_name: 'Hearthlow Clinic', location: 'Sampleton', phone: '262-555-0140', fax: '', new_patients: 'accepted', group_name: 'Hearthlow Health', practice_name: 'Hearthlow Clinic' }),
-    treeRow({ id: TREE_ROW_IDS.hearthlowNorth, provider_name: 'Hearthlow Clinic North', location: 'Sampleton', phone: '262-555-0141', fax: '', new_patients: 'declined', group_name: 'Hearthlow Health', practice_name: null }),
+    treeRow({ id: TREE_ROW_IDS.hearthlow, provider_name: 'Hearthlow Clinic', location: 'Oconomowoc', region: 'Waukesha', phone: '262-555-0140', fax: '', new_patients: 'accepted', group_name: 'Hearthlow Health', practice_name: 'Hearthlow Clinic' }),
+    treeRow({ id: TREE_ROW_IDS.hearthlowNorth, provider_name: 'Hearthlow Clinic North', location: 'Oconomowoc', region: 'Waukesha', phone: '262-555-0141', fax: '', new_patients: 'declined', group_name: 'Hearthlow Health', practice_name: null }),
   )
 }
 
@@ -679,7 +679,7 @@ export const FIXTURE_POINTS_CAP = 1000
 
 // ─── Activity log details (Master Settings > Logs) ──────────────────────────
 //
-// fixtureData.ts's log rows carry a empty details for
+// fixtureData.ts's log rows carry empty details for
 // every event but the daily check. The Logs tab's Details column is judged on
 // its words, so each row gets details that match its event -- an office by
 // name, a ticket by number, a level change -- picked from the fixture's own
