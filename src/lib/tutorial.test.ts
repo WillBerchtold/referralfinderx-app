@@ -110,23 +110,13 @@ describe('tour chapters by access level', () => {
   })
 })
 
-/**
- * User-guide entries with no screen feature of their own to point at, and
- * why.
- */
+/** Guides with no screen feature of their own to point at, and why. */
 const GUIDE_NOT_ON_SCREEN: Record<string, string> = {
-  'ap-d': 'Limits appear at the moment you meet them; the tour names the ones people meet (100 rows per export, 10 saved searches, 50 offices at once).',
-  'ap-e': 'A glossary of words, not a screen.',
-  'ap-f': 'Trainers’ sign-off sheets; the tour itself is the hands-on version.',
-  'ap-g': 'The list of the guide’s own pictures.',
-  // A job aid of easily-confused names with no
-  // screen of its own — the tour already points at the pickers where those
-  // names are chosen, and at the notes the prompts send people to.
   'names-look-alike': 'A page of names that look alike, not a screen.',
 }
 
-describe('tour coverage of the user guide', () => {
-  type Entry = { id: string; kind: string; minLevel: string }
+describe('tour coverage of the guides', () => {
+  type Entry = { id: string; minLevel: string }
   const entries = (manifest as { entries: Entry[] }).entries
   const covered = new Set(CHAPTERS.flatMap((c) => c.guide))
 
@@ -138,15 +128,15 @@ describe('tour coverage of the user guide', () => {
   it('represents every guide entry, or says why it has no screen', () => {
     const missing = entries.filter((e) => !covered.has(e.id) && !(e.id in GUIDE_NOT_ON_SCREEN)).map((e) => e.id)
     expect(missing).toEqual([])
-    // 78 entries: 73 on screen, 5 with a reason.
-    expect([entries.length, covered.size, Object.keys(GUIDE_NOT_ON_SCREEN).length]).toEqual([78, 73, 5])
+    // 45 guides: 44 on screen, 1 with a reason.
+    expect([entries.length, covered.size, Object.keys(GUIDE_NOT_ON_SCREEN).length]).toEqual([45, 44, 1])
     expect(entries.length).toBe(covered.size + Object.keys(GUIDE_NOT_ON_SCREEN).length)
   })
 
-  it('covers each job aid and reference entry at the level the guide gives it', () => {
+  it('covers each guide at the level it is for', () => {
     const roleFor: Record<string, Role> = { lite: 'lite', basic: 'staff', advanced: 'steward', master: 'owner' }
     for (const e of entries) {
-      if (e.kind === 'chapter' || e.id in GUIDE_NOT_ON_SCREEN) continue
+      if (e.id in GUIDE_NOT_ON_SCREEN) continue
       const seen = chaptersFor(person(roleFor[e.minLevel])).some((c) => c.guide.includes(e.id))
       expect(seen, `${e.id} at ${e.minLevel}`).toBe(true)
     }

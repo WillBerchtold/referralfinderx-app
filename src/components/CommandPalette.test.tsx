@@ -11,7 +11,7 @@ import type { Session } from '@supabase/supabase-js'
 import { AuthContext, type AuthState } from '../auth/authContext'
 import type { CurrentUser, Role } from '../lib/types'
 
-/* The palette's GUIDES rows come from the docs bundle: the small fixed one,
+/* The palette's GUIDES rows come from the guides: the small fixed set,
    so the level rules are tested on known aids (src/test/docsFixture.ts). */
 vi.mock('../lib/docsBundle/manifest.json', async () => ({ default: (await import('../test/docsFixture')).FIXTURE_MANIFEST }))
 vi.mock('../lib/docsBundle/bodies.json', async () => ({ default: (await import('../test/docsFixture')).FIXTURE_BODIES }))
@@ -189,8 +189,8 @@ describe('CommandPalette', () => {
 /**
  * "Go to Guides" is a
  * destination like any other (it is in NAV); for a typed query the group
- * lists the matching job aids on the viewer's own shelf -- never a chapter,
- * never an aid above the level, never a Master aid below Master -- and
+ * lists the matching job aids on the viewer's own shelf -- never one
+ * above the level, never a Master guide below Master -- and
  * only where the shell offers Guides at all.
  */
 const GUIDES_DESTINATION: NavEntry = { to: '/docs', icon: 'help', label: 'Guides' }
@@ -231,18 +231,6 @@ describe('CommandPalette GUIDES (open-guides)', () => {
     expect(row).toHaveTextContent('Job aid')
     fireEvent.click(row)
     expect(screen.getByText('at /docs/searching')).toBeInTheDocument()
-  })
-
-  it('never offers a chapter, a reference entry or an aid still being rewritten', () => {
-    renderAs('owner')
-    type('sav')
-    // ch-7 "Saved filters" is a chapter: not offered; the aid is.
-    expect(screen.queryByRole('option', { name: /^Saved filters/ })).toBeNull()
-    expect(screen.getByRole('option', { name: /Saving the searches you repeat/ })).toBeInTheDocument()
-    type('rewritten')
-    expect(screen.queryByRole('option', { name: /An aid still being rewritten/ })).toBeNull()
-    type('words')
-    expect(screen.queryByRole('option', { name: /Words the directory uses/ })).toBeNull()
   })
 
   it('never offers an aid above the level, and a Master aid to Master only', () => {

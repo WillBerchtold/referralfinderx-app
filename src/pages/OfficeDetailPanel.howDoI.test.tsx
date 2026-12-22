@@ -23,15 +23,13 @@ const h = vi.hoisted(() => ({
   specialties: [] as unknown[],
   manifest: {
     bundleVersion: 1,
-    edition: 'fixture',
-    whatsNew: { lines: [], link: null },
     entries: [
-      { id: 'reading-a-record', kind: 'jobaid', title: 'Reading an office record', answers: '', minLevel: 'lite', updated: false, checked: true, to: '/docs/reading-a-record' },
-      { id: 'is-this-current', kind: 'jobaid', title: 'Checking whether a record is current', answers: '', minLevel: 'lite', updated: false, checked: true, to: '/docs/is-this-current' },
-      { id: 'report-a-problem', kind: 'jobaid', title: 'Reporting a problem with an office', answers: '', minLevel: 'lite', updated: false, checked: true, to: '/docs/report-a-problem' },
-      { id: 'proposals', kind: 'jobaid', title: 'How your changes reach the directory', answers: '', minLevel: 'basic', updated: false, checked: true, to: '/docs/proposals' },
-      { id: 'marking-verified', kind: 'jobaid', title: 'Marking a record verified', answers: '', minLevel: 'basic', updated: false, checked: true, to: '/docs/marking-verified' },
-      { id: 'group-suggest', kind: 'jobaid', title: 'Changing every office in a group', answers: '', minLevel: 'basic', updated: false, checked: true, to: '/docs/group-suggest' },
+      { id: 'reading-a-record', title: 'Reading an office record', answers: '', minLevel: 'lite', to: '/docs/reading-a-record' },
+      { id: 'is-this-current', title: 'Checking whether a record is current', answers: '', minLevel: 'lite', to: '/docs/is-this-current' },
+      { id: 'report-a-problem', title: 'Reporting a problem with an office', answers: '', minLevel: 'lite', to: '/docs/report-a-problem' },
+      { id: 'proposals', title: 'How your changes reach the directory', answers: '', minLevel: 'basic', to: '/docs/proposals' },
+      { id: 'marking-verified', title: 'Marking a record verified', answers: '', minLevel: 'basic', to: '/docs/marking-verified' },
+      { id: 'group-suggest', title: 'Changing every office in a group', answers: '', minLevel: 'basic', to: '/docs/group-suggest' },
     ],
   },
 }))

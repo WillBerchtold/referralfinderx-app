@@ -467,7 +467,7 @@ export const CHAPTERS: TourChapter[] = [
   {
     id: 'start',
     title: 'Getting around',
-    guide: ['signing-in', 'clinic-sign-in', 'ch-1', 'ch-2', 'ch-3', 'ap-c', 'go-to-a-page'],
+    guide: ['signing-in', 'clinic-sign-in', 'go-to-a-page'],
     steps: [
       {
         key: 'welcome',
@@ -498,7 +498,7 @@ export const CHAPTERS: TourChapter[] = [
   {
     id: 'search',
     title: 'Searching',
-    guide: ['searching', 'using-the-map', 'ch-4', 'filter-reference', 'ap-a', 'no-results', 'ch-26', 'find-a-doctor'],
+    guide: ['searching', 'using-the-map', 'filter-reference', 'no-results', 'find-a-doctor'],
     steps: [
       {
         key: 'open-specialty',
@@ -542,7 +542,7 @@ export const CHAPTERS: TourChapter[] = [
     title: 'Reading a record',
     // The picker Searching opened (a sheet on a phone) closes first.
     closeFirst: true,
-    guide: ['reading-a-record', 'ch-5', 'is-this-current', 'ap-b', 'report-a-problem'],
+    guide: ['reading-a-record', 'is-this-current', 'report-a-problem'],
     steps: [
       openRecordStep('open-record'),
       {
@@ -571,7 +571,7 @@ export const CHAPTERS: TourChapter[] = [
     title: 'Groups and practices',
     // The record Reading a record left open closes first.
     closeFirst: true,
-    guide: ['ch-4', 'results-by-group', 'directory-records'],
+    guide: ['results-by-group', 'directory-records'],
     steps: [
       // An account already on By group, with groups on screen, skips this
       // unseen (done on arrival). This step is where the two views are
@@ -612,7 +612,7 @@ export const CHAPTERS: TourChapter[] = [
   {
     id: 'results',
     title: 'Columns and export',
-    guide: ['column-picker', 'exporting', 'ch-6'],
+    guide: ['column-picker', 'exporting'],
     steps: [
       // Sort and Columns live in Every office; Groups and practices left the
       // results in By group, so this switches first.
@@ -647,7 +647,7 @@ export const CHAPTERS: TourChapter[] = [
   {
     id: 'saved',
     title: 'Saved searches',
-    guide: ['saved-filters', 'ch-7'],
+    guide: ['saved-filters'],
     steps: [
       {
         key: 'save-search',
@@ -672,7 +672,7 @@ export const CHAPTERS: TourChapter[] = [
     id: 'help',
     title: 'Help and tickets',
     closeFirst: true,
-    guide: ['filing-a-ticket', 'ch-9', 'ch-10', 'messages', 'ch-24', 'ch-25', 'notifications', 'working-tickets'],
+    guide: ['filing-a-ticket', 'messages', 'notifications', 'working-tickets'],
     steps: [
       {
         key: 'ask-or-report',
@@ -723,7 +723,7 @@ export const CHAPTERS: TourChapter[] = [
     id: 'settings',
     title: 'Settings',
     closeFirst: true,
-    guide: ['settings', 'ch-8', 'security-overview', 'ch-27', 'my-teams'],
+    guide: ['settings', 'security-overview', 'my-teams'],
     steps: [
       {
         key: 'open-settings',
@@ -762,7 +762,7 @@ export const CHAPTERS: TourChapter[] = [
     id: 'maintain',
     title: 'Keeping records right',
     min: 'staff',
-    guide: ['ch-11', 'proposals', 'marking-verified', 'ch-13', 'proposing-a-correction', 'ch-14', 'personal-notes', 'ch-12', 'closing-an-office', 'ch-17'],
+    guide: ['proposals', 'marking-verified', 'proposing-a-correction', 'personal-notes', 'closing-an-office'],
     steps: [
       {
         ...openRecordStep('open-record-again'),
@@ -806,7 +806,7 @@ export const CHAPTERS: TourChapter[] = [
     title: 'Adding offices and many at once',
     closeFirst: true,
     min: 'staff',
-    guide: ['adding-an-office', 'ch-15', 'multi-site-practices', 'ch-16', 'group-suggest'],
+    guide: ['adding-an-office', 'multi-site-practices', 'group-suggest'],
     steps: [
       sampleStep(
         'add', 'add-office', 'Add an office',
@@ -848,7 +848,7 @@ export const CHAPTERS: TourChapter[] = [
     title: 'Reviewing updates',
     closeFirst: true,
     min: 'steward',
-    guide: ['stewardship', 'ch-18', 'reviewing-requests', 'ch-19', 'reviewing-closures', 'ch-22'],
+    guide: ['stewardship', 'reviewing-requests', 'reviewing-closures'],
     steps: [
       {
         key: 'requests',
@@ -889,7 +889,7 @@ export const CHAPTERS: TourChapter[] = [
     title: 'Advanced settings',
     closeFirst: true,
     min: 'steward',
-    guide: ['ch-20', 'specialty-catalog', 'insurance-and-columns', 'locations-and-quality', 'history-and-undo', 'reviewing-closures'],
+    guide: ['specialty-catalog', 'insurance-and-columns', 'locations-and-quality', 'history-and-undo', 'reviewing-closures'],
     steps: [
       {
         key: 'lists-quality',
@@ -928,7 +928,7 @@ export const CHAPTERS: TourChapter[] = [
     title: 'Directory history',
     closeFirst: true,
     min: 'steward',
-    guide: ['directory-history', 'ch-23'],
+    guide: ['directory-history'],
     steps: [
       {
         key: 'history-open',
@@ -990,7 +990,7 @@ export const CHAPTERS: TourChapter[] = [
     title: 'Master settings',
     closeFirst: true,
     min: 'owner',
-    guide: ['security-overview', 'ch-27', 'master-people', 'master-teams', 'master-records-and-checks', 'loading-a-spreadsheet'],
+    guide: ['security-overview', 'master-people', 'master-teams', 'master-records-and-checks', 'loading-a-spreadsheet'],
     steps: [
       {
         key: 'master-logs',

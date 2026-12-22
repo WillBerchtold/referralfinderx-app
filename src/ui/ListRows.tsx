@@ -48,17 +48,6 @@ export interface ListRowsProps<T> {
   isExpanded?: (row: T) => boolean | undefined
   /** Names the list -- the caption the table carried. */
   ariaLabel: string
-  /**
-   * Classes for one row's own box, outside the button -- the slot conditional
-   * emphasis goes in. Guides and Job Aids draws a hairline accent rule on the
-   * leading edge of a row this edition changed, and the word beside it carries
-   * the same meaning, so nothing rests on the color alone.
-   *
-   * Emphasis only: a row that says something different from its neighbors
-   * says it here. Never spacing, never a second selection state -- the hover
-   * surface is the only selection this species has.
-   */
-  rowClassName?: (row: T) => string
   className?: string
 }
 
@@ -81,7 +70,7 @@ function plainText(node: ReactNode): string | undefined {
  */
 export default function ListRows<T>({
   rows, keyOf, primary, primaryTitle, secondary, secondaryTitle, tertiary, tertiaryTitle, status, meta, actions, onSelect, to,
-  selectedKey, expanded, isExpanded, ariaLabel, rowClassName, className = '',
+  selectedKey, expanded, isExpanded, ariaLabel, className = '',
 }: ListRowsProps<T>) {
   /* One set of classes for the selectable row, whether it is a button or a
      link: the two species must be indistinguishable to look at, or a list
@@ -130,7 +119,7 @@ export default function ListRows<T>({
           </>
         )
         return (
-          <div role="listitem" key={key} className={rowClassName?.(row)}>
+          <div role="listitem" key={key}>
             {onSelect ? (
               <button
                 type="button"

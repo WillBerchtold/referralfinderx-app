@@ -1,32 +1,28 @@
 #!/usr/bin/env node
 /**
- * validate-bundle.mjs -- the docs bundle, checked against the contract the app
- * reads it through.
+ * validate-bundle.mjs -- the guides, checked against the contract the app
+ * reads them through.
  *
  * `src/lib/docs.ts` is a set of TypeScript types, and TypeScript checks a JSON
  * import about as far as `as unknown as DocsManifest` lets it, which is not at
- * all. The bundle is generated in another repository by another tool; without
- * something reading it here, the first sign of a shape nobody checked is a
- * reader with a blank chapter in it.
+ * all. The two files in `src/lib/docsBundle` are written by hand; without
+ * something reading them here, the first sign of a slip is a reader with a
+ * blank guide in front of them.
  *
  * So this runs first in `npm run build` and fails it. Not a test -- a test can
  * be skipped, and this is the thing that must not be.
  *
- * It checks the shape, and then the five things the shape cannot say:
- *   - every `to` resolves to an entry that has a body;
- *   - only a job aid may be `minLevel: 'master'` (the Master aids teach the
- *     Master screens, which stay Master-only by
- *     route and by the API; the bundle is same-origin, so nothing secret is
- *     in it, and the vendor security package stays a signed link);
+ * It checks the shape, and then the things the shape cannot say:
+ *   - every guide has a body, and every `to` resolves to its own;
  *   - every callout's `rect` is inside 0..1, its `n` contiguous from 1, its
  *     label within 48 characters;
  *   - no callout falls below a figure's `crop`, which would put a number on a
  *     part of the picture the frame does not show;
- *   - every figure file the bundle names is actually published under
+ *   - every figure file a guide names is actually published under
  *     `public/docs/`, a clip's optional phone take included (both themes,
  *     portrait).
- * While the guide pictures are retired (`FIGURES_RETIRED`), any figure block
- * at all fails the build instead, and the figure checks above do not run.
+ * The guides carry no pictures today (`NO_FIGURES`), so any figure block at
+ * all fails the build instead, and the figure checks above do not run.
  *
  *   node scripts/validate-bundle.mjs
  */
@@ -41,7 +37,6 @@ const PUBLIC = join(ROOT, 'public')
 const problems = []
 const fail = (where, what) => problems.push(`${where}: ${what}`)
 
-const KINDS = new Set(['jobaid', 'chapter', 'reference'])
 const LEVELS = new Set(['lite', 'basic', 'advanced', 'master'])
 const THEMES = ['dark', 'light']
 const BLOCK_TYPES = new Set(['section', 'subsection', 'p', 'note', 'list', 'steps', 'call', 'guidance', 'terms', 'figure'])
@@ -49,20 +44,12 @@ const INLINE_KINDS = new Set(['ui', 'strong', 'em', 'code', 'chip'])
 const TONES = new Set(['info', 'caution', 'danger'])
 const STANCES = new Set(['do', 'dont'])
 
-/** There is no `table` block kind, on purpose, and no `deck` kind either. */
-const RETIRED = { block: 'table', kind: 'deck' }
-
-/**
- * The guide pictures are retired (public/docs is gone). Any figure block is a failure, so a rebuild by the docs builder
- * cannot put figures back and pass merely because their files exist. The
- * figure checks below stay for when guides carry pictures again; set this to
- * false then.
- */
-const FIGURES_RETIRED = true
+/** The guides have no pictures (there is no public/docs). Set this to false when one is added. */
+const NO_FIGURES = true
 
 function read(name) {
   const path = join(BUNDLE, name)
-  if (!existsSync(path)) { fail(name, 'is missing; rebuild the guide bundle with the guide\'s own build'); return null }
+  if (!existsSync(path)) { fail(name, 'is missing'); return null }
   try { return JSON.parse(readFileSync(path, 'utf8')) } catch (err) { fail(name, `is not valid JSON -- ${err.message}`); return null }
 }
 
@@ -73,17 +60,6 @@ if (!manifest || !bodies) report()
 /* ------------------------------------------------------------- the manifest */
 
 if (manifest.bundleVersion !== 1) fail('manifest', `bundleVersion is ${JSON.stringify(manifest.bundleVersion)}, expected 1`)
-if (typeof manifest.edition !== 'string' || !manifest.edition) fail('manifest', 'edition is missing')
-
-const whatsNew = manifest.whatsNew
-if (!whatsNew || !Array.isArray(whatsNew.lines) || !whatsNew.lines.length) {
-  fail('manifest.whatsNew', 'carries no lines')
-} else if (whatsNew.lines.some((l) => typeof l !== 'string' || !l.trim())) {
-  fail('manifest.whatsNew.lines', 'holds something that is not a line of text')
-}
-if (whatsNew?.link != null && (typeof whatsNew.link.id !== 'string' || typeof whatsNew.link.title !== 'string')) {
-  fail('manifest.whatsNew.link', 'is neither null nor an {id, title}')
-}
 
 if (!Array.isArray(manifest.entries) || !manifest.entries.length) fail('manifest.entries', 'is empty')
 const byId = new Map()
@@ -93,31 +69,10 @@ for (const [i, entry] of (manifest.entries ?? []).entries()) {
   if (typeof entry.id !== 'string' || !entry.id) fail(at, 'has no id')
   if (byId.has(entry.id)) fail(at, 'repeats an id already in the manifest')
   byId.set(entry.id, entry)
-  if (entry.kind === RETIRED.kind) fail(at, 'is a deck; the decks are retired and the kind no longer exists')
-  else if (!KINDS.has(entry.kind)) fail(at, `kind is ${JSON.stringify(entry.kind)}`)
   if (typeof entry.title !== 'string' || !entry.title.trim()) fail(at, 'has no title')
   if (typeof entry.answers !== 'string' || !entry.answers.trim()) fail(at, 'has no answers line')
   if (!LEVELS.has(entry.minLevel)) fail(at, `minLevel is ${JSON.stringify(entry.minLevel)}`)
-  /* Same-origin bundle: the level is a reading filter, never a boundary.
-     A Master job aid is allowed; a Master chapter or reference entry is
-     not a thing the guide has, so one is a build error. */
-  if (entry.minLevel === 'master' && entry.kind !== 'jobaid') {
-    fail(at, `is a ${entry.kind} at minLevel 'master'. Only a job aid may be Master level -- `
-      + 'the vendor security package is served by signed link instead.')
-  }
-  /* No row carries a printed page count: the PDF guide,
-     the PDF job aids and the decks are not handed to anyone. */
-  if (entry.pages !== undefined) fail(at, `carries pages (${JSON.stringify(entry.pages)}); the printed page count is retired`)
-  /* `checked` is the claim check's flag: true only on a job aid with an aid
-     source. A chapter or a reference entry is never checked. */
-  if (entry.checked !== undefined && typeof entry.checked !== 'boolean') fail(at, 'checked is not a boolean')
-  if (entry.checked === true && entry.kind !== 'jobaid') fail(at, `is a ${entry.kind} marked checked; only a job aid can be`)
-  if (typeof entry.updated !== 'boolean') fail(at, 'updated is not a boolean')
   if (entry.to !== undefined && typeof entry.to !== 'string') fail(at, 'to is neither absent nor a string')
-}
-
-if (whatsNew?.link?.id && !byId.has(whatsNew.link.id)) {
-  fail('manifest.whatsNew.link', `points at "${whatsNew.link.id}", which is not an entry`)
 }
 
 /* ---------------------------------------------------------------- the bodies */
@@ -203,10 +158,6 @@ function checkFigure(at, figure) {
 
 function checkBlock(at, block) {
   if (!block || typeof block !== 'object') { fail(at, 'is not a block'); return }
-  if (block.type === RETIRED.block) {
-    fail(at, 'is a table. There is no table block kind: a guide table is a definition list here.')
-    return
-  }
   if (!BLOCK_TYPES.has(block.type)) { fail(at, `type is ${JSON.stringify(block.type)}`); return }
   switch (block.type) {
     case 'section':
@@ -250,9 +201,8 @@ function checkBlock(at, block) {
       })
       break
     case 'figure':
-      if (FIGURES_RETIRED) {
-        fail(at, `is a figure block${block.figure?.key ? ` ("${block.figure.key}")` : ''}. The guide pictures are retired `
-          + '(site go-dark, Dec 2026): a guide carries no figure, even one whose files exist. Rebuild the bundle without figures.')
+      if (NO_FIGURES) {
+        fail(at, `is a figure block${block.figure?.key ? ` ("${block.figure.key}")` : ''}; the guides carry no pictures`)
         break
       }
       checkFigure(`${at}.figure`, block.figure)
@@ -280,12 +230,12 @@ for (const [id, body] of Object.entries(bodies ?? {})) {
   })
 }
 
-/* A row the index draws a route for and the reader cannot open is a dead
+/* A row the Guides page draws a route for and the reader cannot open is a dead
    control wearing a live one's clothes. */
 for (const entry of manifest.entries ?? []) {
+  if (entry?.id && !bodies?.[entry.id]) fail(`entries (${entry.id})`, 'has no body')
   if (!entry?.to) continue
   const target = entry.to.replace(/^\/docs\//, '')
-  if (!bodies?.[target]) fail(`entries (${entry.id})`, `points at ${entry.to}, which has no body`)
   if (target !== entry.id) fail(`entries (${entry.id})`, `points at ${entry.to}, which is not its own id`)
 }
 
@@ -293,15 +243,10 @@ report()
 
 function report() {
   if (problems.length) {
-    console.error(`docs bundle: ${problems.length} problem${problems.length === 1 ? '' : 's'}\n`)
+    console.error(`guides: ${problems.length} problem${problems.length === 1 ? '' : 's'}\n`)
     for (const line of problems) console.error(`  ${line}`)
-    console.error('\nThe bundle is built from the guide\'s own sources. Rebuild it rather than editing it here.')
     process.exit(1)
   }
-  const kinds = {}
-  for (const entry of manifest.entries) kinds[entry.kind] = (kinds[entry.kind] ?? 0) + 1
-  console.log(`docs bundle ${manifest.edition}: ${manifest.entries.length} entries `
-    + `(${Object.entries(kinds).map(([k, n]) => `${n} ${k}`).join(', ')}), `
-    + `${Object.keys(bodies).length} bodies, ${figureCount} figure blocks, `
+  console.log(`guides: ${manifest.entries.length} guides, ${Object.keys(bodies).length} bodies, ${figureCount} figure blocks, `
     + `${annotated.size} annotated figures, ${calloutCount} callouts -- OK`)
 }

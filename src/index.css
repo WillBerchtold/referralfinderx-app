@@ -504,8 +504,7 @@ select option:checked {
 }
 
 /* ------------------------------------------------------------- the reader --
- * Guides and Job Aids, at /docs/:id -- the frame a chapter or a job aid is
- * read in. Type sizes are not set here: the markup wears the standard's own
+ * Guides, at /docs/:id -- the frame a guide is read in. Type sizes are not set here: the markup wears the standard's own
  * role classes (.t-body-02 for prose, .t-heading-03 for a section, and so on)
  * and this layer carries measure, rhythm, colour and the figure.
  *
@@ -564,8 +563,7 @@ select option:checked {
   color: var(--muted);
 }
 
-/* The kind chip, the level chip and the page count: the one row where a
-   chapter and a job aid differ, and the hairline that closes the header. */
+/* The two chips, and the hairline that closes the header. */
 .docs-reader__marks {
   display: flex;
   flex-wrap: wrap;
@@ -744,7 +742,7 @@ select option:checked {
 }
 
 /* The frame carries the box the picture will occupy, from the file's own
-   pixel size and its crop, so a chapter does not jog as each figure lands.
+   pixel size and its crop, so a guide does not jog as each figure lands.
    `overflow: hidden` is what makes a crop a crop: the frame is shorter than
    the image and keeps its top. */
 .docs-figure__frame,
@@ -799,7 +797,7 @@ select option:checked {
  * percentage of the picture and needs no measurement at any width -- no
  * resize observer, nothing to recompute on a zoom change, nothing that can be
  * a frame stale -- and the print layer reads the same numbers, which is what
- * keeps a marker in the PDF on the same control as the marker here.
+ * keeps a printed marker on the same control as the marker here.
  *
  * Three registered properties drive everything that moves. They are
  * registered rather than plain custom properties because a registered

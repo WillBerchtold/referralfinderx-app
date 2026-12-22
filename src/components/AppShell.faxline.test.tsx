@@ -214,7 +214,7 @@ describe('the page title, in the page', () => {
   })
 
   it('is not drawn over a record, which draws its own way back and its own name', () => {
-    for (const path of ['/offices/7', '/directory/group/3', '/docs/ch-7']) {
+    for (const path of ['/offices/7', '/directory/group/3', '/docs/saved-filters']) {
       renderShell(path)
       expect(document.querySelector('.page-head'), path).toBeNull()
       expect(screen.queryByRole('heading', { level: 1 }), path).toBeNull()

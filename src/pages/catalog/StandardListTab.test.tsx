@@ -49,9 +49,9 @@ vi.mock('../../auth/authAccess', async () => {
 // The two Advanced aids the Lists screen names for this tab, so its "How do I…?" link shows.
 const DOCS = vi.hoisted(() => {
   const aid = (id: string, title: string) =>
-    ({ id, kind: 'jobaid', title, answers: '', minLevel: 'advanced', updated: false, checked: true, to: `/docs/${id}` })
+    ({ id, title, answers: '', minLevel: 'advanced', to: `/docs/${id}` })
   return {
-    bundleVersion: 1, edition: 'fixture', whatsNew: { lines: [], link: null },
+    bundleVersion: 1,
     entries: [aid('insurance-and-columns', 'Insurance and custom fields'), aid('specialty-catalog', 'Specialties and subspecialties')],
   }
 })

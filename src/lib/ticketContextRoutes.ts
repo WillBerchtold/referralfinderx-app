@@ -11,7 +11,7 @@
  * Parity: `lib/ticketContextRoutes.test.ts` compares this list with the
  * byte-for-byte copy at `src/test/ticket_context_routes.json` and checks every
  * pattern against `App.tsx`'s routes. Re-copy whenever the API's file
- * changes; the open edition's list has no `/analytics`.
+ * changes.
  */
 export const TICKET_CONTEXT_ROUTES = [
   '/',

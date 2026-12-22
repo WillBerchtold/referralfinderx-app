@@ -14,32 +14,24 @@ import type { ThemeKey } from '../lib/themes'
 import type { CurrentUser, Role } from '../lib/types'
 import { SettingsContext } from '../lib/useSettings'
 import { PageHeadingContext } from '../components/pageTitle'
-import { FIXTURE_POINTER } from '../test/docsFixture'
 import DocsReader from './DocsReader'
 
 /**
  * The reader's rules:
  *
- *   1. A reader is never served material above their level -- a Master aid
+ *   1. A reader is never served material above their level -- a Master guide
  *      included -- and never redirected to Search for trying. The refusal is
  *      the app's own, and its way out goes back to /docs.
- *   2. An old chapter, a reference entry or an aid still being rewritten shows
- *      its title and the pointer sentence, never old prose.
- *   3. No printed page count.
- *   4. A motion clip has a PNG sibling, which is the whole answer under
+ *   2. A motion clip has a PNG sibling, which is the whole answer under
  *      prefers-reduced-motion and in print.
- *   5. The measure is capped, so the prose reads as prose.
+ *   3. The measure is capped, so the prose reads as prose.
  *
  * And the one that is not a rule but a behaviour: a figure is shown in the
  * reader's resolved Appearance, swapped when it changes, including inside a
  * `data-theme-scope` preview.
  */
 
-/* The reader is exercised on a small fixed bundle, not on the generated one:
-   that bundle is rebuilt from the aid sources every stage of the guides
-   refresh, and the reader's rules do not change with the words in it. The
-   generated bundle is still held to its own rules by `validate-bundle.mjs` and
-   the claim check, and the two real-bundle tests below read it directly. */
+/* The reader is exercised on a small fixed set: its rules do not change with the words in the guides. */
 vi.mock('../lib/docsBundle/manifest.json', async () => ({ default: (await import('../test/docsFixture')).FIXTURE_MANIFEST }))
 vi.mock('../lib/docsBundle/bodies.json', async () => ({ default: (await import('../test/docsFixture')).FIXTURE_BODIES }))
 
@@ -108,7 +100,7 @@ afterEach(() => {
 })
 
 describe('the bodies the reader is given', () => {
-  it('carries real material: figures, a motion clip, and prose in both kinds', () => {
+  it('carries real material: figures, a motion clip, and prose', () => {
     expect(Object.keys(DOCS_BODIES).length).toBeGreaterThanOrEqual(4)
     expect(figures.length).toBeGreaterThanOrEqual(4)
     // Each figure is captured twice (the fixture serves them from its own folder; the shipped guides carry none).
@@ -121,26 +113,7 @@ describe('the bodies the reader is given', () => {
     expect(figures.some((f) => f.clip !== null)).toBe(true)
   })
 
-  /**
-   * Two captures, two files -- and a shared file never claims a theme.
-   *
-   * A figure whose two themes share one file is showing half its readers a
-   * plate painted for the other theme, so the builder publishes such a pair
-   * under one name that carries no theme (`<key>--<role>.png`), and only where
-   * the two captures are the same bytes. This reads the GENERATED bundle, not
-   * the fixture: any figure it carries must obey, and it carries none until
-   * the figures stage has run.
-   */
-  it('never publishes one file under a name that claims a theme (the generated bundle)', async () => {
-    const real = (await vi.importActual<{ default: Record<string, { blocks: { type: string; figure?: DocFigure }[] }> }>('../lib/docsBundle/bodies.json')).default
-    const shown = Object.values(real).flatMap((body) => body.blocks.flatMap((b) => (b.type === 'figure' && b.figure ? [b.figure] : [])))
-    for (const f of shown) {
-      if (f.still.dark.src !== f.still.light.src) continue
-      expect(f.still.dark.src, f.key).not.toMatch(/--(dark|light)\.png$/)
-    }
-  })
-
-  it('gives every body an entry that points at it, and every pointer a body', () => {
+  it('gives every body an entry that points at it, and every entry a body', () => {
     for (const id of Object.keys(DOCS_BODIES)) {
       const entry = DOCS_MANIFEST.entries.find((e) => e.id === id)
       expect(entry, id).toBeDefined()
@@ -154,8 +127,8 @@ describe('the bodies the reader is given', () => {
 })
 
 describe('a reader is never served material above their level', () => {
-  it('refuses a Lite account a Basic chapter, and says which level it needs', () => {
-    renderReader('ch-13', { role: 'lite' })
+  it('refuses a Lite account a Basic guide, and says which level it needs', () => {
+    renderReader('sending-for-review', { role: 'lite' })
 
     const refusal = screen.getByRole('alert')
     expect(within(refusal).getByText(/needs Basic access/)).toBeTruthy()
@@ -163,23 +136,23 @@ describe('a reader is never served material above their level', () => {
   })
 
   it('lands on the refusal, never on Search', () => {
-    renderReader('ch-13', { role: 'lite' })
+    renderReader('sending-for-review', { role: 'lite' })
     expect(screen.queryByText('Search & Browse')).toBeNull()
     expect(screen.getByRole('alert')).toBeTruthy()
   })
 
   it('sends the refused reader back to their own shelf, not to the top of the app', () => {
-    renderReader('ch-13', { role: 'lite' })
+    renderReader('sending-for-review', { role: 'lite' })
     const back = within(screen.getByRole('alert')).getByRole('link')
     expect(back).toHaveAttribute('href', '/docs')
     expect(back.textContent).toBe('Back to Guides')
   })
 
   it('names nothing of what it refused -- not the title, not the words', () => {
-    const { container } = renderReader('ch-13', { role: 'lite' })
+    const { container } = renderReader('sending-for-review', { role: 'lite' })
     const text = container.textContent ?? ''
-    expect(text).not.toContain('Marking a record verified')
-    expect(text).not.toContain(FIXTURE_POINTER)
+    expect(text).not.toContain('Sending a change for review')
+    expect(text).not.toContain('What happens after you send a change')
   })
 
   /* A Master aid is for Master only. Below Master the reader is
@@ -202,11 +175,11 @@ describe('a reader is never served material above their level', () => {
     expect(screen.getByText('A team shares one queue of tickets.')).toBeTruthy()
   })
 
-  it('opens the same chapter address for the level that has it -- as the pointer', () => {
-    renderReader('ch-13', { role: 'staff' })
+  it('opens the same address for the level that has it', () => {
+    renderReader('sending-for-review', { role: 'staff' })
     expect(screen.queryByRole('alert')).toBeNull()
-    expect(screen.getByRole('heading', { name: 'Marking a record verified' })).toBeTruthy()
-    expect(screen.getByText(FIXTURE_POINTER)).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Sending a change for review' })).toBeTruthy()
+    expect(screen.getByText('What happens after you send a change.')).toBeTruthy()
   })
 
   it('gives a Lite account its own job aid without a refusal', () => {
@@ -215,43 +188,18 @@ describe('a reader is never served material above their level', () => {
     expect(screen.getByRole('heading', { name: 'Saving the searches you repeat' })).toBeTruthy()
   })
 
-  it('answers an id this edition does not carry, rather than redirecting', () => {
-    renderReader('ch-999')
+  it('answers an id with no guide, rather than redirecting', () => {
+    renderReader('no-such-guide')
     expect(screen.queryByText('Search & Browse')).toBeNull()
-    expect(screen.getByText('This guide is not in this edition')).toBeTruthy()
+    expect(screen.getByText('There is no guide at this address')).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Back to Guides' })).toHaveAttribute('href', '/docs')
   })
 })
 
-describe('an old link shows the pointer, never old prose', () => {
-  /* ch-7's body in the fixture still holds its old prose (`savedBlocks`),
-     the same blocks as the saved-filters aid: the reader must show the
-     pointer whatever the body says. */
-  it('shows a chapter’s title and the pointer sentence, and none of its body', () => {
-    const { container } = renderReader('ch-7')
-    expect(screen.getByRole('heading', { name: 'Saved filters' })).toBeTruthy()
-    expect(screen.getByText(FIXTURE_POINTER)).toBeTruthy()
-    expect(container.querySelector('.docs-reader__body')).toBeNull()
-    expect(container.querySelector('figure')).toBeNull()
-    expect(container.textContent ?? '').not.toContain('A saved search follows your account')
-  })
-
-  it('does the same for a reference entry and for an aid still being rewritten', () => {
-    for (const [id, title] of [['ap-a', 'Words the directory uses'], ['being-rewritten', 'An aid still being rewritten']]) {
-      const { container } = renderReader(id, { role: 'lite' })
-      expect(screen.getByRole('heading', { name: title })).toBeTruthy()
-      expect(screen.getByText(FIXTURE_POINTER)).toBeTruthy()
-      expect(container.querySelector('.docs-reader__body')).toBeNull()
-      cleanup()
-    }
-  })
-
-  it('wears no kind or level chip on the pointer; a job aid wears both', () => {
-    const pointer = renderReader('ch-7')
-    expect(pointer.container.querySelector('.docs-reader__marks')).toBeNull()
-    cleanup()
-    const aid = renderReader('saved-filters')
-    const marks = aid.container.querySelector('.docs-reader__marks') as HTMLElement
+describe('the frame of a guide', () => {
+  it('wears what it is and the level it is for', () => {
+    const { container } = renderReader('saved-filters')
+    const marks = container.querySelector('.docs-reader__marks') as HTMLElement
     expect(within(marks).getByText('Job aid')).toBeTruthy()
     expect(within(marks).getByText('Lite')).toBeTruthy()
   })
@@ -273,17 +221,6 @@ describe('an old link shows the pointer, never old prose', () => {
     const back = screen.getByRole('link', { name: 'Guides' })
     expect(back.className).toContain('max-sm:min-h-[var(--hit-touch)]!')
     expect(back.className).toContain('max-sm:min-w-[var(--hit-touch)]!')
-  })
-
-  /* There are no PDFs: no header carries a page
-     count, and no empty `.meta` mark stands in for one. */
-  it('prints no page count on a job aid or on the pointer', () => {
-    for (const id of ['saved-filters', 'searching', 'ch-7']) {
-      const { container } = renderReader(id)
-      expect(container.querySelector('.docs-reader__marks .meta')).toBeNull()
-      expect(container.textContent ?? '').not.toMatch(/\d+ pages?\b/)
-      cleanup()
-    }
   })
 
   it('draws no table: the guide’s two-column table is a <dl>', () => {
@@ -501,7 +438,7 @@ describe('the measure', () => {
 
 describe('the page', () => {
   it('carries the overlay enter once, and no other motion', () => {
-    for (const id of ['saved-filters', 'ch-7']) {
+    for (const id of ['saved-filters', 'searching']) {
       const { container } = renderReader(id)
       expect(container.querySelectorAll('.enter-overlay'), id).toHaveLength(1)
       cleanup()
@@ -526,7 +463,7 @@ describe('the page', () => {
       <SettingsContext.Provider value={{ ...DEFAULT_SETTINGS, theme: 'dark', update: () => {} }}>
         <AuthContext.Provider value={authState}>
           <PageHeadingContext.Provider value={1}>
-            <MemoryRouter initialEntries={['/docs/ch-7']}>
+            <MemoryRouter initialEntries={['/docs/column-picker']}>
               <Routes><Route path="/docs/:id" element={<DocsReader />} /></Routes>
             </MemoryRouter>
           </PageHeadingContext.Provider>
@@ -534,7 +471,7 @@ describe('the page', () => {
       </SettingsContext.Provider>,
     )
     expect(container.querySelectorAll('h1')).toHaveLength(1)
-    expect(container.querySelector('h1')?.textContent).toBe('Saved filters')
+    expect(container.querySelector('h1')?.textContent).toBe('Choosing which columns show')
   })
 
   it('opens no scroll container of its own', () => {
@@ -546,32 +483,24 @@ describe('the page', () => {
 describe('what the shell says about the route', () => {
   const crumb = (path: string, role: Role) => breadcrumbFor(path, (id) => docTitleFor(id, role))
 
-  it('reads `Guides / <title>` for an object this reader may open', () => {
-    expect(crumb('/docs/ch-7', 'owner')).toEqual({ section: 'Guides', title: 'Saved filters' })
+  it('reads `Guides / <title>` for a guide this reader may open', () => {
+    expect(crumb('/docs/searching', 'owner')).toEqual({ section: 'Guides', title: 'Searching the directory' })
     expect(crumb('/docs/saved-filters', 'lite')).toEqual({
       section: 'Guides', title: 'Saving the searches you repeat',
     })
   })
 
   /* Found in the browser, not here: the refusal rendered correctly and the bar
-     above it still read `Guides / Marking a record verified`, naming to a Lite
-     account the chapter it had just been told it could not read. The bar is
+     above it still read `Guides / <title>`, naming to a Lite
+     account the guide it had just been told it could not read. The bar is
      part of the route. */
-  it('never names an object above the reader, even while refusing it', () => {
-    expect(crumb('/docs/ch-13', 'lite')).toEqual({ title: 'Guides' })
-    expect(crumb('/docs/ch-13', 'staff').title).toBe('Marking a record verified')
+  it('never names a guide above the reader, even while refusing it', () => {
+    expect(crumb('/docs/sending-for-review', 'lite')).toEqual({ title: 'Guides' })
+    expect(crumb('/docs/sending-for-review', 'staff').title).toBe('Sending a change for review')
   })
 
   it('says the same plain word for an id it has never heard of', () => {
-    expect(crumb('/docs/ch-999', 'owner')).toEqual({ title: 'Guides' })
+    expect(crumb('/docs/no-such-guide', 'owner')).toEqual({ title: 'Guides' })
   })
 })
 
-
-describe('the default export is the reader (the coming-soon notice is gone)', () => {
-  it('opens the aid, not a notice', () => {
-    renderReader('saved-filters')
-    expect(screen.queryByText('Guides are being updated for the new design')).toBeNull()
-    expect(screen.getByText('Press', { exact: false })).toBeTruthy()
-  })
-})

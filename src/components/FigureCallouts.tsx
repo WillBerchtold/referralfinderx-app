@@ -41,8 +41,8 @@ import { useMediaQuery } from '../lib/useMediaQuery'
  *   marker is a percentage and the magnification is `0.76 / rect.w`. No
  *   resize observer, no layout read, nothing to recompute when the window
  *   moves or the zoom setting changes, and nothing that can be one frame
- *   stale. The same numbers drive the PDF, which is what keeps a marker in
- *   print on the same control as the marker here.
+ *   stale. The same numbers drive the print layer, which is what keeps a marker
+ *   in print on the same control as the marker here.
  *
  *   **The markers are an overlay, never baked into the image.** That is what
  *   lets them be interactive, what lets them stay aligned when a figure is

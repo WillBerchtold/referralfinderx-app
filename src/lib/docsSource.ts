@@ -12,26 +12,23 @@ import { renameIn } from './appNameRule'
 import type { Role } from './types'
 
 /**
- * Where the reading room's material comes from -- the one seam in the app.
+ * Where the guides come from -- the one seam in the app.
  *
- * The two files above are the published bundle, built by the guide's own
- * build tool out of the guide's sources (kept outside this repository): the
- * 27 chapters and 7 appendices, the 30 job aids as block references into
- * those same chapters. The guide pictures and clips are
- * retired: the bundle carries no figure block and
- * `public/docs/` is gone, so no guide shows a picture or a player.
+ * To change a guide, edit the two files above: `manifest.json` lists the
+ * guides (title, the line under it, the level it is for), and `bodies.json`
+ * holds their words. The guides carry no pictures.
  *
  * They are imported rather than fetched, deliberately. The shell reads the
  * manifest to build the palette's GUIDES group and the breadcrumb on first
- * paint, and the index reads it to draw itself; a fetch would put a loading
- * state in front of both for a file the build already has. The bodies are a
- * separate import so the reader's chunk carries them and the shell's does not.
+ * paint, and the Guides page reads it to draw itself; a fetch would put a
+ * loading state in front of both for a file the build already has. The bodies
+ * are a separate import so the reader's chunk carries them and the shell's
+ * does not.
  *
- * `scripts/validate-bundle.mjs` parses both files against the types in
- * `docs.ts` on every `npm run build`, which is what stops the two drifting.
- * The casts below are what a JSON import always needs -- TypeScript widens
- * `"jobaid"` to `string` and `1` to `number` -- and they are honest precisely
- * because that validator, not this line, is the thing checking the shape.
+ * `scripts/validate-bundle.mjs` checks both files against the types in
+ * `docs.ts` on every `npm run build`. The casts below are what a JSON import
+ * always needs (TypeScript widens `1` to `number`), and that script, not this
+ * line, is the thing checking the shape.
  */
 
 /** The manifest the app is reading. */
@@ -41,13 +38,13 @@ export const DOCS_MANIFEST = manifestJson as unknown as DocsManifest
 export const DOCS_BODIES = renameIn(bodiesJson as unknown as DocBodies, APP_NAME)
 
 /**
- * What an object is called, for the breadcrumb -- and only when this reader
+ * What a guide is called, for the breadcrumb -- and only when this reader
  * may open it.
  *
  * The level matters here, which is not obvious until you watch it fail: a Lite
- * account following a colleague's link to a Basic chapter is refused the page,
+ * account following a colleague's link to a Basic guide is refused the page,
  * and the shell bar above the refusal would otherwise still read
- * `Guides / Marking a record verified` -- naming the chapter it had just been
+ * `Guides / Marking a record verified` -- naming the guide it had just been
  * told it cannot read. Nothing on this route may name material above the
  * reader, and the bar is part of the route.
  *
