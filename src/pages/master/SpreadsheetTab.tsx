@@ -4,7 +4,7 @@ import { api, ApiError } from '../../lib/api'
 import type { ListImportState, ListLoadBody, ListLoadName, ListLoadResult, StandardPlan } from '../../lib/types'
 import { SpreadsheetError, readWorkbook, type Workbook } from '../../lib/spreadsheet'
 import {
-  FIELD_LABEL, FIELD_ORDER, FORMAT_LABEL, MANY, MAX_BODY_BYTES, STATE_NAMES, allSheets, buildList, findHeader, insurerWords,
+  FIELD_LABEL, FIELD_ORDER, FORMAT_LABEL, MANY, MAX_BODY_BYTES, STATE_NAMES, allSheets, buildList, filesNeeded, findHeader, insurerWords,
   jsonBytes, leftOutCsv, looksLikePatientInformation, missingColumns, planOfColumn, readColumns, senseLabel, YES_NO, yesMeans, type Doubtful, tagWords, rowWords, sampleCsv, type Column, type Evidence,
   type Field, type Note,
 } from '../../lib/listColumns'
@@ -29,8 +29,8 @@ const plural = (n: number, one: string, many: string) => `${n.toLocaleString('en
 const words = (s: string) => (s.toLowerCase().match(/[a-z0-9]+/g) ?? []).join(' ')
 const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
-function download(name: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/csv' }))
+function download(name: string, content: string | Blob) {
+  const url = URL.createObjectURL(typeof content === 'string' ? new Blob([content], { type: 'text/csv' }) : content)
   const a = document.createElement('a')
   a.href = url
   a.download = name
@@ -75,6 +75,37 @@ const MIN_USE_ALL = 3
 function sampleWords(samples: string[]): string {
   if (!samples.length) return 'Empty'
   return samples.map((s) => (looksLikePatientInformation(s) ? '(hidden)' : s.length > 40 ? `${s.slice(0, 39)}…` : s)).join(' · ')
+}
+
+/** The clinic's whole list back out, as a file "Choose a spreadsheet" reads again. */
+function DownloadList() {
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const save = async () => {
+    setSaving(true)
+    setError('')
+    try {
+      download('referralfinderx-offices.csv', await api.exportList())
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'The download stopped before it finished. Try again.')
+    } finally {
+      setSaving(false)
+    }
+  }
+  return (
+    <Panel title="Download your list" icon="download">
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 text-[length:var(--fs-15)] text-[var(--ink)]">
+        <p>
+          Every open office with its street, phone, fax, doctors and insurance, as a CSV file. You can load the file
+          here again.
+        </p>
+        <div>
+          <Button icon="download" loading={saving} busyLabel="Downloading" onClick={() => void save()}>Download your list</Button>
+        </div>
+        {error && <Alert intent="negative" title="The list was not downloaded">{error}</Alert>}
+      </div>
+    </Panel>
+  )
 }
 
 interface ReviewProps {
@@ -734,6 +765,7 @@ export default function SpreadsheetTab() {
           </div>
         </Panel>
       )}
+      {step === 'choose' && info.offices > 0 && <DownloadList />}
 
       {step === 'columns' && book && built && (
         <Panel
@@ -825,9 +857,9 @@ export default function SpreadsheetTab() {
               </Alert>
             )}
             {built.problem && <Alert intent="caution" title="Not ready yet">{built.problem}</Alert>}
-            {tooBig && (
+            {tooBig && !built.problem && (
               <Alert intent="caution" title="Too much to send at once">
-                Choose Do not load for the columns you do not need, or split the spreadsheet into two files.
+                Choose Do not load for the columns you do not need, or split the spreadsheet into {filesNeeded(built)} files.
               </Alert>
             )}
             {error && <Alert intent="negative" title="Not checked">{error}</Alert>}

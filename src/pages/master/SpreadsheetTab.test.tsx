@@ -17,7 +17,7 @@ Object.assign(globalThis, { DecompressionStream, ReadableStream })
 
 const h = vi.hoisted(() => ({
   listImportState: vi.fn(), previewList: vi.fn(), applyList: vi.fn(), listInsurancePlans: vi.fn(), listInsurers: vi.fn(),
-  mapPlaces: vi.fn(), mapSwitch: vi.fn(),
+  mapPlaces: vi.fn(), mapSwitch: vi.fn(), exportList: vi.fn(),
 }))
 vi.mock('../../lib/api', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../lib/api')>()
@@ -569,5 +569,53 @@ describe('Load a spreadsheet', () => {
     h.listImportState.mockResolvedValue({ offices: 0, can_load: false, towns_loaded: true, states: [] })
     render(<MemoryRouter><SpreadsheetTab /></MemoryRouter>)
     expect(await screen.findByText(/Only a clinic’s own directory/)).toBeInTheDocument()
+  })
+})
+
+describe('downloading the clinic’s whole list', () => {
+  const open = async (offices: number) => {
+    h.listImportState.mockResolvedValue({ offices, can_load: true, towns_loaded: true, states: ['RI'] })
+    render(<MemoryRouter><SpreadsheetTab /></MemoryRouter>)
+    await screen.findByRole('button', { name: 'Choose a spreadsheet' })
+  }
+
+  it('one button saves the file the server sends', async () => {
+    const file = new Blob(['name\r\n'], { type: 'text/csv' })
+    h.exportList.mockResolvedValue(file)
+    const names: string[] = []
+    const made = vi.fn(() => 'blob:list')
+    const freed = vi.fn()
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(function (this: HTMLAnchorElement) { names.push(this.download) })
+    const { createObjectURL, revokeObjectURL } = URL
+    Object.assign(URL, { createObjectURL: made, revokeObjectURL: freed })
+    try {
+      await open(1204)
+      fireEvent.click(screen.getByRole('button', { name: 'Download your list' }))
+      await waitFor(() => expect(names).toEqual(['referralfinderx-offices.csv']))
+      expect(h.exportList).toHaveBeenCalledTimes(1)
+      expect(made).toHaveBeenCalledWith(file)
+      expect(screen.queryByText('The list was not downloaded')).toBeNull()
+    } finally {
+      Object.assign(URL, { createObjectURL, revokeObjectURL })
+      click.mockRestore()
+    }
+  })
+
+  it('says so when it fails, and the button works again', async () => {
+    const { ApiError } = await import('../../lib/api')
+    h.exportList.mockRejectedValueOnce(new ApiError(429, 'Could not download the list. Try again in a minute.'))
+      .mockRejectedValueOnce(new TypeError('network error'))
+    await open(3)
+    fireEvent.click(screen.getByRole('button', { name: 'Download your list' }))
+    expect(await screen.findByText('Could not download the list. Try again in a minute.')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Download your list' })).toBeEnabled())
+    fireEvent.click(screen.getByRole('button', { name: 'Download your list' }))
+    expect(await screen.findByText('The download stopped before it finished. Try again.')).toBeInTheDocument()
+  })
+
+  it('is not offered while the directory has no offices', async () => {
+    await open(0)
+    expect(screen.queryByRole('button', { name: 'Download your list' })).toBeNull()
   })
 })

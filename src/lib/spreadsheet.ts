@@ -12,8 +12,10 @@
  *   (XFD1048576) or one very wide line never builds a grid of empty cells (`MAX_SHEET_ROWS`, `MAX_SHEET_COLUMNS`).
  * - `.csv` (or tab-separated text): UTF-8, UTF-16 with its byte-order mark, else Windows-1252; comma, semicolon or
  *   tab, whichever the first lines use; quoted cells with line breaks and doubled quotes.
+ * - The ' a download puts before a cell that starts like a formula ("'+1 401...") comes off (`plainCell`).
  * - An old `.xls`, a password-protected file, or a damaged one gets one plain sentence saying what to do.
  */
+import { plainCell } from './listColumns'
 
 export interface Sheet {
   name: string
@@ -194,7 +196,7 @@ function put(cells: Cells, r: number, c: number, text: string) {
     if (cells.columns.size >= MAX_SHEET_COLUMNS) throw new SpreadsheetError(TOO_WIDE)
     cells.columns.add(c)
   }
-  row.set(c, text)
+  row.set(c, plainCell(text))
 }
 
 export function csvWorkbook(bytes: Uint8Array, name = 'Sheet'): Workbook {

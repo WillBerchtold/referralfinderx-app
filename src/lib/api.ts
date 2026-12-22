@@ -746,6 +746,13 @@ export const api = {
   listImportState: () => get<ListImportState>('/list-import'),
   previewList: (body: ListLoadBody) => post<ListLoadResult>('/list-import/preview', body),
   applyList: (body: ListLoadBody) => post<ListLoadResult>('/list-import/apply', body),
+  /** The clinic's whole list as a CSV file the load above reads again. A POST: the server records each download. */
+  exportList: async () => {
+    const headers = await authHeaders()
+    const res = await fetch(`${API_URL}/list-export`, { method: 'POST', headers })
+    if (!res.ok) throw new ApiError(res.status, 'Could not download the list. Try again in a minute.')
+    return res.blob()
+  },
 
   // The map's switch in Master settings: how many offices are on the map, and turning it on or off.
   mapPlaces: () => get<MapPlaces>('/map/places'),
