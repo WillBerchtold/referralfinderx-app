@@ -92,7 +92,7 @@ beforeEach(() => {
 })
 afterEach(() => cleanup())
 
-/** The header line as it reads: "Cardiology, taking new patients · 2 offices". */
+/** The header line as it reads: "Cardiology, taking new patients or not recorded · 2 offices". */
 const line = () => ['.busyw', '.fw', '.fc']
   .map((part) => document.querySelector(`header .faxline ${part}`)?.textContent)
   .filter(Boolean).join(' · ')
@@ -112,7 +112,7 @@ async function suggestOn(id: number) {
 describe('the header line while Suggest a change is open from the Search drawer', () => {
   it('names the office and counts the changes, gives the search back on Cancel, and names the next office', async () => {
     openAt('/?specialty=Cardiology')
-    await lineReads('Cardiology, taking new patients · 2 offices')
+    await lineReads('Cardiology, taking new patients or not recorded · 2 offices')
     await suggestOn(1)
     await lineReads('Suggest a change: Sample Clinic 1, Twin Lakes · 0 changes')
     fireEvent.change(screen.getByLabelText('Phone'), { target: { value: '262-555-0111' } })
@@ -120,14 +120,14 @@ describe('the header line while Suggest a change is open from the Search drawer'
     fireEvent.change(screen.getByLabelText('Fax'), { target: { value: '262-555-0112' } })
     await lineReads('Suggest a change: Sample Clinic 1, Twin Lakes · 2 changes')
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-    await lineReads('Cardiology, taking new patients · 2 offices')
+    await lineReads('Cardiology, taking new patients or not recorded · 2 offices')
     await suggestOn(2)
     await lineReads('Suggest a change: Sample Clinic 2, Twin Lakes · 0 changes')
   })
 
   it('keeps the office when a search answers under the form, and shows that answer on Cancel', async () => {
     openAt('/?specialty=Cardiology')
-    await lineReads('Cardiology, taking new patients · 2 offices')
+    await lineReads('Cardiology, taking new patients or not recorded · 2 offices')
     fireEvent.click((await screen.findAllByText('Sample Clinic 1'))[0])
     await drawn(1)
     let answer = (_page: { rows: Office[]; total: number }) => {}
@@ -135,7 +135,7 @@ describe('the header line while Suggest a change is open from the Search drawer'
       f.name_exact ? Promise.resolve({ rows: [], total: 0 }) : new Promise((resolve) => { answer = resolve })
     ))
     fireEvent.click(screen.getByRole('button', { name: /^Spanish/ }))
-    await lineReads('Searching… · Cardiology, taking new patients, Spanish spoken')
+    await lineReads('Searching… · Cardiology, taking new patients or not recorded, Spanish spoken')
     await suggestOn(1)
     await lineReads('Suggest a change: Sample Clinic 1, Twin Lakes · 0 changes')
     await act(async () => { answer({ rows: [office(1)], total: 1 }) })
@@ -143,12 +143,12 @@ describe('the header line while Suggest a change is open from the Search drawer'
     await waitFor(() => expect(screen.queryAllByText('Sample Clinic 2')).toHaveLength(0))
     expect(line()).toBe('Suggest a change: Sample Clinic 1, Twin Lakes · 0 changes')
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-    await lineReads('Cardiology, taking new patients, Spanish spoken · 1 office')
+    await lineReads('Cardiology, taking new patients or not recorded, Spanish spoken · 1 office')
   })
 
   it('leaves nothing of the search or the form on the next page', async () => {
     openAt('/?specialty=Cardiology')
-    await lineReads('Cardiology, taking new patients · 2 offices')
+    await lineReads('Cardiology, taking new patients or not recorded · 2 offices')
     await suggestOn(1)
     await lineReads('Suggest a change: Sample Clinic 1, Twin Lakes · 0 changes')
     fireEvent.click(screen.getByRole('button', { name: 'leave' }))

@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 // The map page's stylesheet, unlayered (it restyles maplibre's own elements,
 // whose stylesheet, fetched with the map, is unlayered too). It loads with this
@@ -10,11 +10,11 @@ import type { ThemeKey } from '../lib/themes'
 import { APP_NAME } from '../lib/appName'
 import { useSettings } from '../lib/SettingsProvider'
 import RfxMark from '../ui/RfxMark'
-import type { Office, OfficePoint } from '../lib/types'
+import type { Office } from '../lib/types'
 import type { DropFilter } from '../ui/EmptyState'
 import { planAnswers } from '../pages/search/compact/rowFacts'
 import { useFromListPlans } from '../lib/fromListPlans'
-import { candidates, confirmed, formatted, inArea, intake, miles, order, street, taking, type Candidate, type Position, type Sort } from './directory'
+import { confirmed, formatted, intake, miles, street, taking, type Candidate, type Position, type Sort } from './directory'
 import { RADII, useMapHash } from './hashState'
 import { Icon } from './Icon'
 import MapStage from './MapStage'
@@ -23,11 +23,13 @@ import { OfficeCard, PlanAnswers, Status, SuitePicker, Telephone } from './Offic
 import { BASE, DEMO } from '../lib/site'
 import type { Scene } from './Overlay'
 import type { MapPins } from './useMapPins'
+import type { Listing, Near } from './useListing'
 import { useCarousel } from './useCarousel'
-import type { ViewBounds } from './view'
 
 interface Props {
   offices: Office[]
+  /** Which of them the page lists, around which point (useListing.ts). */
+  listing: Listing
   pins: MapPins
   /** How many offices match on the server; more than `offices` when the cap cut the page. */
   total: number
@@ -40,12 +42,13 @@ interface Props {
   search: ReactNode
   filters: ReactNode
   chips: FoldChip[]
+  /** With nothing listed: a filter to take away, and how many offices are listed then. */
   drop?: DropFilter
   town: string
   /** The insurance plans the search is filtered by: every office says where it stands on them. */
   plans?: readonly string[]
-  /** With a distance set: the picked place the distance is measured from. The offices are then every town's, and the page keeps the near ones. */
-  near?: { id: string; point: Position; label: string }
+  /** With a distance set: the picked place the distance is measured from. */
+  near?: Near
   /** The picked places the offices are limited to, for the line that says so when a distance is set. `cut`: too many offices match to look past them. */
   only?: { places: string; cut: boolean }
   /** The towns and counties the search is filtered by, whose borders the map draws. */
@@ -86,20 +89,6 @@ function Brand({ theme }: { theme: ThemeKey }) {
   </div>
 }
 
-function startOf(town: string, points: OfficePoint[]) {
-  const center = town && points.find(p => p.townCenter)?.townCenter
-  if (center) return { point: center, label: town + ' center', middle: false, wide: false }
-  const lat = points.reduce((sum, p) => sum + p.lat, 0) / points.length
-  const lon = points.reduce((sum, p) => sum + p.lon, 0) / points.length
-  const point = { lat, lon }
-  const wide = points.some(p => miles(point, p) > WIDE_MILES)
-  return { point, label: 'Middle of results', middle: true, wide }
-}
-
-/** Past this many miles from the middle of the results to the farthest
- *  office, distances from the middle say little: the note says so. */
-export const WIDE_MILES = 100
-
 /**
  * The one line that says what distances are measured from when it is only
  * the middle of the results: no town filter and no point the person set.
@@ -113,11 +102,6 @@ function MiddleNote({ wide, onTown }: { wide: boolean; onTown: () => void }) {
 }
 
 const NO_PLANS: readonly string[] = []
-
-/** The town an office is filed under: its id, else its text. */
-function townOf(office: Office) {
-  return office.town ?? office.location
-}
 
 /** An office as it is read out in the list: its letter, name, specialty, distance, intake, and its answer on each picked plan. */
 function spoken({ office, distance, point }: Candidate, letter: string, mapped: boolean, answers: ReturnType<typeof planAnswers>) {
@@ -193,20 +177,13 @@ function Result({ row, hot, town, plans, hover, open, current, mapped, badged, f
 }
 
 export default function MapDirectory(props: Props) {
-  const { offices, pins, active, pending, town, session, near, only, plans = NO_PLANS } = props
-  const [sort, setSort] = useState<Sort>('distance')
+  const { offices, listing, pins, active, pending, town, session, near, only, plans = NO_PLANS } = props
+  const { ready, capped, radius, area, setArea, start, origin, moved, eligible, onlyTaking, away, wider } = listing
   const [list, setList] = useState(false)
   const strip = useRef<HTMLDivElement>(null)
   const [expanded, setExpanded] = useState(false)
   const [filtersOpen, setFiltersOpen] = useState(false)
-  const [custom, setCustom] = useState<Position | null>(null)
   const [preview, setPreview] = useState<Position | null>(null)
-  const [chosenArea, setArea] = useState<ViewBounds | null>(null)
-  // Past the cap the page holds only part of the matches, so a ring or the
-  // map area would count and draw only that part: both wait until a filter
-  // brings every match onto the page, and the page says so.
-  const capped = props.active && props.total > props.offices.length
-  const area = capped ? null : chosenArea
   const [hot, setHot] = useState<number | null>(null)
   // The results are one stop for the Tab key: this row's. Arrows move it.
   const [cursor, setCursor] = useState<number | null>(null)
@@ -214,26 +191,19 @@ export default function MapDirectory(props: Props) {
   // closes a card and a reload keeps both (hashState.ts).
   const [hash, setHash, pushedCard] = useMapHash()
   const navigate = useNavigate()
-  const radius = capped ? null : hash.within
   const selection = hash.card
   const setRadius = (value: number | null) => setHash({ within: value, card: [] })
   const setSelection = (ids: number[]) => setHash({ card: ids })
   const [zoomed, setZoomed] = useState(false)
   // The offices whose letter the map shows now (Overlay), or null before it is drawn.
   const [badged, setBadged] = useState<ReadonlySet<number> | null>(null)
-  const [registry, setRegistry] = useState({ session, letters: new Map<number, string>() })
   const [lastKey, setLastKey] = useState('')
-  const searched = (props.outlines ?? []).join() || town
-  const [lastSearched, setLastSearched] = useState(searched)
   const root = useRef<HTMLDivElement>(null)
   const keysId = useId()
   const trigger = useRef<HTMLElement | null>(null)
   const results = useRef<HTMLButtonElement>(null)
   const filterButton = useRef<HTMLButtonElement>(null)
 
-  // A search can finish before its coordinates. Only allocate permanent letters
-  // when both answers belong to this search, including its unplaced rows.
-  const ready = !pending && pins.status !== 'loading' && pins.status !== 'idle'
   if (lastKey !== pins.key && (ready || !active)) {
     setLastKey(pins.key)
     setZoomed(false)
@@ -247,45 +217,16 @@ export default function MapDirectory(props: Props) {
     if (answered.current && answered.current !== lastKey && selection.length && !selection.every(id => offices.some(o => o.id === id))) setSelection([])
     answered.current = lastKey
   })
-  if (lastSearched !== searched) {
-    setLastSearched(searched)
-    setCustom(null)
-  }
-  const start = useMemo(() => near ? { point: near.point, label: near.label, middle: false, wide: false }
-    : pins.points.length ? startOf(town, pins.points) : null, [near, town, pins.points])
-  const origin = custom ?? start?.point ?? null
-  const { rows: base, letters } = useMemo(() =>
-    candidates(offices, pins.points, origin, registry.letters, plans, near ? radius : null), [offices, pins.points, origin, registry.letters, plans, near, radius])
-  if (registry.session !== session) {
-    setRegistry({ session, letters: new Map() })
-  } else if (ready && letters.size !== registry.letters.size) setRegistry({ session, letters })
-
-  // An office with no point yet stays in the list under a ring or the map
-  // area: it cannot be measured, and the line beside the map counts it.
-  // Around a place, where every town's offices are held, only when its own
-  // town is that place or has an office within the ring.
-  const around = near && radius !== null
-    ? new Set([near.id, ...base.filter(r => r.point && r.distance <= radius).map(r => townOf(r.office))]) : null
-  const matches = (r: Candidate, limit = radius, box = area) => r.point
-    ? inArea(r.point, box) && (limit === null || r.distance <= limit)
-    : !around || around.has(townOf(r.office))
-  const onlyTaking = !!props.full && hash.taking
-  const eligible = base.filter(row => matches(row))
-  const scope = onlyTaking ? eligible.filter(row => taking(row.office)) : eligible
-  const ordered = order(scope, sort, plans)
-  const rows = preview ? ordered.map(r => r.point ? { ...r, distance: miles(preview, r.point) } : r) : ordered
-  const summary = props.summary
-  useFaxLine(summary?.count && (radius || area) ? {
-    ...summary,
-    count: { n: rows.length, noun: rows.length === 1 ? 'office' : 'offices' },
-  } : summary)
+  // While the point is dragged only the miles follow it; the list is decided again when it is let go.
+  const rows = preview ? listing.rows.map(r => r.point ? { ...r, distance: miles(preview, r.point) } : r) : listing.rows
+  useFaxLine(props.summary)
   const chosen = selection.flatMap(id => rows.filter(r => r.office.id === id))
   const selected = chosen.length === 1 ? chosen[0] : undefined
   const open = chosen.length > 0
   const index = selected ? rows.indexOf(selected) : -1
-  const from = custom || preview ? 'Custom point' : start?.label ?? ''
+  const from = moved || preview ? 'Custom point' : start?.label ?? ''
   // Only the middle of the results, never with a town filter or a point the person set.
-  const middle = active && !town && !custom && !preview && start?.middle ? start : null
+  const middle = active && !town && !moved && !preview && start?.middle ? start : null
   const note = middle ? (middle.wide ? WIDE_NOTE : MIDDLE_NOTE) : undefined
   // "Choose a town" opens the filters and, once they are drawn, the town picker.
   const townPicker = useRef(false)
@@ -391,16 +332,12 @@ export default function MapDirectory(props: Props) {
     scope: intakeSwitch,
     // A ring looks past the town's line: the border, which dims the rest, is not drawn then.
     rows, plans, selected, town, outlines: near ? NO_PLANS : props.outlines, pending: !ready, suites: chosen.length > 1 ? chosen : undefined, street: zoomed, origin: preview ?? origin,
-    from, radius, hot, custom: !!custom, note, wide: !!middle?.wide, capped, expanded, onExpand: props.full ? undefined : setExpanded, onBadged: setBadged,
+    from, radius, hot, custom: moved, note, wide: !!middle?.wide, capped, expanded, onExpand: props.full ? undefined : setExpanded, onBadged: setBadged,
     onArea: box => { props.onBrowse(); setArea(box); if (open) setSelection([]) },
     onRadius: changeRadius,
     onOpen: show, onHover: hover, onMove(point, moving) {
       setPreview(moving ? point : null)
-      // A new starting point re-deals the letters in the new list order.
-      if (!moving) {
-        setCustom(point)
-        setRegistry({ session, letters: new Map() })
-      }
+      if (!moving) listing.moveTo(point)
     },
   }
   const chips = props.chips.filter(c => c.key !== 'name')
@@ -425,19 +362,11 @@ export default function MapDirectory(props: Props) {
       onClick={e => { removed.current = { chip: e.currentTarget, at: i, keys: e.detail === 0 }; c.onRemove() }}>
       {icon && <Icon size={15} name={icon} />}{c.label}<Icon size={props.full ? 13 : 14} name="x" /></button>
   })
-  const alternatives = [
-    { label: 'Within ' + radius + ' mi', count: radius ? base.filter(r => matches(r, null, area)).length : 0, onDrop: () => setRadius(null) },
-    { label: 'Map area', count: area ? base.filter(r => matches(r, radius, null)).length : 0, onDrop: () => setArea(null) },
-  ]
-  // Nothing within the distance: the next one that has an office.
-  const wider = near && radius !== null ? RADII.filter(n => n > radius)
-    .map(n => ({ miles: n, count: base.filter(r => r.point && matches(r, n)).length })).find(w => w.count > 0) : undefined
-  const drop = alternatives.find(a => a.count > 0) ?? (!radius && !area ? props.drop : undefined)
+  const drop = listing.offer ?? props.drop
   const projected = rows.flatMap(r => r.point ? [r.point] : [])
   // Past the cap a row can miss its pin only because the pins are a
   // different thousand: the capped line says what the page holds instead.
   const unplaced = ready && !capped && pins.status !== 'nomap' && pins.status !== 'error' ? rows.length - projected.length : 0
-  const away = around && ready && !onlyTaking ? base.filter(r => !r.point && !matches(r)).length : 0
   // Another place around the same offices is a new view of the map.
   const visiblePins = { ...pins, key: near ? near.id + ' ' + lastKey : lastKey, points: projected }
   const known = plans.length ? rows.filter(r => confirmed(r.office, plans)).length : 0
@@ -500,7 +429,7 @@ export default function MapDirectory(props: Props) {
           props.onClear()
           setArea(null)
           setRadius(null)
-          setCustom(null)
+          listing.moveTo(null)
         }}>Clear all</button>
         {origin && <p>Straight-line miles from {from}</p>}
         {capped && <p>{CAPPED_RINGS}</p>}
@@ -514,7 +443,7 @@ export default function MapDirectory(props: Props) {
             {plans.length > 0 && rows.length > 0 && <span className="mx-aside">, {confirmedLine(known, rows.length, plans)}</span>}
             {unplaced > 0 && <span className="mx-aside">, {unplacedLine(unplaced)}</span>}</>}</h1>
           {active && <label className="mx-sort"><Icon name="sort" size={15} />
-            <select value={sort} aria-label="Sort by" title="Nearest uses straight-line miles" onChange={e => setSort(e.target.value as Sort)}>
+            <select value={listing.sort} aria-label="Sort by" title="Nearest uses straight-line miles" onChange={e => listing.setSort(e.target.value as Sort)}>
               <option value="distance">Nearest first</option><option value="name">Name</option><option value="taking">Taking first</option>
             </select><Icon name="down" size={13} /></label>}
           {active && rows.length > 1 && <small className="mx-pos" aria-hidden="true">{place + 1} of {rows.length}</small>}
@@ -524,7 +453,7 @@ export default function MapDirectory(props: Props) {
           : only && radius !== null && !pending ? only.cut
             ? <>Too many offices match to list every town, so only those in {only.places} are here. <button type="button" onClick={() => setFiltersOpen(true)}>Add a filter</button> to see nearby towns too.</>
             : onlyLine(only.places, radius)
-          : away > 0 ? awayLine(away)
+          : away > 0 ? awayLine(away, !moved && !!near?.town)
           : middle && rows.length > 0 && <MiddleNote wide={middle.wide} onTown={chooseTown} />}</p>
         <div className="mx-rows" ref={strip} key={session} role="group" aria-label="Offices" aria-describedby={keysId} onKeyDown={move} onFocus={e => {
           const id = Number((e.target as HTMLElement).closest('[data-row]')?.getAttribute('data-row'))

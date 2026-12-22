@@ -53,9 +53,9 @@ export function cappedLine(shown: number, total: number) {
     ' matches. Add a filter to narrow them; distance rings and the map area work once every match fits.'
 }
 export const CAPPED_RINGS = 'Distance rings work once a filter brings every match onto this page.'
-/** Around a town with a distance set: offices left out because nobody can say how far they are. */
-export function awayLine(n: number) {
-  return `Not listed: ${n.toLocaleString()} ${n === 1 ? 'office' : 'offices'} in other towns, not on the map yet.`
+/** With a distance set: offices left out because nobody can say how far they are. `elsewhere`: the picked town's own are listed. */
+export function awayLine(n: number, elsewhere: boolean) {
+  return `Not listed: ${n.toLocaleString()} ${n === 1 ? 'office' : 'offices'} ${elsewhere ? 'in other towns, ' : ''}not on the map yet.`
 }
 /** A distance is set and only the picked places are searched. */
 export function onlyLine(places: string, miles: number) {

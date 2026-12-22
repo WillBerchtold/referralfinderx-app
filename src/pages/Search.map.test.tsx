@@ -7,6 +7,9 @@ import type { OfficeFilters } from '../lib/types'
 import { DEFAULT_SETTINGS } from '../lib/settingsStorage'
 import { resetPrefQueueForTests } from '../lib/uiPrefs'
 import { PaletteContext, type PagePaletteHandlers } from '../lib/palette'
+import type { FaxLineSay } from '../components/faxLine'
+import { setZipsForTests } from '../map/placeIndex'
+import type { MapPanelProps } from '../map/MapPanel'
 import { fixtureApi } from '../dev/fixtureApi'
 import { insurancePlans } from '../dev/fixtureData'
 
@@ -20,7 +23,7 @@ import { insurancePlans } from '../dev/fixtureData'
  *  - with no tile address or no WebGL, the list works and one line stands where the map would be.
  */
 
-const { api, profileRef, panel, gl, engine } = vi.hoisted(() => ({
+const { api, profileRef, panel, gl, engine, header } = vi.hoisted(() => ({
   api: {
     listSpecialties: vi.fn(() => Promise.resolve([{ value: 'Cardiology', count: 12 }])),
     listInsurancePlans: vi.fn(() => Promise.resolve(insurancePlans)),
@@ -41,6 +44,8 @@ const { api, profileRef, panel, gl, engine } = vi.hoisted(() => ({
   panel: { imported: 0 },
   gl: { ok: true },
   engine: { loads: 0 },
+  /** What the page last said in the header line. */
+  header: { say: null as FaxLineSay | null },
 }))
 
 vi.mock('../lib/api', async () => {
@@ -66,6 +71,7 @@ vi.mock('../lib/columns', async () => {
   const actual = await vi.importActual<typeof import('../lib/columns')>('../lib/columns')
   return { ...actual, useSearchColumnPrefs: () => ({ selected: [], toggle: vi.fn() }) }
 })
+vi.mock('../components/faxLine', () => ({ useFaxLine: (say: FaxLineSay | null) => { header.say = say ?? header.say } }))
 vi.mock('./OfficeDetailPanel', () => ({ default: () => null }))
 vi.mock('./directory/DirectoryRecordPanel', () => ({ default: () => null }))
 vi.mock('./directory/LayerResults', () => ({ default: () => null }))
@@ -83,7 +89,9 @@ vi.mock('../map/engine', () => ({
 function mockPanel() {
   vi.doMock('../map/MapPanel', () => {
     panel.imported++
-    return { default: () => <div data-testid="maplibre-canvas" /> }
+    return { default: ({ scene }: MapPanelProps) => <><div data-testid="maplibre-canvas" />
+      {scene && [['Move to Eugene', 44.05, -123.09], ['Move to the ocean', 0, -150]].map(([name, lat, lon]) =>
+        <button key={name} onClick={() => scene.onMove({ lat: Number(lat), lon: Number(lon) }, false)}>{name}</button>)}</> }
   })
 }
 
@@ -146,8 +154,11 @@ function Address() {
   return <p data-testid="address">{decodeURIComponent(search) + hash}</p>
 }
 
+/** What the page gave the command palette. */
+let palette: MutableRefObject<PagePaletteHandlers>
+
 function renderSearch(path = '/?specialty=Cardiology', full = false) {
-  const paletteRef: MutableRefObject<PagePaletteHandlers> = { current: {} }
+  const paletteRef = palette = { current: {} }
   return render(
     <PaletteContext.Provider value={paletteRef}>
       <MemoryRouter initialEntries={[path]}>
@@ -218,6 +229,62 @@ describe('Search with the map', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remove Within 25 mi' }))
     await waitFor(() => expect(listCall().locations).toEqual(['town:5507953000']))
     await waitFor(() => expect(document.querySelectorAll('[data-row]')).toHaveLength(inTown))
+  })
+
+  it('exports the offices the page lists, in its order, with a distance and without', async () => {
+    for (const hash of ['#within=5', '']) {
+      const files: Blob[] = []
+      vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: (b: Blob) => { files.push(b); return 'blob:file' }, revokeObjectURL: () => {} }))
+      renderSearch('/?locations=town%3A5507953000&specialty=Cardiology&insurances=3' + hash)
+      await waitFor(() => expect(countLine()).toMatch(/^[1-9]\d* offices?/))
+      await waitFor(() => expect(palette.current.actions).toHaveLength(1))
+      const listed = [...document.querySelectorAll('[data-row] .mx-identity b')].map(el => el.textContent)
+      const answers = [...document.querySelectorAll('[data-row] .mx-plans')].map(el => el.textContent!.split(': ')[1])
+      palette.current.actions![0].run()
+      await waitFor(() => expect(files).toHaveLength(1))
+      const text = await new Promise<string>((done) => { const r = new FileReader(); r.onload = () => done(String(r.result)); r.readAsText(files[0]) })
+      const lines = text.replace(/^\uFEFF/, '').split('\n').slice(1).map((line) => line.slice(1, -1).split('","'))
+      expect(lines.map((l) => l[0])).toEqual(listed)
+      expect(lines.map((l) => l[7])).toEqual(answers)
+      cleanup()
+    }
+  })
+
+  it('counts what the town alone lists for taking the distance away, and offers nothing when that is none', async () => {
+    renderSearch('/?locations=town%3A5507953000&specialty=Cardiology#within=1')
+    fireEvent.click(await screen.findByText('Move to the ocean'))
+    const remove = await screen.findByRole('button', { name: /^Remove Within 1 mi · / })
+    const offered = remove.textContent!.split(' · ')[1]
+    fireEvent.click(remove)
+    await waitFor(() => expect(listCall().locations).toEqual(['town:5507953000']))
+    await waitFor(() => expect(countLine()).toBe(offered))
+    expect(document.querySelectorAll('[data-row]')).toHaveLength(parseInt(offered))
+    cleanup()
+    // Another town has this specialty; the picked one has none, near or in it.
+    api.listOffices.mockImplementation(async (f: OfficeFilters) => f.locations ? { rows: [], total: 0 } : fixtureApi.listOffices!(f))
+    renderSearch('/?locations=town%3A5507953000&specialty=Cardiology#within=1')
+    fireEvent.click(await screen.findByText('Move to the ocean'))
+    await waitFor(() => expect(countLine()).toBe('0 offices'))
+    await waitFor(() => expect(api.listOffices.mock.calls.some(([f]) => f.limit === 1 && f.locations)).toBe(true))
+    expect(screen.queryByRole('button', { name: /^Remove Within 1 mi · / })).toBeNull()
+  })
+
+  it('says the distance is from the point the person set, once it is moved', async () => {
+    api.listPlaces.mockImplementationOnce((...a: unknown[]) => (fixtureApi.listPlaces as (...a: unknown[]) => Promise<never>)(...a))
+    renderSearch('/?locations=town%3A5507953000&specialty=Cardiology#within=25')
+    await waitFor(() => expect(header.say?.words).toMatch(/^Cardiology within 25 miles of Milwaukee,/))
+    fireEvent.click(await screen.findByText('Move to Eugene'))
+    await waitFor(() => expect(header.say?.words).toMatch(/^Cardiology within 25 miles of the point you set,/))
+    expect(header.say?.count?.n).toBe(document.querySelectorAll('[data-row]').length)
+  })
+
+  it('lists the town alone, and says so, when the offices’ points do not load', async () => {
+    api.listPlaces.mockImplementationOnce((...a: unknown[]) => (fixtureApi.listPlaces as (...a: unknown[]) => Promise<never>)(...a))
+    api.listOfficePoints.mockImplementation((f: OfficeFilters) => f.locations ? fixtureApi.listOfficePoints!(f) : Promise.reject(new Error('down')))
+    renderSearch('/?locations=town%3A5507953000&specialty=Cardiology#within=25')
+    expect(await screen.findByText(/^Only offices in Milwaukee are listed, not every office within 25 mi\.$/)).toBeInTheDocument()
+    expect(listCall().locations).toEqual(['town:5507953000'])
+    expect(screen.queryByText(/^Not listed:/)).toBeNull()
   })
 
   it('keeps focus on a filter when removing the town takes the distance with it', async () => {
@@ -462,6 +529,39 @@ describe('the full map page', () => {
     fireEvent.change(box(), { target: { value: 'cardiologist' } })
     await waitFor(() => expect(listCall().spanish).toBeUndefined())
     expect(listCall().age_under_months).toBeUndefined()
+  })
+
+  it('opens an office picked by name on its own town, which its text alone names', async () => {
+    const all = await fixtureApi.listOffices!({ limit: 1000 })
+    const office = all.rows.find((o) => !o.town && o.location === 'Milwaukee, WI')!
+    renderSearch('/', true)
+    await waitFor(() => expect(api.listPlaces).toHaveBeenCalled())
+    fireEvent.focus(box())
+    fireEvent.change(box(), { target: { value: office.provider_name } })
+    fireEvent.click(await screen.findByRole('option', { name: new RegExp('^' + office.provider_name) }))
+    await waitFor(() => expect(address()).toBe('?locations=town:5507953000#card=' + office.id))
+    expect(box().value).toBe('in Milwaukee')
+  })
+
+  it('counts only the offices taking new patients for a removal when only those are listed', async () => {
+    renderSearch('/?locations=town%3A5507953000&specialty=Absent#taking=1', true)
+    const remove = await screen.findByRole('button', { name: /^Remove Absent · / })
+    const offered = parseInt(remove.textContent!.split(' · ')[1])
+    fireEvent.click(remove)
+    await waitFor(() => expect(document.querySelectorAll('[data-row]')).toHaveLength(offered))
+  })
+
+  it('says no office matches in a place, not that it has none, when anything else is asked for', async () => {
+    setZipsForTests('5', { 53202: [43.04, -87.9] })
+    renderSearch('/?locations=zip%3A53202&specialty=Absent', true)
+    expect(await screen.findByText(/^No sample offices match in /)).toBeInTheDocument()
+  })
+
+  it('says under the box that the distance is from the point the person set, once it is moved', async () => {
+    renderSearch('/?locations=town%3A5507953000&specialty=Cardiology#within=10', true)
+    fireEvent.click(await screen.findByText('Move to Eugene'))
+    fireEvent.change(box(), { target: { value: 'neurologist' } })
+    expect(await screen.findByText('Still within 10 miles of the point you set.')).toBeVisible()
   })
 
   it('opens an office picked by name whose town the place names do not hold', async () => {

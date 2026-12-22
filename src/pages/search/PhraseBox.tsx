@@ -9,6 +9,8 @@ interface Props {
   vocabulary: PhraseVocabulary
   /** The search the page is showing now. */
   current: PhraseFilters
+  /** The person moved the starting point: the distance is no longer from the place. */
+  moved?: boolean
   /** `replace`: the same typing goes on, so the step replaces the last instead of adding one for Back. */
   onApply: (filters: PhraseFilters, replace?: boolean) => void
   /** Offices whose names match the words, for the list under the box. */
@@ -40,7 +42,7 @@ const KIND_WORD: Record<Suggestion['kind'], string> = { place: 'Place', specialt
  * Text that looks like a patient's details is never read: the search pauses
  * and says why. Nothing typed leaves the browser.
  */
-const PhraseBox = forwardRef<HTMLInputElement, Props>(function PhraseBox({ vocabulary, current, onApply, findOffices, onOffice, placeId }, ref) {
+const PhraseBox = forwardRef<HTMLInputElement, Props>(function PhraseBox({ vocabulary, current, moved, onApply, findOffices, onOffice, placeId }, ref) {
   const [text, setText] = useState(() => writePhrase(current, vocabulary))
   const [note, setNote] = useState('')
   const [unused, setUnused] = useState<string[]>([])
@@ -214,7 +216,7 @@ const PhraseBox = forwardRef<HTMLInputElement, Props>(function PhraseBox({ vocab
 
   // While the list is open, a word it offers to finish is not left out yet.
   const left = unused.filter(word => !items.some(i => plain(i.label).split(' ').some(w => w.startsWith(word))))
-  const still = namesAny(reading) && !reading.location ? writePlace(current, vocabulary) : ''
+  const still = namesAny(reading) && !reading.location ? writePlace(current, vocabulary, moved ? 'the point you set' : undefined) : ''
   const say = note || [still && `Still ${still}.`, left.length && `Not used: ${left.join(' ')}. Filters has more choices.`].filter(Boolean).join(' ')
 
   const option = (i: number) => `${list}-${i}`

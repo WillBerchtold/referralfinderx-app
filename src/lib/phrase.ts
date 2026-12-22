@@ -165,14 +165,14 @@ export function keepPlace(reading: PhraseReading, current: PhraseFilters): Phras
     : { ...noDistance(reading), location }
 }
 
-/** The place and its distance in words: "in Milwaukee", "within 10 miles of Milwaukee"; '' for a place with no name yet. */
-export function writePlace({ location, within }: Pick<PhraseFilters, 'location' | 'within'>, vocabulary: PhraseVocabulary): string {
+/** The place and its distance in words: "in Milwaukee", "within 10 miles of Milwaukee"; '' for a place with no name yet. `from`: what the distance starts at when it is not the place. */
+export function writePlace({ location, within }: Pick<PhraseFilters, 'location' | 'within'>, vocabulary: PhraseVocabulary, from?: string): string {
   if (!location) return ''
   const own = vocabulary.places.find(p => p.id === location)?.label.replace(/,\s*[A-Z]{2}$/, '')
   // Any other place keeps its state ("Cleveland, OH"), so the words read back as the same place.
   const place = own ?? vocabulary.placeLabel?.(location)
   if (!place) return ''
-  return within === null ? 'in ' + place : `within ${within} ${within === 1 ? 'mile' : 'miles'} of ${place}`
+  return within === null ? 'in ' + place : `within ${within} ${within === 1 ? 'mile' : 'miles'} of ${from ?? place}`
 }
 
 /** The phrase a set of filters reads as, for the box after a chip is removed or the page is reloaded. */
