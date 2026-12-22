@@ -484,10 +484,17 @@ describe('the head, the acts and the foot', () => {
   it('retypes the fax header line while Suggest a change is open, counts the changes, and hands the line back', async () => {
     const { FaxLineContext } = await import('../components/faxLine')
     type Say = { words?: string; count?: { n: number; noun: string } } | null
-    let line: Say = { words: 'Sample search words' }
-    const publish = (next: Say | ((held: Say) => Say)) => { line = typeof next === 'function' ? next(line) : next }
+    // As the shell holds it: the page's words, and what is said over them.
+    let page: Say = { words: 'Sample search words' }
+    let over: Say = null
+    let line: Say = page
+    const publish = (next: Say, isOver?: boolean) => {
+      if (isOver) over = next
+      else page = next
+      line = over ?? page
+    }
     render(
-      <FaxLineContext.Provider value={publish as (say: Say) => void}>
+      <FaxLineContext.Provider value={publish}>
         <OfficeDetailPanel officeId={7} showTitle={false} />
       </FaxLineContext.Provider>,
     )

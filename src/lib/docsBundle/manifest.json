@@ -74,7 +74,7 @@
     {
       "id": "settings",
       "title": "Settings, appearance and your account",
-      "answers": "What each Settings tab holds: how the app looks, the help links, your password and two-step sign-in.",
+      "answers": "What each Settings tab holds: how the app looks, the help links, and how you sign in.",
       "minLevel": "lite",
       "to": "/docs/settings"
     },

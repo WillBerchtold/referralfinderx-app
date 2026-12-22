@@ -2,7 +2,7 @@ import {
   createContext, Fragment, memo, startTransition, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState,
   useSyncExternalStore,
 } from 'react'
-import type { Dispatch, ReactNode, SetStateAction } from 'react'
+import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ApiError, api } from '../lib/api'
 import type { AgeRangeIn, ChangeRequestPayload, InsuranceStatus, Office, OfficeFilters, PersonalNote, PlaceOption, ValueCount } from '../lib/types'
@@ -47,7 +47,7 @@ import NoteList from '../components/NoteList'
 import OfficeHistorySection from '../components/OfficeHistorySection'
 import RecordHeader from '../components/RecordHeader'
 import { usePageHeadingLevel } from '../components/pageTitle'
-import { FaxLineContext, useFaxLine, type FaxLineSay } from '../components/faxLine'
+import { useFaxLine } from '../components/faxLine'
 import OfficeDirectorySection from './directory/OfficeDirectorySection'
 import { isHttpUrl, phoneText, regionUnlessTown, TAG_TYPE_LABEL, type OfficeDirectoryData } from '../lib/directory'
 import { KIND_CLASS, kindOf, useTagKinds } from './search/compact/tagKinds'
@@ -894,25 +894,14 @@ function FaxLineNamesOffice({ name }: { name: string }) {
  * Oconomowoc", then the changes counted as they are made ("1 change"). The
  * shell retypes the words as they change.
  *
- * The line has one speaker at a time (components/faxLine.ts), and Search is
- * speaking when the form opens from its drawer. So this takes the line over
- * and hands back what was there when the form closes: the shell's setter
- * takes an updater, which reads what the line held (outside the shell the
- * setter is a no-op and so is this).
+ * It is said over the page's own words (components/faxLine.ts), so a search
+ * that answers while the form is open changes only what shows once it closes.
  */
 function FaxLineSuggests({ office, changes }: { office: Office; changes: number }) {
-  // The context is typed for a plain value; this caller hands it an updater (faxLine.ts).
-  const publish = useContext(FaxLineContext) as unknown as Dispatch<SetStateAction<FaxLineSay | null>>
-  const before = useRef<FaxLineSay | null | undefined>(undefined)
-  const words = `Suggest a change: ${office.provider_name}${office.location ? `, ${office.location}` : ''}`
-  useEffect(() => {
-    publish((held) => {
-      if (before.current === undefined) before.current = held
-      return { words, count: { n: changes, noun: changes === 1 ? 'change' : 'changes' } }
-    })
-  }, [publish, words, changes])
-  // Read when the update runs, not now: the take-over above may not have run yet.
-  useEffect(() => () => publish(() => before.current ?? null), [publish])
+  useFaxLine({
+    words: `Suggest a change: ${office.provider_name}${office.location ? `, ${office.location}` : ''}`,
+    count: { n: changes, noun: changes === 1 ? 'change' : 'changes' },
+  }, true)
   return null
 }
 

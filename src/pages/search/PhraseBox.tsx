@@ -58,7 +58,7 @@ const PhraseBox = forwardRef<HTMLInputElement, Props>(function PhraseBox({ vocab
   }, [ref])
   // A search changed from outside the box (a chip removed, Back, a shared
   // link, the lists arriving) rewrites the box when what it reads differs.
-  // `sent`: a search the box itself just sent keeps the words as typed.
+  // `sent`: a search the box itself just sent keeps the words as typed, until the page moves on from it.
   // `awaiting`: the page may reach that search in steps; until it does, what it shows on the way never rewrites the box.
   // `typed`: words typed since the box last followed the page; lists arriving late never replace them.
   const [follow, setFollow] = useState<{ sent: PhraseFilters | null; awaiting: boolean; typed: boolean }>({ sent: null, awaiting: false, typed: false })
@@ -71,9 +71,13 @@ const PhraseBox = forwardRef<HTMLInputElement, Props>(function PhraseBox({ vocab
     if (ours) {
       // The search arrived: stop waiting. A timer still running then changes nothing.
       if (follow.awaiting) setFollow(f => ({ ...f, awaiting: false }))
-    } else if (!follow.awaiting && !(listsOnly && follow.typed) && !samePhraseFilters(readPhrase(text, vocabulary), current)) {
-      if (follow.typed) setFollow(f => ({ ...f, typed: false }))
-      setText(writePhrase(current, vocabulary))
+    } else if (!follow.awaiting && !(listsOnly && follow.typed)) {
+      // The page has left the search the box sent: Forward to it later is a change from outside too.
+      if (follow.sent) setFollow(f => ({ ...f, sent: null }))
+      if (!samePhraseFilters(readPhrase(text, vocabulary), current)) {
+        if (follow.typed) setFollow(f => ({ ...f, typed: false }))
+        setText(writePhrase(current, vocabulary))
+      }
     }
   }
   // One typing, one step for Back: the first search it makes adds a step, the rest replace it.

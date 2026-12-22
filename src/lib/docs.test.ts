@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import manifestJson from './docsBundle/manifest.json'
 import bodiesJson from './docsBundle/bodies.json'
 import {
+  bodiesForSignIn,
   DOC_LEVEL_RANK,
   DOC_LEVEL_ROLE,
   docShelfOptions,
@@ -95,6 +96,30 @@ describe('the level a role reads at', () => {
     expect(docReadableBy(entry('b', 'basic'), 'lite')).toBe(false)
     expect(docReadableBy(entry('b', 'basic'), 'basic')).toBe(true)
     expect(docReadableBy(entry('b', 'basic'), 'advanced')).toBe(true)
+  })
+})
+
+describe('a part marked for one sign-in', () => {
+  it('is left out of a build with the other, whether it is a block or one term of a list', () => {
+    const bodies: DocBodies = {
+      one: {
+        id: 'one', standfirst: ['One.'], blocks: [
+          { type: 'p', text: ['both'] },
+          { type: 'p', signIn: 'password', text: ['password'] },
+          { type: 'p', signIn: 'organization', text: ['organization'] },
+          { type: 'terms', caption: '', items: [
+            { term: 'both', text: [] },
+            { term: 'password', signIn: 'password', text: [] },
+            { term: 'organization', signIn: 'organization', text: [] },
+          ] },
+        ],
+      },
+    }
+    for (const signIn of ['password', 'organization'] as const) {
+      const words = bodiesForSignIn(bodies, signIn).one.blocks
+        .flatMap((block) => (block.type === 'terms' ? block.items.map((item) => item.term) : block.type === 'p' ? block.text : []))
+      expect(words).toEqual(['both', signIn, 'both', signIn])
+    }
   })
 })
 

@@ -1737,6 +1737,7 @@
       },
       {
         "type": "p",
+        "signIn": "password",
         "text": [
           {
             "kind": "ui",
@@ -1772,6 +1773,38 @@
       },
       {
         "type": "p",
+        "signIn": "organization",
+        "text": [
+          {
+            "kind": "ui",
+            "text": "Account"
+          },
+          " holds ",
+          {
+            "kind": "ui",
+            "text": "Profile"
+          },
+          ", ",
+          {
+            "kind": "ui",
+            "text": "How you sign in"
+          },
+          " and ",
+          {
+            "kind": "ui",
+            "text": "Automatic sign-out"
+          },
+          ". The ",
+          {
+            "kind": "ui",
+            "text": "Email"
+          },
+          " in your profile is for contact only."
+        ]
+      },
+      {
+        "type": "p",
+        "signIn": "password",
         "text": [
           "To change your password, type the ",
           {
@@ -1793,6 +1826,7 @@
       },
       {
         "type": "p",
+        "signIn": "password",
         "text": [
           {
             "kind": "ui",
@@ -1820,6 +1854,18 @@
           },
           " to turn it on. Lost your phone? A Master at your clinic can reset two-step sign-in for you."
         ]
+      },
+      {
+        "type": "p",
+        "signIn": "organization",
+        "text": [
+          "You sign in with your organization’s account, so your password and two-step sign-in are set there, not in this app. To change your email address, press ",
+          {
+            "kind": "ui",
+            "text": "Sign in again"
+          },
+          " first: the change needs a sign-in in the last 10 minutes."
+        ]
       }
     ]
   },
@@ -1836,6 +1882,7 @@
       },
       {
         "type": "list",
+        "signIn": "password",
         "items": [
           [
             "A password of at least ",
@@ -1860,6 +1907,29 @@
               "kind": "ui",
               "text": "You sign in with a password only."
             }
+          ],
+          [
+            {
+              "kind": "ui",
+              "text": "Automatic sign-out"
+            },
+            ": it signs you out after a stretch with no clicks or typing, with a minute's warning first. It is set ",
+            {
+              "kind": "ui",
+              "text": "Only on this computer."
+            }
+          ],
+          [
+            "What each account can do is checked by the server, not only by what the screen shows."
+          ]
+        ]
+      },
+      {
+        "type": "list",
+        "signIn": "organization",
+        "items": [
+          [
+            "Your organization’s account: you sign in with it, and your password and two-step sign-in are set there, not in this app."
           ],
           [
             {
@@ -1949,6 +2019,7 @@
         "items": [
           {
             "term": "Forgotten password",
+            "signIn": "password",
             "text": [
               "Use ",
               {
@@ -1965,8 +2036,16 @@
           },
           {
             "term": "Lost or new phone",
+            "signIn": "password",
             "text": [
               "A Master at your clinic can reset two-step sign-in for you."
+            ]
+          },
+          {
+            "term": "Forgotten password, or a lost phone",
+            "signIn": "organization",
+            "text": [
+              "Both belong to your organization’s account. Ask your organization’s IT team: a Master cannot reset them in this app."
             ]
           },
           {
@@ -2317,6 +2396,7 @@
           },
           {
             "term": "A wrong current password",
+            "signIn": "password",
             "text": [
               "“That current password isn't right.”"
             ]
@@ -6159,6 +6239,7 @@
       },
       {
         "type": "steps",
+        "signIn": "password",
         "items": [
           [
             "Open ",
@@ -6261,7 +6342,107 @@
         ]
       },
       {
+        "type": "steps",
+        "signIn": "organization",
+        "items": [
+          [
+            "Open ",
+            {
+              "kind": "ui",
+              "text": "Master settings"
+            },
+            ", then the ",
+            {
+              "kind": "ui",
+              "text": "Users"
+            },
+            " tab."
+          ],
+          [
+            "Under ",
+            {
+              "kind": "ui",
+              "text": "Add a user"
+            },
+            ", fill in ",
+            {
+              "kind": "ui",
+              "text": "Username"
+            },
+            " and ",
+            {
+              "kind": "ui",
+              "text": "Email"
+            },
+            ", which must be their work address. ",
+            {
+              "kind": "ui",
+              "text": "Name"
+            },
+            " is optional."
+          ],
+          [
+            "Choose the ",
+            {
+              "kind": "ui",
+              "text": "Access level"
+            },
+            ": ",
+            {
+              "kind": "ui",
+              "text": "Lite"
+            },
+            ", ",
+            {
+              "kind": "ui",
+              "text": "Basic"
+            },
+            ", ",
+            {
+              "kind": "ui",
+              "text": "Advanced"
+            },
+            " or ",
+            {
+              "kind": "ui",
+              "text": "Master"
+            },
+            "."
+          ],
+          [
+            "Choose ",
+            {
+              "kind": "ui",
+              "text": "How they'll sign in"
+            },
+            ": ",
+            {
+              "kind": "ui",
+              "text": "Setup link"
+            },
+            " or ",
+            {
+              "kind": "ui",
+              "text": "Emailed invite"
+            },
+            "."
+          ],
+          [
+            "For a level below Master, tick the teams they join: everyone below Master is on a team."
+          ],
+          [
+            "Press ",
+            {
+              "kind": "ui",
+              "text": "Add user"
+            },
+            "."
+          ]
+        ]
+      },
+      {
         "type": "p",
+        "signIn": "password",
         "text": [
           "A temporary password or a setup link is shown once, with ",
           {
@@ -6269,6 +6450,18 @@
             "text": "Copy"
           },
           ". Share it with them directly; they set their own password the first time they sign in."
+        ]
+      },
+      {
+        "type": "p",
+        "signIn": "organization",
+        "text": [
+          "A setup link is shown once, with ",
+          {
+            "kind": "ui",
+            "text": "Copy"
+          },
+          ", and works once. Share it with them directly; they open it and sign in with their organization’s account at that work address."
         ]
       },
       {
@@ -6333,6 +6526,7 @@
           },
           {
             "term": "Reset password",
+            "signIn": "password",
             "text": [
               "Pick how the new password arrives under ",
               {
@@ -6348,7 +6542,25 @@
             ]
           },
           {
+            "term": "New setup link",
+            "signIn": "organization",
+            "text": [
+              "Pick how the link arrives under ",
+              {
+                "kind": "ui",
+                "text": "New setup link by"
+              },
+              ", then press ",
+              {
+                "kind": "ui",
+                "text": "New setup link"
+              },
+              ". If their work address changed, type the new one first."
+            ]
+          },
+          {
             "term": "Reset two-step",
+            "signIn": "password",
             "text": [
               "For a lost or replaced phone. It clears their authenticator app and ends their open sessions, so check who you are talking to first."
             ]
@@ -6380,8 +6592,16 @@
       },
       {
         "type": "p",
+        "signIn": "password",
         "text": [
           "Changing a username changes the name that person signs in with. Their password, access level and history stay as they are."
+        ]
+      },
+      {
+        "type": "p",
+        "signIn": "organization",
+        "text": [
+          "Changing a username does not change how that person signs in. Their access level and history stay as they are."
         ]
       },
       {
