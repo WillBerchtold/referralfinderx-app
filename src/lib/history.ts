@@ -43,7 +43,7 @@ export const CHANGE_TYPE_LABEL: Record<string, string> = {
   // clinic's ages set from its own notes and Pedi marks. Never in the review
   // queue (UNREVIEWED_CHANGE_TYPES server-side).
   clinic_seed: "Set from the clinic's own records",
-  // An office that onboarding step 5 added to the clinic's own directory
+  // An office that Load a spreadsheet added to the clinic's own directory
   // from the list it sent. Written by the match, never
   // by a person and never by the engine; its row reads "Added from your list
   // on {day}" (`clinicListLine`). Lower-cased, this label also ends the Show
@@ -246,7 +246,7 @@ export function changeSentence(changeType: string, offices: number, details?: nu
     // it. The server's summary sentence names the engine and nothing else.
     case 'harvest_apply':
       return 'An automatic update'
-    // An office the clinic's own list added at onboarding. The line
+    // An office the clinic's own list added. The line
     // under it says where it came from and when (`clinicListLine`).
     case 'clinic_list':
       return 'A new office'
@@ -306,7 +306,7 @@ export const SYSTEM_CHANGE_TYPES: readonly string[] = ['harvest_apply', 'clinic_
 /**
  * The system-only change types that are NOT the engine's work (the API's
  * `NOT_ENGINE_SYSTEM_TYPES`). A `clinic_list`
- * row is an office the clinic's own list added at onboarding step 5: it never
+ * row is an office the clinic's own list added: it never
  * reads as the data hygiene engine and never as a deleted account's
  * ("someone no longer listed"); it reads "Added from your list on {day}".
  */
