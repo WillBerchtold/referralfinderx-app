@@ -697,6 +697,46 @@ describe('Show me against the compact results', () => {
     expect(folds).not.toHaveBeenCalled()
     expect(opens).toHaveBeenCalledTimes(1)
   })
+
+  /** The open Specialty list. Its counts show only while no specialty is chosen. */
+  function specialtyList(names: [string, number][], chosen?: string) {
+    const list = document.createElement('div')
+    list.setAttribute('role', 'dialog')
+    const field = document.createElement('div')
+    field.dataset.tour = 'filter-specialty'
+    field.append(list)
+    document.body.append(field)
+    const state = { chosen }
+    const draw = (rows: number) => {
+      list.replaceChildren(...names.slice(0, rows).map(([name, n]) => {
+        const row = document.createElement('button')
+        row.setAttribute('aria-pressed', String(name === state.chosen))
+        row.append(Object.assign(document.createElement('span'), { textContent: name }))
+        if (!state.chosen) row.append(Object.assign(document.createElement('span'), { textContent: String(n) }))
+        row.addEventListener('click', () => {
+          state.chosen = state.chosen === name ? undefined : name
+          draw(names.length)
+        })
+        return row
+      }))
+    }
+    return { state, draw }
+  }
+
+  it('picks the specialty with the most offices from the whole list, which draws a few rows at a time', async () => {
+    const { state, draw } = specialtyList([['Acupuncture', 4], ['Cardiology', 9], ['Physical Therapy', 12]])
+    draw(2)
+    requestAnimationFrame(() => draw(3))
+    await showMeOf('pick-specialty').showMe!()
+    expect(state.chosen).toBe('Physical Therapy')
+  })
+
+  it('takes the chosen specialty off first, so the counts it goes by are there', async () => {
+    const { state, draw } = specialtyList([['Acupuncture', 4], ['Cardiology', 9], ['Family Medicine', 7]], 'Family Medicine')
+    draw(3)
+    await showMeOf('pick-specialty').showMe!()
+    expect(state.chosen).toBe('Cardiology')
+  })
 })
 
 describe('the tour on a wide screen', () => {

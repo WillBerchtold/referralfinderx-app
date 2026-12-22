@@ -183,17 +183,41 @@ const CHOICE = `${PICKER} button[aria-pressed]`
  *  step waits for them itself, saying so). */
 const SPECIALTY_CHOSEN = `${tour('filter-specialty')}[data-set]`
 
+/** Each choice ends with its count of offices, while no specialty is chosen. */
+const officesIn = (b: HTMLElement) => Number(b.lastElementChild?.textContent?.replace(/\D/g, '') || 0)
+
+/** Every choice in the open list, which draws a few rows a frame: read once it stops growing. */
+async function allChoices(): Promise<HTMLElement[]> {
+  if (!(await waitForSelector(CHOICE))) return []
+  let seen = -1
+  for (;;) {
+    const choices = [...document.querySelectorAll<HTMLElement>(CHOICE)]
+    if (choices.length === seen) return choices
+    seen = choices.length
+    await new Promise((resolve) => setTimeout(resolve, 60))
+  }
+}
+
 /**
  * Opens Specialty (if it isn't open) and presses the choice with the most
  * offices -- the one most likely to have groups to show -- unless it is
- * pressed already. Never presses a chosen one again, which would unpick it.
+ * pressed already. A choice already made hides the counts, so it comes off
+ * first; without counts the first name in the list would win.
  */
 async function pickFullestSpecialty(): Promise<void> {
   if (!q(PICKER)) await clickWhenReady(`${tour('filter-specialty')} button`)
-  if (!(await waitForSelector(CHOICE))) return
-  // Each choice ends with its count of offices.
-  const count = (b: HTMLElement) => Number(b.lastElementChild?.textContent?.replace(/\D/g, '') || 0)
-  const best = [...document.querySelectorAll<HTMLElement>(CHOICE)].reduce((a, b) => (count(b) > count(a) ? b : a))
+  let choices = await allChoices()
+  const chosen = choices.find((b) => b.getAttribute('aria-pressed') === 'true')
+  if (chosen && !choices.some(officesIn)) {
+    chosen.click()
+    const until = performance.now() + 2000
+    while (!choices.some(officesIn) && performance.now() < until) {
+      if (!q(PICKER)) await clickWhenReady(`${tour('filter-specialty')} button`)
+      choices = await allChoices()
+    }
+  }
+  if (!choices.length) return
+  const best = choices.reduce((a, b) => (officesIn(b) > officesIn(a) ? b : a))
   if (best.getAttribute('aria-pressed') !== 'true') best.click()
 }
 
