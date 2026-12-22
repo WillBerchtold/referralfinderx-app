@@ -11,7 +11,7 @@
           "lines": [
             "Search by specialty, town, the patient’s age, insurance and whether an office takes new patients, then narrow the list with tags.",
             "Each office keeps its fax, phone and address in one place, with buttons to copy the fax number or a short summary.",
-            "Every office shows the day someone last checked it."
+            "Every office shows the day someone last checked it, or that nobody has yet."
           ]
         },
         {
@@ -26,7 +26,7 @@
           "title": "Keep the list right",
           "lines": [
             "Load the list you already have from an Excel or CSV file. You see what will be added before anything changes.",
-            "Anyone can suggest a change or a new office. A reviewer approves it, and the office’s history keeps who did what.",
+            "Staff with Basic access or higher can suggest a change or a new office, and anyone can report a problem. A reviewer approves each change, and the office’s history keeps who did what.",
             "Mark an office closed today, or set the day it closes."
           ]
         },

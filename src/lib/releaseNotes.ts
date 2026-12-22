@@ -11,7 +11,8 @@ import { renameIn } from './appNameRule'
  *     title and its lines ("New", "Improved" and "Fixed" are enough for most);
  *   - a patch has one `line`.
  * The card shows the newest major or minor release and every patch since it.
- * The version here is the one a ticket's technical details carry, too.
+ * The version is the server repository's release number (this repository has no
+ * releases of its own), and a ticket's technical details carry it, too.
  */
 
 export type ReleaseClass = 'major' | 'minor' | 'patch'

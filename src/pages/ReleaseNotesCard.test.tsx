@@ -91,4 +91,9 @@ describe('the shipped notes', () => {
     const days = releases.map((r) => r.date)
     expect(days).toEqual([...days].sort().reverse())
   })
+
+  it('never name the short brand or how the directory is built', () => {
+    const text = JSON.stringify(RELEASE_NOTES.releases)
+    expect(text).not.toMatch(/\bRFX\b|\bAI\b|harvest|scrap|crawl|Anthropic|Claude/i)
+  })
 })
