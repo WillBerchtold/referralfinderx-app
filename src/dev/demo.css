@@ -70,6 +70,7 @@ html.demo #root { padding-top: var(--demo-strip, 34px); }
 html.demo .h-dvh { height: calc(100dvh - var(--demo-strip, 34px)); }
 html.demo .mx.mx-page,
 html.demo .fixed.inset-0,
+html.demo .fixed.inset-y-0,
 html.demo .psheet-root { top: var(--demo-strip, 34px); }
 
 /* In a frame the map's own theme switch is left out: the page around it
