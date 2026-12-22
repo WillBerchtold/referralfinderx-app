@@ -66,6 +66,7 @@ import PhoneRecordSheet from './search/PhoneRecordSheet'
 import { faxWords } from './search/faxWords'
 import { recordNoteLines, referralOf, specialistNoteLookup, SpecialistNotesContext, type SpecialistNoteLookup } from './search/specialistReferred'
 import HowDoI from '../components/HowDoI'
+import { useTutorial } from '../components/tutorialContext'
 import { formatMapHash, useMapHash } from '../map/hashState'
 import { mapAllowed, mapDrawable } from '../map/access'
 import { outlineIds } from '../map/outlines'
@@ -410,7 +411,10 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
   // basemap file is set and the browser has WebGL. Otherwise the ordinary
   // directory opens, never a page built around a missing map.
   const mapReady = mapAllowed(profile) && mapDrawable()
-  const mapOn = mapReady && !directory
+  // The tour walks the ordinary directory: its steps point at the filters and
+  // the results there, and the map page has neither.
+  const { running: touring = false } = useTutorial()
+  const mapOn = mapReady && !directory && (full || !touring)
   const [browseAll, setBrowseAll] = useState(false)
   const [specialties, setSpecialties] = useState<ValueCount[]>([])
   const [insurancePlans, setInsurancePlans] = useState<InsurancePlan[]>([])
