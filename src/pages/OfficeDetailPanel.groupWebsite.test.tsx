@@ -200,7 +200,7 @@ describe('the group block follows the profile', () => {
       const { payload } = await submit()
       expect(payload).toEqual({ phone: '(262) 555-0199' })
       expect(flat(document.body)).not.toMatch(/Part of a group/)
-      expect(within(document.body).queryByText('If this office belongs to a practice or health system, tell us which.')).toBeNull()
+      expect(within(document.body).queryByText('If this office belongs to a practice or health system, say which.')).toBeNull()
     })
   }
 })

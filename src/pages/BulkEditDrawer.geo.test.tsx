@@ -94,7 +94,7 @@ describe('bulk edit sends the town by id', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Review changes' }))
     fireEvent.click(screen.getByRole('button', { name: 'Submit for review' }))
     const alert = await screen.findByRole('alert')
-    expect(alert).toHaveTextContent('That town is not on our list yet. Pick one from the list, or ask us to add it.')
+    expect(alert).toHaveTextContent('That town is not on the list yet. Pick one from the list, or ask for it to be added.')
     expect(screen.getByRole('combobox', { name: 'Town' })).toHaveAttribute('aria-invalid', 'true')
   })
 })

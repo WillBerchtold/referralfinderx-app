@@ -82,7 +82,7 @@ interface Props {
   canCreate?: (query: string) => boolean
   /**
    * Shown after "No matches" in the list: a control for what to do about a
-   * name that is not there (the standard lists' "Ask us to add it"). Gets the
+   * name that is not there (the standard lists' "Ask to add it"). Gets the
    * typed text and a function that clears it and closes the list.
    */
   emptyAction?: (query: string, done: () => void) => ReactNode

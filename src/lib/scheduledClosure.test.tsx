@@ -106,8 +106,8 @@ describe('closedDayRow: a closing day that ended without closing the office', ()
     ...closeEvent,
     closure: { ...closeEvent.closure!, takes_effect_on: '2026-11-15', applied_by: applied, schedule_ended: how },
   })
-  it('"cancelled" reads "Closing day cancelled", never "Closes"', () => {
-    expect(closedDayRow(ended('cancelled'))).toEqual({ term: 'Closing day cancelled', value: '15 Nov 2026' })
+  it('"cancelled" reads "Closing day canceled", never "Closes"', () => {
+    expect(closedDayRow(ended('cancelled'))).toEqual({ term: 'Closing day canceled', value: '15 Nov 2026' })
   })
   it('"dropped" reads "Closing day no longer needed", never "Closed ... by Data hygiene engine"', () => {
     expect(closedDayRow(ended('dropped'))).toEqual({ term: 'Closing day no longer needed', value: '15 Nov 2026' })
@@ -130,9 +130,9 @@ describe('HistoryEventDetail: the closed-day row', () => {
     expect(row()?.textContent).toBe('Closed15 Nov 2026 by Data hygiene engine')
   })
 
-  it('reads "Closing day cancelled" for a cancelled one, with no "Closes" anywhere', () => {
+  it('reads "Closing day canceled" for a cancelled one, with no "Closes" anywhere', () => {
     show({ ...closeEvent, closure: { ...closeEvent.closure!, takes_effect_on: '2026-11-15', schedule_ended: 'cancelled' } })
-    expect(row()?.textContent).toBe('Closing day cancelled15 Nov 2026')
+    expect(row()?.textContent).toBe('Closing day canceled15 Nov 2026')
     expect(document.body.textContent).not.toMatch(/Closes|by Data hygiene engine/)
   })
 
@@ -158,11 +158,11 @@ describe('the fixture clinic', () => {
 })
 
 describe('the fixture trail: a cancelled closing day', () => {
-  it('carries a cancelled closing day that reads "Closing day cancelled"', async () => {
+  it('carries a cancelled closing day that reads "Closing day canceled"', async () => {
     const { historyEvents } = await import('../dev/fixtureData')
     const ev = historyEvents.find((e) => e.id === 'hist-scheduled-close-cancelled')!
     expect(ev.closure?.schedule_ended).toBe('cancelled')
-    expect(closedDayRow(ev)).toEqual({ term: 'Closing day cancelled', value: '31 Oct 2026' })
+    expect(closedDayRow(ev)).toEqual({ term: 'Closing day canceled', value: '31 Oct 2026' })
   })
 })
 

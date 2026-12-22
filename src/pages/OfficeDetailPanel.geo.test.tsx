@@ -155,9 +155,9 @@ describe('Suggest a change files the town by id', () => {
   it('says how to get a missing town added: Basic is pointed to Ask or report', async () => {
     const askOpen = vi.fn()
     await openForm(askOpen)
-    expect(screen.getByText(/Not on the list\?/)).toHaveTextContent('Not on the list? Tell us in Ask or report.')
-    expect(screen.queryByRole('button', { name: /Ask us to add it/ })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Tell us in Ask or report' }))
+    expect(screen.getByText(/Not on the list\?/)).toHaveTextContent('Not on the list? Use Ask or report.')
+    expect(screen.queryByRole('button', { name: /Ask to add it/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Use Ask or report' }))
     expect(askOpen).toHaveBeenCalledWith({ category: 'data_problem' })
   })
 

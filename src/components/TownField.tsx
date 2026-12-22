@@ -8,7 +8,6 @@ import { ASK_OR_REPORT_ACTION, useListAsk } from '../lib/listAsk'
 import type { PlaceOption } from '../lib/types'
 import TechDetailsNote from './TechDetailsNote'
 import { useTechDetails } from '../lib/techDetails'
-import { APP_NAME } from '../lib/appName'
 
 export type { TownPick } from '../lib/townPick'
 
@@ -20,7 +19,7 @@ export type { TownPick } from '../lib/townPick'
  * panel under it, in the form's own flow, so it is never cut by a drawer's
  * edge and fits a 390 phone. A pick closes it. The county is not asked: it
  * comes with the town and shows, read only, under the field. A town that is
- * not on the list is not typed in: "Not on the list? Ask us to add it."
+ * not on the list is not typed in: "Not on the list? Ask to add it."
  */
 
 export interface TownFieldProps {
@@ -35,7 +34,7 @@ export interface TownFieldProps {
   error?: string
   /** Show the county under the field after a pick (default true). */
   showCounty?: boolean
-  /** Show "Not on the list? Ask us to add it." (default true). */
+  /** Show "Not on the list? Ask to add it." (default true). */
   askLine?: boolean
   className?: string
   /** For a caller's own focus target. */
@@ -188,14 +187,14 @@ const ASK_LINK =
 const TOWN_REQUEST_MAX = 120
 
 /**
- * "Not on the list? Ask us to add it." -- sends a town request
+ * "Not on the list? Ask to add it." -- sends a town request
  * (POST /requests/addition, kind town) with the name typed in
- * a small box on the same line, then says "Sent to ReferralFinderX." It sits
+ * a small box on the same line, then says "Sent to your clinic’s Masters." It sits
  * inside the office forms and their hint lines, so it is no form of its own:
  * Enter in the box sends, and never submits the form around it.
  *
  * The request route is for Advanced and Master accounts.
- * A Lite or Basic account gets "Tell us in Ask or report", which opens that drawer; outside the app shell, nothing.
+ * A Lite or Basic account gets "Use Ask or report", which opens that drawer; outside the app shell, nothing.
  */
 export function TownAskLine() {
   const { request, ask } = useListAsk()
@@ -237,14 +236,14 @@ function TownRequestLine() {
   }
 
   if (state === 'sent') {
-    return <span data-town-ask="" role="status">Sent to {APP_NAME}.</span>
+    return <span data-town-ask="" role="status">Sent to your clinic’s Masters.</span>
   }
   if (state === 'closed') {
     return (
       <span data-town-ask="">
         Not on the list?{' '}
         <button type="button" className={ASK_LINK} onClick={() => setState('open')}>
-          Ask us to add it.
+          Ask to add it.
         </button>
       </span>
     )

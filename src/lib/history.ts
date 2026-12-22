@@ -427,7 +427,7 @@ export function dayMonthYear(iso: string | null): string {
  * value. An approved closing whose day was ahead reads "Closes 15 Nov 2026"
  * until it takes effect, then "Closed 15 Nov 2026 by Data hygiene engine"
  * (the approver's line is unchanged). A closing day that ended without
- * closing the office never says either: "Closing day cancelled" (a steward
+ * closing the office never says either: "Closing day canceled" (a steward
  * canceled it) or "Closing day no longer needed" (the office was closed
  * another way first), with its day. Any other closed day reads "Closed on
  * 15 Nov 2026".
@@ -447,7 +447,7 @@ export function closedDayRow(event: Pick<HistoryEvent, 'closure'>): { term: stri
 
 /** How a closing day that ended without closing the office reads. */
 const SCHEDULE_ENDED: Record<string, string> = {
-  cancelled: 'Closing day cancelled',
+  cancelled: 'Closing day canceled',
   dropped: 'Closing day no longer needed',
 }
 

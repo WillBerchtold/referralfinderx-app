@@ -1664,7 +1664,7 @@ export const historyEvents: HistoryEvent[] = [
     rejection_reason: '',
   },
   // A closing day a steward cancelled before it came. The
-  // office stays open; the event reads "Closing day cancelled", never "Closes".
+  // office stays open; the event reads "Closing day canceled", never "Closes".
   {
     id: 'hist-scheduled-close-cancelled',
     change_type: 'close_office',

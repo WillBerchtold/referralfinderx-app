@@ -93,7 +93,7 @@ async function addName(text: string) {
 
 const requestList = () => screen.getByRole('list', { name: 'Names to ask for' })
 const listed = () => within(requestList()).getAllByRole('listitem').map((li) => li.firstChild?.textContent)
-const sendButton = () => screen.getByRole('button', { name: /^Ask ReferralFinderX to add \d+ names?$/ })
+const sendButton = () => screen.getByRole('button', { name: /^Ask to add \d+ names?$/ })
 
 const FIVE = ['Lymphedema clinic', 'Wound care center', 'Lactation support', 'Travel medicine', 'Hand therapy']
 
@@ -104,7 +104,7 @@ describe('an unmatched name goes into "Names to ask for", never into the office'
     render(<Harness />)
     typeInto('Lymphedema clinic')
     expect(await screen.findByText(/No matches for/)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Ask us to add it' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Ask to add it' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Add to the request' }))
     expect(listed()).toEqual(['Lymphedema clinic'])
     expect(changes).toEqual([])
@@ -180,12 +180,12 @@ describe('an unmatched name goes into "Names to ask for", never into the office'
 describe('the send button, success and failure', () => {
   it('the button counts the names; singular for one', async () => {
     render(<Harness />)
-    expect(screen.queryByRole('button', { name: /Ask ReferralFinderX to add/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Ask to add/ })).toBeNull()
     await addName('Lymphedema clinic')
-    expect(sendButton()).toHaveTextContent('Ask ReferralFinderX to add 1 name')
+    expect(sendButton()).toHaveTextContent('Ask to add 1 name')
     await addName('Wound care center')
     await addName('Lactation support')
-    expect(sendButton()).toHaveTextContent('Ask ReferralFinderX to add 3 names')
+    expect(sendButton()).toHaveTextContent('Ask to add 3 names')
   })
 
   it('the technical details note sits with the button', async () => {
@@ -199,16 +199,16 @@ describe('the send button, success and failure', () => {
     render(<Harness />)
     for (const n of FIVE.slice(0, 3)) await addName(n)
     fireEvent.click(sendButton())
-    expect(await screen.findByText('Sent to ReferralFinderX. One request for 3 names.')).toBeInTheDocument()
+    expect(await screen.findByText('Sent to your clinic’s Masters. One request for 3 names.')).toBeInTheDocument()
     expect(screen.queryByRole('list', { name: 'Names to ask for' })).toBeNull()
-    expect(screen.queryByRole('button', { name: /Ask ReferralFinderX to add/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Ask to add/ })).toBeNull()
   })
 
   it('one name sent reads "One request for 1 name."', async () => {
     render(<Harness />)
     await addName('Lymphedema clinic')
     fireEvent.click(sendButton())
-    expect(await screen.findByText('Sent to ReferralFinderX. One request for 1 name.')).toBeInTheDocument()
+    expect(await screen.findByText('Sent to your clinic’s Masters. One request for 1 name.')).toBeInTheDocument()
   })
 
   it('a failure keeps the list and says so in a plain sentence', async () => {
@@ -250,8 +250,8 @@ describe('the server says a name is on the standard list', () => {
     const line = await screen.findByText((_, el) => el?.textContent === 'We use the name Cardiology.' && el.tagName === 'SPAN')
     expect(within(line).getByText('Cardiology').tagName).toBe('B')
     expect(listed()).toEqual(['Lymphedema clinic', 'Wound care center'])
-    expect(screen.queryByText(/Sent to ReferralFinderX/)).toBeNull()
-    expect(sendButton()).toHaveTextContent('Ask ReferralFinderX to add 2 names')
+    expect(screen.queryByText(/Sent to your clinic’s Masters/)).toBeNull()
+    expect(sendButton()).toHaveTextContent('Ask to add 2 names')
     expect(changes).toEqual([])
   })
 
@@ -342,14 +342,14 @@ describe('roles and the plain path', () => {
     expect(listed()).toEqual(['Lymphedema clinic'])
   })
 
-  it('Lite gets "Tell us in Ask or report", no list and nothing sent', async () => {
+  it('Lite gets "Use Ask or report", no list and nothing sent', async () => {
     role.current = 'lite'
     const open = vi.fn()
     render(<Harness open={open} />)
     typeInto('Lymphedema clinic')
     expect(await screen.findByText(/No matches for/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Add to the request' })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Tell us in Ask or report' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Use Ask or report' }))
     expect(open).toHaveBeenCalledWith({ category: 'data_problem' })
     expect(requestAddition).not.toHaveBeenCalled()
   })
@@ -360,15 +360,15 @@ describe('roles and the plain path', () => {
     typeInto('Lymphedema clinic')
     expect(await screen.findByText(/No matches for/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Add to the request' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Tell us in Ask or report' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Use Ask or report' })).toBeNull()
   })
 
   it('the plain path (no standardList) keeps the single ask', async () => {
     render(<Harness standardList={false} />)
     typeInto('Lymphedema clinic')
-    fireEvent.click(await screen.findByRole('button', { name: 'Ask us to add it' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Ask to add it' }))
     expect(screen.queryByRole('list', { name: 'Names to ask for' })).toBeNull()
-    fireEvent.click(await screen.findByRole('button', { name: 'Ask us to add it' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Ask to add it' }))
     await waitFor(() => expect(requestAddition).toHaveBeenCalledWith({ kind: 'specialty', text: 'Lymphedema clinic', tech_details: expect.any(Object) }))
   })
 
@@ -376,7 +376,7 @@ describe('roles and the plain path', () => {
     role.current = 'staff'
     render(<Harness standardList={false} />)
     typeInto('Lymphedema clinic')
-    expect(await screen.findByRole('button', { name: 'Tell us in Ask or report' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Use Ask or report' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Add to the request' })).toBeNull()
   })
 })
@@ -388,7 +388,7 @@ describe('keyboard and screen reader', () => {
     expect(requestList().tagName).toBe('UL')
     expect(screen.getByRole('button', { name: 'Remove Lymphedema clinic from the request' })).toBeInTheDocument()
     fireEvent.click(sendButton())
-    const sent = await screen.findByText('Sent to ReferralFinderX. One request for 1 name.')
+    const sent = await screen.findByText('Sent to your clinic’s Masters. One request for 1 name.')
     const status = sent.closest('[role="status"]')
     expect(status).not.toBeNull()
     expect(status?.getAttribute('aria-live') ?? 'polite').toBe('polite')
@@ -415,7 +415,7 @@ describe('keyboard and screen reader', () => {
 })
 
 describe('words on screen', () => {
-  it('no internal word on screen; ReferralFinderX in full', async () => {
+  it('no internal word on screen, and no short name', async () => {
     requestAddition.mockRejectedValueOnce(Object.assign(new ApiError(400, 'Request failed (400)', 'on_standard_list'), {
       onStandardList: [{ index: 0, name: 'Cardiology', key: 'specialty:cardiology', kind: 'specialty' }],
     }))
@@ -425,7 +425,7 @@ describe('words on screen', () => {
     fireEvent.click(sendButton())
     await screen.findByRole('button', { name: 'Add Cardiology' })
     const text = container.textContent ?? ''
-    expect(text).toMatch(/ReferralFinderX/)
+    expect(text).toMatch(/Ask to add 2 names|Lymphedema clinic/)
     expect(text).not.toMatch(/\bRFX\b|vocabulary|catalog|canonical|\bkeys?\b|\btags?\b/i)
   })
 })
@@ -549,7 +549,7 @@ describe('names waiting are not sent by saving the office', () => {
     await addName('Lymphedema clinic')
     expect(screen.getByText(NOT_SENT)).toBeInTheDocument()
     fireEvent.click(sendButton())
-    expect(await screen.findByText('Sent to ReferralFinderX. One request for 1 name.')).toBeInTheDocument()
+    expect(await screen.findByText('Sent to your clinic’s Masters. One request for 1 name.')).toBeInTheDocument()
     expect(screen.queryByText(NOT_SENT)).toBeNull()
   })
 

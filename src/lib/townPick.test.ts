@@ -49,7 +49,7 @@ describe('townWire and townRefusal', () => {
 
   it('knows the API’s three sentences and nothing else', () => {
     expect(townRefusal('Choose the town from the list.')).toBe('Choose the town from the list.')
-    expect(townRefusal(' That town is not on our list yet. Pick one from the list, or ask us to add it. ')).toBe('That town is not on our list yet. Pick one from the list, or ask us to add it.')
+    expect(townRefusal(' That town is not on our list yet. Pick one from the list, or ask us to add it. ')).toBe('That town is not on the list yet. Pick one from the list, or ask for it to be added.')
     expect(townRefusal('That place is not part of the town chosen.')).toBe('That place is not part of the town chosen.')
     expect(townRefusal('Something else went wrong')).toBeNull()
     expect(townRefusal(undefined)).toBeNull()
@@ -59,7 +59,7 @@ describe('townWire and townRefusal', () => {
 describe('a refusal that names one location', () => {
   it('reads the sentence alone and the location it names', () => {
     const m = 'locations.1.town: That town is not on our list yet. Pick one from the list, or ask us to add it.'
-    expect(townRefusal(m)).toBe('That town is not on our list yet. Pick one from the list, or ask us to add it.')
+    expect(townRefusal(m)).toBe('That town is not on the list yet. Pick one from the list, or ask for it to be added.')
     expect(townRefusalSite(m)).toBe(1)
     expect(townRefusalSite('locations.12.place: That place is not part of the town chosen.')).toBe(12)
   })

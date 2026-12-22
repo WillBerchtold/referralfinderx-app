@@ -52,18 +52,19 @@ export function townWire(pick: TownPick): { town: TownId; place?: PlaceAliasId }
   return pick.place ? { town: pick.town, place: pick.place } : { town: pick.town }
 }
 
-/** The three sentences the API answers a typed town with: shown as written, at the field. */
-export const TOWN_REFUSALS: readonly string[] = [
-  'Choose the town from the list.',
-  'That town is not on our list yet. Pick one from the list, or ask us to add it.',
-  'That place is not part of the town chosen.',
+/** The three sentences the API answers a typed town with, and the words shown at the field for each. */
+const TOWN_REFUSALS: readonly (readonly [said: string, shown: string])[] = [
+  ['Choose the town from the list.', 'Choose the town from the list.'],
+  ['That town is not on our list yet. Pick one from the list, or ask us to add it.',
+    'That town is not on the list yet. Pick one from the list, or ask for it to be added.'],
+  ['That place is not part of the town chosen.', 'That place is not part of the town chosen.'],
 ]
 
-/** The API's sentence when it is (or carries) one of the town refusals, else null. The sentence alone: a
+/** The words for a town refusal when the message is (or carries) one, else null. The sentence alone: a
  *  field name the API puts beside it ("locations.1.town: ...") is never shown. */
 export function townRefusal(message: string | null | undefined): string | null {
   const m = (message ?? '').trim()
-  return TOWN_REFUSALS.find((t) => m === t || m.includes(t)) ?? null
+  return TOWN_REFUSALS.find(([said]) => m.includes(said))?.[1] ?? null
 }
 
 /** The location a town refusal names (`locations.<i>.town` or `.place`), or null when it names none. */

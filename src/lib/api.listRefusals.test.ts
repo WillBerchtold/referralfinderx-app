@@ -30,7 +30,7 @@ describe('list refusals read as plain sentences', () => {
     const err = await api.updateOffice(5, { specialty: 'Sample' }).catch((e: unknown) => e)
     expect(err).toBeInstanceOf(ApiError)
     expect((err as ApiError).code).toBe('unknown_subspecialty')
-    expect((err as ApiError).message).toBe('That subspecialty is not on our list. Pick one from the list, or ask us to add it.')
+    expect((err as ApiError).message).toBe('That subspecialty is not on the list. Pick one from the list, or ask for it to be added.')
   })
   it('hidden_plan', async () => {
     refuse('hidden_plan')

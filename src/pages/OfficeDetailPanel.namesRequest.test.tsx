@@ -74,8 +74,8 @@ describe('Suggest a change, Basic, two new subspecialty names', () => {
     const list = screen.getByRole('list', { name: 'Names to ask for' })
     expect(within(list).getAllByRole('listitem').map((li) => li.firstChild?.textContent)).toEqual(['Lymphedema clinic', 'Wound care center'])
 
-    fireEvent.click(screen.getByRole('button', { name: 'Ask ReferralFinderX to add 2 names' }))
-    expect(await screen.findByText('Sent to ReferralFinderX. One request for 2 names.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Ask to add 2 names' }))
+    expect(await screen.findByText('Sent to your clinic’s Masters. One request for 2 names.')).toBeInTheDocument()
     expect(requestAddition).toHaveBeenCalledTimes(1)
     expect(requestAddition).toHaveBeenCalledWith({
       kind: 'specialty',

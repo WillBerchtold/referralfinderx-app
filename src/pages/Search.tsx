@@ -2187,7 +2187,7 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
                     Add an office
                   </button>
                 </p>
-                <p className="cr-empty-hint">Tell us its name and town. It shows for everyone once it is checked.</p>
+                <p className="cr-empty-hint">Give its name and town. It shows for everyone once it is checked.</p>
               </div>
             )}
           </section>

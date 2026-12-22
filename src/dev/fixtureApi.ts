@@ -1499,7 +1499,7 @@ const TOUR_CHECKS: Record<string, TourCheck> = {
 }
 
 const SENDER_LINE = {
-  received: 'Received. We aim to check it within 1 business day.',
+  received: 'Received.',
   checked: 'Checked by the data hygiene engine. Waiting for a reviewer.',
   late: 'Taking longer than usual.',
   approved: 'Your update request was approved.',
@@ -1614,12 +1614,12 @@ export const fixtureApi: Partial<typeof api> = {
   // held (409), as live.
   listStandardList: async (kind?: StandardListKind): Promise<StandardListEntry[]> => {
     await delay()
-    if (release1Off()) throw new ApiError(409, "The standard list isn't open for your clinic yet.", 'standard_list_unavailable')
+    if (release1Off()) throw new ApiError(409, "The standard list isn't available here.", 'standard_list_unavailable')
     return libraryEntries(kind)
   },
   addStandardNames: async (keys: string[]): Promise<StandardAddResult> => {
     await delay()
-    if (release1Off()) throw new ApiError(409, "The standard list isn't open for your clinic yet.", 'standard_list_unavailable')
+    if (release1Off()) throw new ApiError(409, "The standard list isn't available here.", 'standard_list_unavailable')
     const byKey = new Map(libraryEntries().map((e) => [e.key, e]))
     if (new URLSearchParams(window.location.search).get('stdlist') === 'refuse' || keys.some((k) => !byKey.has(k))) {
       throw new ApiError(400, 'Request failed (400)', 'not_on_standard_list')

@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { TownAskLine } from './TownField'
 import { AskOrReportContext } from '../lib/tickets'
 
-// "Ask us to add it" files POST /requests/addition, which only Advanced and Master
+// "Ask to add it" files POST /requests/addition, which only Advanced and Master
 // accounts may send. Below that level the town line offers Ask or report.
 
 afterEach(cleanup)
@@ -33,9 +33,9 @@ describe.each(['lite', 'staff'])('below Advanced (%s): the town line opens Ask o
   it('offers Ask or report, never the request route', () => {
     role.current = r
     const open = inShell(<TownAskLine />)
-    expect(screen.queryByRole('button', { name: /Ask us to add it/ })).toBeNull()
-    expect(screen.getByText(/Not on the list\?/)).toHaveTextContent('Not on the list? Tell us in Ask or report.')
-    fireEvent.click(screen.getByRole('button', { name: 'Tell us in Ask or report' }))
+    expect(screen.queryByRole('button', { name: /Ask to add it/ })).toBeNull()
+    expect(screen.getByText(/Not on the list\?/)).toHaveTextContent('Not on the list? Use Ask or report.')
+    fireEvent.click(screen.getByRole('button', { name: 'Use Ask or report' }))
     expect(open).toHaveBeenCalledWith({ category: 'data_problem' })
     expect(requestAddition).not.toHaveBeenCalled()
   })
@@ -47,16 +47,16 @@ describe.each(['lite', 'staff'])('below Advanced (%s): the town line opens Ask o
   })
 })
 
-describe.each(['steward', 'owner'])('Advanced and Master (%s): Ask us to add it sends a town request', (r) => {
+describe.each(['steward', 'owner'])('Advanced and Master (%s): Ask to add it sends a town request', (r) => {
   it('sends the typed town and says it was sent', async () => {
     role.current = r
     const open = inShell(<TownAskLine />)
-    fireEvent.click(screen.getByRole('button', { name: 'Ask us to add it.' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Ask to add it.' }))
     fireEvent.change(screen.getByLabelText('Town name'), { target: { value: 'Made Up Town' } })
     fireEvent.click(screen.getByRole('button', { name: 'Send request' }))
     // The request also carries the technical details note.
     await waitFor(() => expect(requestAddition).toHaveBeenCalledWith({ kind: 'town', text: 'Made Up Town', tech_details: expect.any(Object) }))
-    expect(await screen.findByText('Sent to ReferralFinderX.')).toBeInTheDocument()
+    expect(await screen.findByText('Sent to your clinic’s Masters.')).toBeInTheDocument()
     expect(open).not.toHaveBeenCalled()
   })
 })
@@ -64,6 +64,6 @@ describe.each(['steward', 'owner'])('Advanced and Master (%s): Ask us to add it 
 it('no profile at all reads as below Advanced', () => {
   role.current = null
   inShell(<TownAskLine />)
-  expect(screen.queryByRole('button', { name: /Ask us to add it/ })).toBeNull()
-  expect(screen.getByRole('button', { name: 'Tell us in Ask or report' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /Ask to add it/ })).toBeNull()
+  expect(screen.getByRole('button', { name: 'Use Ask or report' })).toBeInTheDocument()
 })

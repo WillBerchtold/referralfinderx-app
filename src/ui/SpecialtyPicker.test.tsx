@@ -338,7 +338,7 @@ describe('SpecialtyPicker names we use', () => {
     const input = screen.getByRole('combobox')
     typeInto(input, 'Lymphedema clinic')
     expect(await screen.findByText(/No matches for/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Ask us to add it' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ask to add it' })).toBeInTheDocument()
     expect(screen.queryByRole('option', { name: /Lymphedema clinic/ })).toBeNull()
     fireEvent.keyDown(input, { key: 'Enter' })
     expect(screen.queryByRole('button', { name: 'Remove Lymphedema clinic' })).toBeNull()
@@ -362,7 +362,7 @@ describe('SpecialtyPicker names we use', () => {
     answer([])
     expect(await screen.findByText(/No matches for/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Remove Lymphedema clinic' })).toBeNull()
-    expect(screen.getByRole('button', { name: 'Ask us to add it' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ask to add it' })).toBeInTheDocument()
     suggest.mockImplementation(defaultSuggestImpl)
   })
 
@@ -376,18 +376,18 @@ describe('SpecialtyPicker names we use', () => {
     suggest.mockImplementation(defaultSuggestImpl)
   })
 
-  it('Ask us to add it sends kind specialty with the typed words and shows a plain sent line', async () => {
+  it('Ask to add it sends kind specialty with the typed words and shows a plain sent line', async () => {
     requestAddition.mockReset()
     requestAddition.mockResolvedValue({ ticket_id: 1, ref: 'T-1', kind: 'specialty' })
     render(<Harness />)
     typeInto(screen.getByRole('combobox'), 'Lymphedema clinic')
-    fireEvent.click(await screen.findByRole('button', { name: 'Ask us to add it' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Ask to add it' }))
     // The list's button opens the request line with its note; the line's button sends.
-    fireEvent.click(await screen.findByRole('button', { name: 'Ask us to add it' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Ask to add it' }))
     // The request also carries the technical details note.
     await waitFor(() => expect(requestAddition).toHaveBeenCalledWith({ kind: 'specialty', text: 'Lymphedema clinic', tech_details: expect.any(Object) }))
-    expect(await screen.findByText('Sent to ReferralFinderX.')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Ask us to add it' })).toBeNull()
+    expect(await screen.findByText('Sent to your clinic’s Masters.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ask to add it' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Remove Lymphedema clinic' })).toBeNull()
   })
 
@@ -396,13 +396,13 @@ describe('SpecialtyPicker names we use', () => {
     requestAddition.mockRejectedValue(new Error('down'))
     render(<Harness />)
     typeInto(screen.getByRole('combobox'), 'Lymphedema clinic')
-    fireEvent.click(await screen.findByRole('button', { name: 'Ask us to add it' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Ask to add it' }))
     // The list's button opens the request line with its note; the line's button sends.
-    fireEvent.click(await screen.findByRole('button', { name: 'Ask us to add it' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Ask to add it' }))
     expect(await screen.findByText(/Could not send that\./)).toBeInTheDocument()
     requestAddition.mockResolvedValue({})
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    expect(await screen.findByText('Sent to ReferralFinderX.')).toBeInTheDocument()
+    expect(await screen.findByText('Sent to your clinic’s Masters.')).toBeInTheDocument()
     expect(requestAddition).toHaveBeenCalledTimes(2)
   })
 
@@ -416,7 +416,7 @@ describe('SpecialtyPicker names we use', () => {
     expect(await screen.findByRole('option', { name: /OBGYN/ })).toBeInTheDocument()
   })
 
-  it('the subspecialty cell never saves a typed name off the list: no typed row, one Ask us to add it button', async () => {
+  it('the subspecialty cell never saves a typed name off the list: no typed row, one Ask to add it button', async () => {
     requestAddition.mockReset()
     requestAddition.mockResolvedValue({})
     render(<Harness mode="tags" />)
@@ -426,9 +426,9 @@ describe('SpecialtyPicker names we use', () => {
     expect(screen.queryByRole('option', { name: /Lymphedema clinic/ })).toBeNull()
     fireEvent.keyDown(input, { key: 'Enter' })
     expect(screen.queryByRole('button', { name: 'Remove Lymphedema clinic' })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Ask us to add it' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Ask to add it' }))
     // The list's button opens the request line with its note; the line's button sends.
-    fireEvent.click(await screen.findByRole('button', { name: 'Ask us to add it' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Ask to add it' }))
     await waitFor(() =>
       // The request also carries the technical details note.
       expect(requestAddition).toHaveBeenCalledWith({ kind: 'specialty', text: 'Tag: Lymphedema clinic', tech_details: expect.any(Object) }))

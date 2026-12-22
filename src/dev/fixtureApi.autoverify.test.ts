@@ -16,7 +16,7 @@ type Loose = Record<string, unknown>
 const asLoose = (r: ChangeRequest) => r as unknown as Loose
 
 const SENDER_LINES = [
-  'Received. We aim to check it within 1 business day.',
+  'Received.',
   'Checked by the data hygiene engine. Waiting for a reviewer.',
   'Taking longer than usual.',
   'Your update request was approved.',

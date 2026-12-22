@@ -206,7 +206,7 @@ describe('VerifiedPanel against the typed change', () => {
       const panel = screen.getByLabelText('Verification')
       expect(within(panel).getByText('Being checked')).toBeInTheDocument()
       // The merged hint, with the one allowed turnaround.
-      expect(within(panel).getByText('You can approve once the check is back. We aim to check it within 1 business day.'))
+      expect(within(panel).getByText('You can approve once the check is back.'))
         .toBeInTheDocument()
       cleanup()
     }

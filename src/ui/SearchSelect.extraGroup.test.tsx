@@ -172,12 +172,12 @@ describe('the group is announced and the keyboard crosses it', () => {
         allowCreate
         canCreate={() => false}
         more={{ title: HEADING, options: [] }}
-        emptyAction={() => <button type="button">Ask us to add it</button>}
+        emptyAction={() => <button type="button">Ask to add it</button>}
       />,
     )
     typeInto(screen.getByRole('combobox'), 'zzz')
     expect(screen.getByText(/No matches for/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Ask us to add it' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ask to add it' })).toBeInTheDocument()
     expect(screen.queryByText(HEADING)).toBeNull()
   })
 

@@ -74,12 +74,12 @@ describe('Suggest a change: the subspecialty field takes list names only', () =>
     expect(screen.queryByRole('button', { name: 'Remove Lymphedema clinic' })).toBeNull()
   })
 
-  it('Advanced: Ask us to add it files a subspecialty request', async () => {
+  it('Advanced: Ask to add it files a subspecialty request', async () => {
     role.current = 'steward'
     await subspecialtyField()
-    fireEvent.click(await screen.findByRole('button', { name: 'Ask us to add it' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Ask to add it' }))
     // The list's button opens the request line with its note; the line's button sends.
-    fireEvent.click(await screen.findByRole('button', { name: 'Ask us to add it' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Ask to add it' }))
     await waitFor(() =>
       // The request also carries the technical details note.
       expect(requestAddition).toHaveBeenCalledWith({ kind: 'specialty', text: 'Tag: Lymphedema clinic', tech_details: expect.any(Object) }))
@@ -89,8 +89,8 @@ describe('Suggest a change: the subspecialty field takes list names only', () =>
     role.current = 'staff'
     await subspecialtyField()
     const empty = await screen.findByText(/No matches for/)
-    expect(screen.queryByRole('button', { name: /Ask us to add it/ })).toBeNull()
-    fireEvent.click(within(empty).getByRole('button', { name: 'Tell us in Ask or report' }))
+    expect(screen.queryByRole('button', { name: /Ask to add it/ })).toBeNull()
+    fireEvent.click(within(empty).getByRole('button', { name: 'Use Ask or report' }))
     expect(open).toHaveBeenCalledWith({ category: 'data_problem' })
     expect(requestAddition).not.toHaveBeenCalled()
   })

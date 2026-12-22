@@ -212,7 +212,7 @@ describe('picking a library row adds its standard name', () => {
     suggest.mockImplementation(async () => { throw new Error('down') })
     fireEvent.click(within(group).getByRole('option', { name: 'Cardiology' }))
     await waitFor(() => expect(screen.getByRole('button', { name: 'Remove Cardiology' })).toBeInTheDocument())
-    expect(screen.queryByText(/isn’t on our list/)).toBeNull()
+    expect(screen.queryByText(/isn’t on the list/)).toBeNull()
   })
 })
 
@@ -228,7 +228,7 @@ describe('the group is announced inside the listbox', () => {
   })
 
   // On a standard-list picker the "No matches" action is "Add to the request"
-  // (the several-names request); the plain path keeps "Ask us to add it".
+  // (the several-names request); the plain path keeps "Ask to add it".
   it('a name on neither list still says "No matches" and offers "Add to the request"', async () => {
     render(<Harness />)
     typeInto(screen.getByRole('combobox'), 'Lymphedema clinic')

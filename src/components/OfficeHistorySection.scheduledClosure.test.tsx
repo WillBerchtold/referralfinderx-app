@@ -50,7 +50,7 @@ describe('the history section and a scheduled closing', () => {
     expect(document.querySelector('[data-history-closing]')).toBeNull()
   })
 
-  it('reads a cancelled closing day in the trail as "Closing day cancelled", with no "Closing" line above', async () => {
+  it('reads a cancelled closing day in the trail as "Closing day canceled", with no "Closing" line above', async () => {
     api.officeHistory.mockResolvedValue(page({
       total: 1,
       events: [{
@@ -70,7 +70,7 @@ describe('the history section and a scheduled closing', () => {
     fireEvent.click(screen.getByRole('button', { name: /History/ }))
     await screen.findByText('Sample Author')
     const row = document.querySelector('[data-closed-day]')
-    expect(row?.textContent).toBe('Closing day cancelled31 Oct 2026')
+    expect(row?.textContent).toBe('Closing day canceled31 Oct 2026')
     expect(document.querySelector('[data-history-closing]')).toBeNull()
     expect(document.body.textContent).not.toMatch(/Closes /)
   })

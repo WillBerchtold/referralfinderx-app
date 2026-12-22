@@ -1592,7 +1592,7 @@ const OfficeDetailBody = memo(function OfficeDetailBody({
       setOffice((o) => (o ? { ...o, closing_on: null } : o))
       // The trail's "Closing ... Approved by ..." line goes at once too.
       setHistoryReload((n) => n + 1)
-      toast({ intent: 'positive', title: 'Closing cancelled' })
+      toast({ intent: 'positive', title: 'Closing canceled' })
     } catch (e) {
       // 404: nothing left to cancel -- the hourly pass closed the office in
       // the meantime. Read the record again so it shows what is true now.
@@ -2870,7 +2870,7 @@ const OfficeDetailBody = memo(function OfficeDetailBody({
             {leadsOn && (
               <Section title="Part of a group" aside="Optional">
                 <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
-                  <p className="hint cl-group-lead">If this office belongs to a practice or health system, tell us which.</p>
+                  <p className="hint cl-group-lead">If this office belongs to a practice or health system, say which.</p>
                   <FormField field="group_name" hint="The practice or health system, as the office names it." error={groupNameRefused ? BAD_GROUP_NAME : undefined}>
                     {(a) => (
                       <Input

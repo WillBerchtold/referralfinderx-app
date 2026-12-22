@@ -23,4 +23,4 @@ export function useListAsk() {
 }
 
 /** The words of the below-Advanced action, one place for every field. */
-export const ASK_OR_REPORT_ACTION = 'Tell us in Ask or report'
+export const ASK_OR_REPORT_ACTION = 'Use Ask or report'
