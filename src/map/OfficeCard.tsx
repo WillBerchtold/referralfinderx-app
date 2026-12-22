@@ -20,8 +20,10 @@ export function Telephone({ number, tabIndex }: { number: string; tabIndex?: num
 }
 
 export function Status({ row: { office }, compact }: { row: Candidate; compact?: boolean }) {
-  const label = intake(office)
-  const short = office.is_closed ? 'Closed' : taking(office) ? 'Taking' : office.new_patients === 'declined' ? 'Not taking' : 'Unknown'
+  const known = office.is_closed || office.new_patients === 'accepted' || office.new_patients === 'declined'
+  // The card's line is already headed "New patients"; in a row the words stand alone.
+  const label = known || compact ? intake(office) : 'Not sure'
+  const short = office.is_closed ? 'Closed' : taking(office) ? 'Taking' : known ? 'Not taking' : label
   return <span className={taking(office) ? 'mx-status mx-yes' : 'mx-status'} title={label}>
     {compact && <span className="mx-short" aria-hidden="true">{short}</span>}
     <span className="mx-long">{label}</span>
@@ -50,6 +52,8 @@ export function OfficeCard({ row, plans: picked, from, onStreet, zoomed, maySugg
   const [feedback, setFeedback] = useState('')
   const answers = planAnswers(office.insurance, picked, useFromListPlans())
   const others = Object.keys(office.insurance).filter(p => office.insurance[p] === 'accepted' && !picked.includes(p))
+  // "Also" only where the office takes every plan picked.
+  const othersLabel = !answers.length ? 'Plans' : answers.every(a => a.answer === 'accepted') ? 'Also takes' : 'Other plans'
   // Only what the directory knows: an answer it does not have takes no line here.
   const ages = agesFact(office.ages_text)
   const check = stalenessOf(office.verified_at, office.verified_by)
@@ -80,7 +84,7 @@ export function OfficeCard({ row, plans: picked, from, onStreet, zoomed, maySugg
     <div className="mx-fact"><span>New patients</span><Status row={row} /></div>
     {answers.map(a => <div className="mx-fact" key={a.plan}><span>{a.plan}</span>
       <span className={a.answer === 'accepted' ? 'mx-status mx-yes' : 'mx-status'}>{a.word}</span></div>)}
-    {others.length > 0 && <div className="mx-fact"><span>{picked.length ? 'Also takes' : 'Plans'}</span>{others.join(' · ')}</div>}
+    {others.length > 0 && <div className="mx-fact"><span>{othersLabel}</span>{others.join(' · ')}</div>}
     {ages?.tone === 'plain' && <div className="mx-fact"><span>Ages</span>{ages.text}</div>}
     {(office.spanish === 'accepted' || office.spanish === 'declined') && <div className="mx-fact"><span>Spanish</span>
       {office.spanish === 'accepted' ? 'Spoken' : 'Not spoken'}</div>}

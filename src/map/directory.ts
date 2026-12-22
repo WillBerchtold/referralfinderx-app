@@ -34,7 +34,7 @@ export function taking(o: Office) {
 export function intake(o: Office) {
   if (o.is_closed) return 'Closed'
   if (taking(o)) return 'Taking new patients'
-  return o.new_patients === 'declined' ? 'Existing patients only' : 'Intake unknown'
+  return o.new_patients === 'declined' ? 'Existing patients only' : 'New patients: not sure'
 }
 
 export function inArea(p: Position | undefined, area: ViewBounds | null) {

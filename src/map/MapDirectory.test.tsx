@@ -571,6 +571,29 @@ describe('with a plan picked', () => {
     expect([...document.querySelectorAll('.mx-sibling')].map(s => s.querySelector('.mx-plans')!.textContent)).toEqual(['Medicaid: Accepts', 'Medicaid: Not sure'])
     fireEvent.click(document.querySelectorAll('.mx-sibling button')[1])
     expect([...document.querySelectorAll('.mx-fact')].map(f => f.textContent)).toContain('MedicaidNot sure')
+  it('says that one of several plans is enough to be confirmed', async () => {
+    render(page({ plans: ['Medicaid', 'Medicare', 'Tricare'] }))
+    await screen.findByText('Origin')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('1 confirmed for at least one of these plans')
+    expect(divider()).toHaveTextContent('Not confirmed for any of these plans')
+  })
+
+  it('says what is not sure, and "Also takes" only under a plan the office takes', async () => {
+    const insurance = { Medicaid: 'accepted', Medicare: 'unknown', Tricare: 'accepted' } as const
+    const card = async (plans: string[]) => {
+      cleanup()
+      render(page({ plans, offices: [{ ...list[0], new_patients: 'unknown', insurance }] }))
+      await screen.findByText('Origin')
+      expect(rows()[0].querySelector('.mx-line .mx-status .mx-long')).toHaveTextContent('New patients: not sure')
+      expect(rows()[0].querySelector('.mx-line .mx-status .mx-short')).toHaveTextContent('New patients: not sure')
+      fireEvent.click(screen.getByText('Two suites'))
+      return [...document.querySelectorAll('.mx-fact')].map(f => f.textContent)
+    }
+    expect(await card(['Medicaid'])).toEqual(expect.arrayContaining(['New patientsNot sure', 'Also takesTricare']))
+    expect(await card(['Medicaid', 'Medicare'])).toContain('Other plansTricare')
+    expect(await card([])).toContain('PlansMedicaid · Tricare')
+  })
+
   })
 
   it('adds nothing without a plan', async () => {
