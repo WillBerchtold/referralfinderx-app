@@ -174,7 +174,7 @@ function settleRequests(now: number): void {
       r.submitted_by = fixtureProfile.display_name
       r.processed_by = 'Dana Whitmore'
     }
-    // No one approves their own.
+    // Decided by someone else, as most are.
     if (r.processed_by === r.submitted_by) r.processed_by = r.submitted_by === 'Priya Ashdown' ? 'Dana Whitmore' : 'Priya Ashdown'
   })
 }
