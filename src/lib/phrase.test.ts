@@ -27,6 +27,25 @@ describe('a typed phrase', () => {
     expect(readPhrase('ENT in Milwaukee County', lists).location).toBe('county:55079')
   })
 
+  it('reads Saint and St., Mount and Mt., Fort and Ft. as one, whichever way the town is written', () => {
+    const places = [
+      { id: 'town:2758000', label: 'St. Paul', state: 'MN' },
+      { id: 'town:4157150', label: 'Mount Hood, OR', state: 'OR' },
+      { id: 'town:9', label: 'Ft. Meade, FL', state: 'FL' },
+    ]
+    const at = (text: string) => readPhrase(text, { ...lists, places })
+    for (const text of ['ENT in saint paul', 'ENT in St. Paul', 'ENT in st paul', 'ENT in Saint Paul, MN', 'ENT in saint paul minnesota'])
+      expect(at(text), text).toMatchObject({ specialty: 'ENT', location: 'town:2758000', rest: [] })
+    expect(at('ENT in Mt. Hood')).toMatchObject({ location: 'town:4157150', rest: [] })
+    expect(at('ENT in fort meade fl')).toMatchObject({ location: 'town:9', rest: [] })
+  })
+
+  it('leaves a town its own spelling when the directory holds both', () => {
+    const places = [{ id: 'town:2964550', label: 'St. Joseph', state: 'MO' }, { id: 'town:own', label: 'Saint Joseph', state: 'MO' }]
+    expect(readPhrase('ENT in saint joseph', { ...lists, places }).location).toBe('town:own')
+    expect(readPhrase('ENT in st. joseph mo', { ...lists, places }).location).toBe('town:2964550')
+  })
+
   it('never breaks on extra words: they are left over, the rest still applies', () => {
     const reading = readPhrase('cardiology in Milwaukee for my aunt soon', lists)
     expect(reading).toMatchObject({ specialty: 'Cardiology', location: 'town:5507953000' })

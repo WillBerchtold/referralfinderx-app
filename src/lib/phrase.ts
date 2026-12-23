@@ -1,5 +1,5 @@
 import { MAX_MILES, NEAR_MILES } from '../map/hashState'
-import { STATE_NAMES, plain, stateAfter } from '../map/placeIndex'
+import { STATE_NAMES, otherSpelling, plain, stateAfter } from '../map/placeIndex'
 import { URGENT_WORDS, isSure, meaningsIn, type Meaning } from './everydayWords'
 
 /**
@@ -60,8 +60,18 @@ export const FILLER = new Set(('a an and any are at by clinic clinics doctor doc
 function placeWords(label: string, state?: string): string[] {
   const bare = plain(label.replace(/,\s*[a-z]{2}$/i, ''))
   const names = bare.startsWith('point ') ? [bare, 'pt ' + bare.slice(6)] : [bare]
+  return [plain(label), ...withState(names, state)]
+}
+
+/** The same with "Saint", "Mount" or "Fort" written the other way: "Saint Paul" for St. Paul. None for other names. */
+function otherPlaceWords(label: string, state?: string): string[] {
+  const other = otherSpelling(plain(label.replace(/,\s*[a-z]{2}$/i, '')))
+  return other ? withState([other], state) : []
+}
+
+function withState(names: readonly string[], state?: string): string[] {
   const tails = state && STATE_NAMES[state] ? [' ' + state.toLowerCase(), ' ' + plain(STATE_NAMES[state])] : []
-  return [plain(label), ...names.flatMap(name => [name, ...tails.map(tail => name + tail)])]
+  return names.flatMap(name => [name, ...tails.map(tail => name + tail)])
 }
 
 /** A plan's typed names: its whole name, and as many of its first words as no other plan starts with ("Northfield", "Upland Crest"). */
@@ -89,6 +99,9 @@ function termsOf(vocabulary: PhraseVocabulary): Map<string, Term[]> {
   for (const s of vocabulary.specialties) add(s, { kind: 'specialty', value: s })
   for (const p of vocabulary.plans) for (const w of planWords(p, vocabulary.plans)) add(w, { kind: 'plan', value: p, part: w !== plain(p) })
   for (const p of vocabulary.places) for (const w of new Set(placeWords(p.label, p.state))) add(w, { kind: 'location', value: p.id, state: p.state })
+  // A place written that way itself keeps the words: "Saint Joseph" beside "St. Joseph".
+  const written = new Set([...terms].filter(([, here]) => here.some(t => t.kind === 'location')).map(([words]) => words))
+  for (const p of vocabulary.places) for (const w of otherPlaceWords(p.label, p.state)) if (!written.has(w)) add(w, { kind: 'location', value: p.id, state: p.state })
   for (const w of ['taking new patients', 'accepting new patients', 'new patients', 'new patient', 'new pts', 'new pt', 'taking new', 'open to new patients'])
     add(w, { kind: 'taking' })
   for (const w of ['spanish', 'spanish speaking']) add(w, { kind: 'spanish' })
