@@ -69,7 +69,7 @@ describe('the phrase box', () => {
     fireEvent.focus(box)
     fireEvent.change(box, { target: { value: 'pedi tomorrow in Milwaukee' } })
     act(() => { vi.advanceTimersByTime(SETTLE_MS) })
-    expect(screen.getByRole('status').textContent).toBe('Not used: pedi tomorrow. Filters has more choices.')
+    expect(screen.getByRole('status').textContent).toBe('Not used: pedi, tomorrow. Filters has more choices.')
     fireEvent.change(box, { target: { value: 'pedi in Milwaukee' } })
     act(() => { vi.advanceTimersByTime(SETTLE_MS) })
     expect(screen.getByRole('option')).toHaveTextContent('Pediatrics')
@@ -109,7 +109,7 @@ describe('the phrase box', () => {
     type('heart attack')
     expect(onApply).not.toHaveBeenCalled()
     expect(screen.queryAllByRole('option')).toHaveLength(0)
-    expect(screen.getByRole('status').textContent).toBe('Not used: heart attack. Try a specialty, a town, county, state or ZIP code, a plan, or an office’s name.')
+    expect(screen.getByRole('status').textContent).toBe('Not used: heart, attack. Try a specialty, a town, county, state or ZIP code, a plan, or an office’s name.')
   })
 
   it('leaves an office\'s whole name to the office, though an everyday word in it means a specialty', async () => {

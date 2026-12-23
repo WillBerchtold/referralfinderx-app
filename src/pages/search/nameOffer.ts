@@ -38,7 +38,7 @@ export function offerFor(text: string, vocabulary: PhraseVocabulary, takingAlone
   // A specialty or plan the directory does not have is left out, like a word it does not know.
   const unused = [...reading.rest, ...said.filter((m) => !m.here.length).map((m) => m.word)]
   if (/\d[\s-]*mi(les?)?\b/i.test(text) && reading.within !== null) unused.push(`${reading.within} miles`)
-  const notUsed = unused.length ? ` Not used: ${unused.join(' ')}.` : ''
+  const notUsed = unused.length ? ` Not used: ${unused.join(', ')}.` : ''
   const asks = said.filter((m) => m.here.length && !isSure(m))
   if (!asks.length) {
     const names = namesAny({ ...filters, taking: filters.taking && takingAlone })
