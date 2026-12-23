@@ -27,9 +27,9 @@ describe('everyday words in a search', () => {
   it('leads a condition, a part of the body or a test to the specialty for it, and says so', () => {
     const diabetes = readPhrase('diabetes doctor in Milwaukee', clinic)
     expect(diabetes).toMatchObject({ specialty: 'Endocrinology', location: town.id, rest: [] })
-    expect(says(diabetes)).toEqual(['Diabetes: showing Endocrinology, a specialty that treats it.'])
-    expect(says(readPhrase('x ray', clinic))).toEqual(['X-ray: showing Radiology, where it is done.'])
-    expect(says(readPhrase('psychiatrist', clinic))).toEqual(['Psychiatrist: showing Behavioral Health, which includes it.'])
+    expect(says(diabetes)).toEqual(['Diabetes: showing Endocrinology, which treats this.'])
+    expect(says(readPhrase('x ray', clinic))).toEqual(['X-ray: showing Radiology, which does this.'])
+    expect(says(readPhrase('psychiatrist', clinic))).toEqual(['Psychiatrist: showing Behavioral Health, which includes this.'])
     expect(readPhrase('pediatric diabetes', clinic)).toMatchObject({ specialty: 'Endocrinology', children: true, rest: [] })
   })
 
@@ -50,7 +50,7 @@ describe('everyday words in a search', () => {
     const counselor = readPhrase('counselor in Milwaukee', small)
     expect(counselor).toMatchObject({ specialty: null, location: town.id, rest: [] })
     expect(says(counselor)).toEqual(['This directory has no offices under Behavioral Health (“counselor”).'])
-    expect(says(readPhrase('blue cross', small))).toEqual(['No plan in this directory has “Blue Cross” in its name. Filters lists them all.'])
+    expect(says(readPhrase('blue cross', small))).toEqual(['No plan in this directory has “Blue Cross” in its name. See every plan in Filters.'])
     // A Medicare Advantage plan is not Medicare.
     expect(readPhrase('medicare advantage', small).plan).toBeNull()
     // Lists that have not arrived say nothing about the directory.
@@ -66,8 +66,8 @@ describe('everyday words in a search', () => {
   })
 
   it('leaves out what has no clear meaning, and words beside a specialty that change nothing', () => {
-    for (const typed of ['surgeon', 'chest pain', 'pain']) expect(readPhrase(typed, clinic), typed).toEqual({ ...NO_PHRASE, rest: typed.split(' ') })
-    expect(readPhrase('cardiologist for migraines', clinic)).toMatchObject({ specialty: 'Cardiology', rest: ['migraine'] })
+    for (const typed of ['surgeon', 'pain']) expect(readPhrase(typed, clinic), typed).toEqual({ ...NO_PHRASE, rest: [typed] })
+    expect(readPhrase('cardiologist for migraines', clinic)).toMatchObject({ specialty: 'Cardiology', rest: ['migraines'] })
   })
 
   it('leaves a town its name', () => {

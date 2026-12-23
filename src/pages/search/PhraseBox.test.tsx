@@ -84,7 +84,7 @@ describe('the phrase box', () => {
     const type = (value: string) => { fireEvent.change(box, { target: { value } }); act(() => { vi.advanceTimersByTime(SETTLE_MS) }) }
     type('high blood pressure')
     expect(onApply.mock.lastCall?.[0]).toEqual({ ...none, specialty: 'Cardiology' })
-    expect(screen.getByRole('status').textContent).toBe('High blood pressure: showing Cardiology, a specialty that treats it.')
+    expect(screen.getByRole('status').textContent).toBe('High blood pressure: showing Cardiology, which treats this.')
     onApply.mockClear()
     type('counselor')
     expect(onApply).not.toHaveBeenCalled()
@@ -93,10 +93,44 @@ describe('the phrase box', () => {
     expect(onApply.mock.lastCall?.[0]).toEqual({ ...none, location: 'town:5507953000' })
     expect(screen.getByRole('status').textContent).toBe('This directory has no offices under Behavioral Health (“counselor”). Every specialty is shown.')
     type('blue cross')
-    expect(screen.getByRole('status').textContent).toBe('No plan in this directory has “Blue Cross” in its name. Filters lists them all.')
+    expect(screen.getByRole('status').textContent).toBe('No plan in this directory has “Blue Cross” in its name. See every plan in Filters.')
     // Words that start a new search leave the last word's line behind.
     fireEvent.change(box, { target: { value: 'cardiologist' } })
     expect(screen.getByRole('status').textContent).toBe('')
+  })
+
+  it('names the words it did not use where it could use none', () => {
+    vi.useFakeTimers()
+    const onApply = vi.fn()
+    render(<PhraseBox vocabulary={lists} current={none} onApply={onApply} />)
+    const box = screen.getByRole('combobox')
+    fireEvent.focus(box)
+    const type = (value: string) => { fireEvent.change(box, { target: { value } }); act(() => { vi.advanceTimersByTime(SETTLE_MS) }) }
+    type('heart attack')
+    expect(onApply).not.toHaveBeenCalled()
+    expect(screen.queryAllByRole('option')).toHaveLength(0)
+    expect(screen.getByRole('status').textContent).toBe('Not used: heart attack. Try a specialty, a town, county, state or ZIP code, a plan, or an office’s name.')
+  })
+
+  it('leaves an office\'s whole name to the office, though an everyday word in it means a specialty', async () => {
+    vi.useFakeTimers()
+    const office = { id: 9, name: 'Heart Clinic', detail: 'Cardiology', location: 'town:1' }
+    let answer: (hits: typeof office[]) => void = () => {}
+    const onApply = vi.fn()
+    render(<PhraseBox vocabulary={lists} current={none} onApply={onApply} findOffices={() => new Promise(resolve => { answer = resolve })} />)
+    const box = screen.getByRole('combobox')
+    fireEvent.focus(box)
+    const type = async (value: string, hits: typeof office[]) => {
+      fireEvent.change(box, { target: { value } })
+      act(() => { vi.advanceTimersByTime(SETTLE_MS) })
+      expect(onApply).not.toHaveBeenCalled()
+      await act(async () => answer(hits))
+    }
+    await type('heart clinic', [office])
+    expect(onApply).not.toHaveBeenCalled()
+    expect(screen.getByRole('option')).toHaveTextContent('Heart Clinic')
+    await type('heart', [office])
+    expect(onApply.mock.lastCall?.[0]).toEqual({ ...none, specialty: 'Cardiology' })
   })
 
   it('keeps the list open on Enter for a word that fits several specialties, to choose from', () => {
