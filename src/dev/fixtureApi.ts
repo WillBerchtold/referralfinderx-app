@@ -659,13 +659,52 @@ export function fixtureStreetOf(officeId: number): string | null {
   return unit ? `${place.street}, ${unit}` : place.street
 }
 
-/** An office's map point, as `GET /offices/points` sends it, or null when the
- *  office has none (no street on file, or not a sample office): the API's
- *  unplaced offices. */
-export function fixturePointOf(officeId: number): OfficePoint | null {
+/** Where the sample itself puts an office on the map; null for one it does not place (no street on file, or added
+ *  in this visit: an invented street cannot be looked up). */
+function samplePointOf(officeId: number): OfficePoint | null {
   if (fixtureStreetOf(officeId) === null) return null
   const place = samplePlaceOf(officeId)
   return place ? { id: officeId, lat: place.lat, lon: place.lon } : null
+}
+
+/** The places put on the map by hand in this visit, by office, the newest last; null: taken off again. */
+const placedByHand = new Map<number, ({ lat: number; lon: number } | null)[]>()
+
+/** An office's map point, as `GET /offices/points` sends it, or null when the
+ *  office has none: the API's unplaced offices. */
+export function fixturePointOf(officeId: number): OfficePoint | null {
+  const hand = placedByHand.get(officeId)?.at(-1)
+  return hand ? { id: officeId, ...hand } : hand === null ? null : samplePointOf(officeId)
+}
+
+/** A town's name point on the map (sampleData/town-centers.json), by the town as an office's record writes it. */
+const townCenterOf = (town: string) => {
+  const center = (townCenters.towns as Record<string, { lat: number; lon: number } | undefined>)[town]
+  return center && { lat: center.lat, lon: center.lon }
+}
+
+/** Where an office stands on the map, as `GET /offices/{id}/place` answers. The sample's own places are fixed; an
+ *  office it does not place can be placed by hand, on a map that opens at its town. */
+function fixturePlaceOf(id: number): OfficePlace {
+  if (!fixtureMapOn()) throw new ApiError(404, 'Not found')
+  const point = fixturePointOf(id)
+  const byHand = placedByHand.has(id)
+  const mayPlace = samplePointOf(id) === null && RANK[ticketRole] >= RANK.steward
+  const town = offices.find((o) => o.id === id)?.location ?? ''
+  const near = townCenterOf(town) ?? offices.filter((o) => o.location === town && o.id !== id).map((o) => fixturePointOf(o.id)).find((p) => p !== null)
+  return {
+    office_id: id, status: point ? 'placed' : 'unplaced', source: !point ? '' : byHand ? 'person' : 'directory', reason: '', reason_label: '',
+    check_place: false, check_label: '', point: point && { lat: point.lat, lon: point.lon }, suggestion: null,
+    start: mayPlace && near ? { lat: near.lat, lon: near.lon, near: 'town' } : null,
+    can_place: mayPlace, can_undo: mayPlace && byHand,
+  }
+}
+
+/** Puts an office at a place, or takes it off the map (null), and says where it stands then. */
+function setPlaceByHand(id: number, spot: { lat: number; lon: number } | null): OfficePlace {
+  if (!fixturePlaceOf(id).can_place) throw new ApiError(403, 'The sample’s own offices keep their places.')
+  placedByHand.set(id, [...(placedByHand.get(id) ?? []), spot])
+  return fixturePlaceOf(id)
 }
 
 /** The organization's map switch in the sample: on, unless the page address
@@ -1862,9 +1901,7 @@ export const fixtureApi: Partial<typeof api> = {
     // from the middle of the results.
     const towns = new Map(offices.map((o) => [o.id, o.location]))
     const points = inBox.slice(from, from + cap).map(p => {
-      const center = (townCenters.towns as Record<string, { lat: number; lon: number } | undefined>)[towns.get(p.id) ?? '']
-      const townCenter = center && { lat: center.lat, lon: center.lon }
-      return { ...p, address: fixtureStreetOf(p.id) ?? undefined, townCenter }
+      return { ...p, address: fixtureStreetOf(p.id) ?? undefined, townCenter: townCenterOf(towns.get(p.id) ?? '') }
     })
     return { points, total: filtered.length, unplaced: filtered.length - placed.length }
   },
@@ -2002,16 +2039,28 @@ export const fixtureApi: Partial<typeof api> = {
   proposeReopen: (officeId, reason) =>
     sendRequest({ change_type: 'reopen_office', office_id: officeId, payload: { reason }, changes_summary: `Reopen office: ${reason}` }),
 
-  // Where the office stands on the map. The sample's places are fixed, so nothing here moves one.
   officePlace: async (id: number): Promise<OfficePlace> => {
     await delay()
-    if (!fixtureMapOn()) throw new ApiError(404, 'Not found')
-    const point = fixturePointOf(id)
-    return {
-      office_id: id, status: point ? 'placed' : 'unplaced', source: point ? 'directory' : '', reason: '', reason_label: '',
-      check_place: false, check_label: '', point: point && { lat: point.lat, lon: point.lon }, suggestion: null, start: null,
-      can_place: false, can_undo: false,
-    }
+    return fixturePlaceOf(id)
+  },
+
+  placeOffice: async (id, body): Promise<OfficePlace> => {
+    await delay()
+    if (!('lat' in body)) throw new ApiError(404, 'No closest match for this office.')
+    return setPlaceByHand(id, { lat: body.lat, lon: body.lon })
+  },
+
+  removeOfficePlace: async (id: number): Promise<OfficePlace> => {
+    await delay()
+    return setPlaceByHand(id, null)
+  },
+
+  undoOfficePlace: async (id: number): Promise<OfficePlace> => {
+    await delay()
+    const before = placedByHand.get(id)?.slice(0, -1) ?? []
+    if (before.length) placedByHand.set(id, before)
+    else placedByHand.delete(id)
+    return fixturePlaceOf(id)
   },
 
   updateOfficeAges: async (id: number, body: OfficeAgesPatch): Promise<Office> => {

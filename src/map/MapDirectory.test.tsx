@@ -524,6 +524,11 @@ describe('past the cap, and offices with no point', () => {
     fireEvent.click(screen.getByText('Map area'))
     expect(ids()).toContain(list[2].id)
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('1 not on the map')
+    // Its card says so too, and has no empty circle where a letter would be.
+    fireEvent.click(row.querySelector('button') ?? row)
+    const title = document.querySelector('.mx-card .mx-title')!
+    expect(title).toHaveTextContent('Not on the map')
+    expect(title.querySelector('.mx-letter')).toBeNull()
   })
 })
 

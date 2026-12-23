@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { fixtureApi } from './fixtureApi'
-import type { ChangeRequest, ChangeRequestPayload, OfficePage } from '../lib/types'
+import type { ChangeRequest, ChangeRequestPayload, OfficePage, OfficePointsPage } from '../lib/types'
+import townCenters from './sampleData/town-centers.json'
 
 /** Approving a request in the sample writes what the API's approval writes: the office, the request and its history. */
 
@@ -60,5 +61,36 @@ describe('fixture: an approved request', () => {
 
   it('answers where an office stands on the map, so its page asks no other host', async () => {
     expect(await fixtureApi.officePlace!(10)).toMatchObject({ status: 'placed', source: 'directory', can_place: false })
+  })
+
+  it('a new office from the form is found by its town, as the list writes that town', async () => {
+    // The form sends one place as `add_office`, with the town by id and its short name beside it.
+    const sent = await fixtureApi.submitChangeRequest!({
+      change_type: 'add_office', changes_summary: 'New office: Fernbrook Skin',
+      payload: { provider_name: 'Fernbrook Skin', specialty: 'Dermatology', specialties: ['Dermatology'], town: 'town:5507953000', location: 'Milwaukee' },
+    })
+    const id = (await fixtureApi.approveChangeRequest!(sent.id)).office_id!
+    expect(await office(id)).toMatchObject({ location: 'Milwaukee, WI', region: 'Milwaukee County' })
+    const search = { specialty: 'Dermatology', locations: ['town:5507953000'] }
+    expect(((await fixtureApi.listOffices!(search)) as OfficePage).rows.map((o) => o.id)).toContain(id)
+    expect((await fixtureApi.listOfficePoints!(search) as OfficePointsPage).unplaced).toBe(1)
+    expect((await fixtureApi.officePlace!(id)).start).toMatchObject({ near: 'town' })
+  })
+
+  it('a new office has no place on the map until a person gives it one, at its own town', async () => {
+    const pins = async (name: string) => (await fixtureApi.listOfficePoints!({ name, search_field: 'provider_name' })) as OfficePointsPage
+    const sent = await send('add_offices', { provider_name: 'Larkmoor Hearing', specialty: 'Audiology', locations: [{ location: 'Milwaukee, WI', town: 'town:5507953000', address_line: '40 Sample Street' }] })
+    const id = (await fixtureApi.approveChangeRequest!(sent.id)).office_id!
+    expect(await fixtureApi.officePlace!(id)).toMatchObject({ status: 'unplaced', point: null, can_place: true, can_undo: false, start: { near: 'town', lat: townCenters.towns['Milwaukee, WI'].lat } })
+    expect(await pins('Larkmoor')).toMatchObject({ points: [], total: 1, unplaced: 1 })
+
+    const spot = { lat: 43.05, lon: -87.95 }
+    expect(await fixtureApi.placeOffice!(id, spot)).toMatchObject({ status: 'placed', source: 'person', point: spot, can_undo: true })
+    expect(await pins('Larkmoor')).toMatchObject({ points: [{ id, ...spot }], unplaced: 0 })
+    expect((await fixtureApi.removeOfficePlace!(id)).point).toBeNull()
+    expect((await fixtureApi.undoOfficePlace!(id)).point).toEqual(spot)
+    expect(await fixtureApi.undoOfficePlace!(id)).toMatchObject({ status: 'unplaced', can_undo: false })
+    // The sample's own offices keep their places.
+    await expect(fixtureApi.placeOffice!(10, spot)).rejects.toThrow('keep their places')
   })
 })

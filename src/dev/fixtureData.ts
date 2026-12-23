@@ -992,6 +992,17 @@ function officeWhere(o: Pick<Office, 'id' | 'location'>): OfficeWhere | undefine
   }
 }
 
+/** The location text and county the sample's offices carry for a town or place picked by its id, as the API stores the
+ *  list's own words and not the ones sent with the request; null for an id the sample does not hold. */
+export function fixtureTownText(id: unknown): { location: string; region: string } | null {
+  const geo = typeof id === 'string' ? GEO_BY_ID.get(id) : undefined
+  if (!geo || (geo.kind !== 'town' && geo.kind !== 'place')) return null
+  const name = geo.label.replace(/ \(.*\)$/, '')
+  const full = `${name}, ${geo.state}`
+  const location = geo.texts.includes(full.toLowerCase()) ? full : name
+  return { location, region: REGION_OF[location] ?? '' }
+}
+
 /**
  * Whether office `o` is found by one location filter value: a typed id by
  * the office texts it holds; a place the search box names (a state, county,
