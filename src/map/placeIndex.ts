@@ -77,7 +77,7 @@ const SHORT = new Map([['saint', 'st'], ['sainte', 'ste'], ['mount', 'mt'], ['fo
 const LONG = new Map([...SHORT].map(([long, short]) => [short, long]))
 
 /** A plain name with its short words spelled out, or the other way: "st paul" and "saint paul". Null when it has none. */
-function otherSpelling(key: string): string | null {
+export function otherSpelling(key: string): string | null {
   const other = key.split(' ').map(w => SHORT.get(w) ?? LONG.get(w) ?? w).join(' ')
   return other === key ? null : other
 }

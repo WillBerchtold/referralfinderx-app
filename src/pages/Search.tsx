@@ -2187,7 +2187,6 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
           fold={!atDesk && hasActiveCriteria}
           foldSummary={foldChips.map((c) => c.label)}
           foldChips={phone ? foldChips : undefined}
-          foldKeepsLead={Boolean(name.trim())}
           sheet={phone}
           tools={phone ? (
             <>

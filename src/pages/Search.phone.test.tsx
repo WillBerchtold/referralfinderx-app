@@ -166,12 +166,12 @@ describe('Search on a phone', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Insurance' })).toBeNull())
   })
 
-  it('with a search on, folds the form to its "Filters N" line, the name box with it', async () => {
+  it('with a search on, folds the form to the name box and its "Filters N" line', async () => {
     screenOf(390, 844)
     renderInShell('/?specialty=Cardiology')
     await waitFor(() => expect(document.querySelector('.ff-form[data-folded]')).not.toBeNull())
     const form = document.querySelector('.ff-form')!
-    expect(form).not.toHaveAttribute('data-keep-lead')
+    expect(form.querySelector('.ff-cells > .ff-name input')).not.toBeNull()
     expect(within(form as HTMLElement).getByRole('button', { name: /^Filters/ })).toHaveAttribute('aria-expanded', 'false')
   })
 })
