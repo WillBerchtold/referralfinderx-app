@@ -23,6 +23,14 @@ describe('suggestions', () => {
     expect(run('in derm').map(s => s.kind)).toEqual(['place'])
   })
 
+  it('offers the specialty a condition leads to, and no town for a word it understands', () => {
+    expect(run('ecz').map(s => [s.label, s.detail])).toEqual([['Dermatology', 'Treats eczema']])
+    const heart = run('heart')
+    expect(heart.map(s => s.label)).toEqual([])
+    const plans = { ...lists, plans: ['Blue Cross Gold', 'Blue Cross Silver'] }
+    expect(suggest('bcbs', readPhrase('bcbs', plans), plans, idx, []).map(s => s.label)).toEqual(['Blue Cross Gold', 'Blue Cross Silver'])
+  })
+
   it('offers plans after "takes", and offices by name', () => {
     expect(run('cardiologist who takes north').map(s => s.label)).toEqual(['Northfield Health Plan'])
     const office = { id: 3, name: 'Clevedon Group', detail: 'Cardiology · Columbus, OH', location: 'Columbus, OH' }

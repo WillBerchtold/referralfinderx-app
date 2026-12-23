@@ -20,7 +20,7 @@ describe('a typed phrase', () => {
     expect(readPhrase('Pediatricians near Jefferson who take Northfield', lists)).toMatchObject({
       specialty: 'Pediatrics', location: 'town:5505509280', plan: 'Northfield Health Plan',
     })
-    expect(readPhrase('orthopedic surgeons, Medicare', lists)).toMatchObject({ specialty: 'Orthopedics', plan: 'Medicare', rest: ['surgeons'] })
+    expect(readPhrase('orthopedic surgeons, Medicare', lists)).toMatchObject({ specialty: 'Orthopedics', plan: 'Medicare', rest: [] })
   })
 
   it('takes the longest place it names: a county over its town', () => {

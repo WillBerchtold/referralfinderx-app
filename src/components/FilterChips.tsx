@@ -42,6 +42,8 @@ export interface SentenceField {
   valueNode?: ReactNode
   /** The value is cut at the last whole word ("Physical Medicine…"), not mid-word. */
   wholeWord?: boolean
+  /** Choices the typed words mean under another name ("counselor"), with a short reason where the word is not a name. */
+  meant?: (typed: string) => readonly { value: string; why?: string }[]
 }
 
 /** One criterion in force, for the page's own bookkeeping (Clear all, the

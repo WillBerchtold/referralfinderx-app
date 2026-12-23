@@ -623,7 +623,7 @@ main:has(> .mx) > [data-notice-holder] {
 .mx.mx-page .mx-suggest li > svg { flex: none; color: var(--accent); }
 .mx.mx-page .mx-suggest li.mx-on { background: var(--tint); }
 .mx.mx-page .mx-suggest .mx-what { flex: 1; min-width: 0; display: grid; }
-.mx.mx-page .mx-suggest .mx-what b { font-size: var(--fs-14); font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mx.mx-page .mx-suggest .mx-what b { font-size: var(--fs-14); font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
 .mx.mx-page .mx-suggest .mx-what small { font-size: var(--fs-12); color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mx.mx-page .mx-suggest .mx-kind { flex: none; font-size: var(--fs-12); color: var(--sub); }
 .mx.mx-page .mx-phrase-note:empty { display: none; }

@@ -28,6 +28,7 @@ import CompactOffices from './search/compact/CompactOffices'
 import { SuggestOfficeContext } from './search/compact/suggestOffice'
 import NameBox from './search/NameBox'
 import PhraseBox from './search/PhraseBox'
+import { choicesFor, meaningsIn } from '../lib/everydayWords'
 import type { PhraseFilters, PhraseVocabulary } from '../lib/phrase'
 import RecentMenu from './search/RecentMenu'
 import AgePicker from './search/AgePicker'
@@ -1383,6 +1384,10 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
     }),
     [specialties, counts],
   )
+  /* What a word typed in the Specialty or Insurance picker means under another name: "counselor", "diabetes", "BCBS". */
+  const meanings = useMemo(() => meaningsIn(specialties.map((v) => v.value), insurancePlans.map((p) => p.name)), [specialties, insurancePlans])
+  const meantSpecialty = useCallback((typed: string) => choicesFor(typed, meanings.filter((m) => m.of === 'specialty')), [meanings])
+  const meantPlan = useCallback((typed: string) => choicesFor(typed, meanings.filter((m) => m.of === 'plan')), [meanings])
   /* The referral note again, for the rows: the same catalog rows, looked up by id or name
      wherever a result row draws a specialty (SpecPlace). */
   const specialistLookup = useMemo(() => specialistNoteLookup(specialties, subspecialties), [specialties, subspecialties])
@@ -1418,7 +1423,7 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
       options: specialtyOptions,
       placeholder: 'Type a specialty', hint: 'Pick one',
       values: specialty, onChange: setSpecialty,
-      wholeWord: true,
+      wholeWord: true, meant: meantSpecialty,
     },
     // Tags on renames the box to Tags ("Any tag" when empty) with the tag
     // picker's own content and segment value. The field key stays
@@ -1452,6 +1457,7 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
       options: insuranceOptions,
       placeholder: 'Type a plan', hint: 'Pick one or more',
       values: insurances, onChange: setInsurances,
+      meant: meantPlan,
     },
     {
       key: 'location', label: 'Town or county', icon: <Glyph name="pin" />,

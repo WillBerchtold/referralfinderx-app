@@ -1,4 +1,5 @@
-import { NO_PHRASE, keepPlace, specialtyWords, writePhrase, type PhraseFilters, type PhraseReading, type PhraseVocabulary } from '../../lib/phrase'
+import { NO_PHRASE, filtersOf, keepPlace, writePhrase, type PhraseFilters, type PhraseReading, type PhraseVocabulary } from '../../lib/phrase'
+import { isSure, meaningsIn, specialtyWords, whyOffered } from '../../lib/everydayWords'
 import { NEAR_MILES } from '../../map/hashState'
 import { placeLabel, plain, suggestPlaces, type Place, type PlaceIndex } from '../../map/placeIndex'
 
@@ -18,6 +19,8 @@ export interface Suggestion {
 
 const LEAD = /\b(in|near|around|zip|(?:miles?|mi)\s+(?:of|from))\s+([^]*)$/i
 const PLAN_LEAD = /\b(takes|take|accepts|accept|accepting|with|covers)\s+([^]*)$/i
+/** The most choices the list offers for one word. */
+const MOST = 6
 const PLACE_KIND: Record<Place['kind'], string> = { state: 'State', county: 'County', town: 'Town', zip: 'ZIP code' }
 
 /**
@@ -31,16 +34,16 @@ export function suggest(text: string, reading: PhraseReading, vocabulary: Phrase
   offices: readonly OfficeHit[], mapPlace: (p: Place) => string = p => p.id, current: PhraseFilters = NO_PHRASE): Suggestion[] {
   const typed = text.trim()
   if (!typed) return []
-  const { rest: _rest, ...now } = reading
-  const { rest: _left, ...kept } = keepPlace(reading, current)
-  void _rest
-  void _left
+  const { said } = reading
+  const now = filtersOf(reading), kept = filtersOf(keepPlace(reading, current))
   const write = (filters: PhraseFilters) => writePhrase(filters, vocabulary)
   const out: Suggestion[] = []
 
   // The place being typed: after "in" or "near", else the last words that name nothing yet.
   const led = LEAD.exec(typed)
-  const fragments = led ? [led[2]] : trailing(typed)
+  // A word already understood ("back pain") is not the start of a town ("Painesville").
+  const meant = (words: string) => said?.some(m => ` ${plain(m.word)}`.endsWith(' ' + plain(words)))
+  const fragments = led ? [led[2]] : trailing(typed).filter(words => !meant(words))
   for (const fragment of fragments) {
     const found = suggestPlaces(places, fragment, 5)
     if (!found.length) continue
@@ -54,14 +57,29 @@ export function suggest(text: string, reading: PhraseReading, vocabulary: Phrase
 
   const placesFirst = out.length
   const head = plain(led ? typed.slice(0, led.index) : typed)
+  const offer = (kind: 'specialty' | 'plan', name: string, detail: string) => {
+    const filters = { ...kept, [kind]: name }
+    out.push({ key: kind + ':' + name, kind, label: name, detail, filters, text: write(filters) })
+  }
+  const offered = (name: string) => out.some(o => o.label === name)
+  // A word that means several of the directory's specialties or plans: all of them, to choose from.
+  const asks = said?.filter(m => !isSure(m) && m.here.length && m.here.length <= MOST) ?? []
+  for (const m of asks) for (const name of m.here) if (!offered(name)) offer(m.of, name, m.of === 'plan' ? 'Plan' : whyOffered(m))
   if (head.length >= 2) {
+    const room = () => out.filter(o => o.kind === 'specialty').length < 3
+    const starts = (word: string) => plain(word).startsWith(head) || head.startsWith(plain(word) + ' ')
     for (const s of vocabulary.specialties) {
-      if (out.filter(o => o.kind === 'specialty').length >= 3) break
-      if (now.specialty === s) continue
-      const word = specialtyWords(s).find(w => plain(w).startsWith(head) || head.startsWith(plain(w) + ' '))
+      if (!room()) break
+      // Already read, unless what is typed is the start of its name: "derm".
+      if (offered(s) || (now.specialty === s && !(plain(s) !== head && plain(s).startsWith(head)))) continue
+      const word = specialtyWords(s).find(starts)
       if (!word || (now.specialty && !plain(word).startsWith(head))) continue
-      const filters = { ...kept, specialty: s }
-      out.push({ key: 'specialty:' + s, kind: 'specialty', label: s, detail: 'Specialty', filters, text: write(filters) })
+      offer('specialty', s, 'Specialty')
+    }
+    // The start of a condition, a part of the body or a test: the specialties it leads to.
+    if (!now.specialty && head.length >= 3) for (const m of meaningsIn(vocabulary.specialties, [])) {
+      if (!room()) break
+      if (m.how !== 'named' && m.how !== 'unsure' && starts(m.word)) for (const s of m.here) if (room() && !offered(s)) offer('specialty', s, whyOffered(m))
     }
   }
 
@@ -69,9 +87,8 @@ export function suggest(text: string, reading: PhraseReading, vocabulary: Phrase
   if (planText.length >= 3 && !now.plan) {
     for (const p of vocabulary.plans) {
       if (out.filter(o => o.kind === 'plan').length >= 2) break
-      if (!plain(p).split(' ').some((_, i, words) => words.slice(i).join(' ').startsWith(planText))) continue
-      const filters = { ...kept, plan: p }
-      out.push({ key: 'plan:' + p, kind: 'plan', label: p, detail: 'Plan', filters, text: write(filters) })
+      if (offered(p) || !plain(p).split(' ').some((_, i, words) => words.slice(i).join(' ').startsWith(planText))) continue
+      offer('plan', p, 'Plan')
     }
   }
 
