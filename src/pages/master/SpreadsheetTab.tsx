@@ -728,6 +728,14 @@ export default function SpreadsheetTab() {
         l.reason ? inFile(l.reason) : `The ${l.field} could not be read, so the office is added without it.`}`,
     }))].sort((a, b) => a.row - b.row)
 
+  /** The added offices with a cell to check. The review and the page after the load show the same list. */
+  const addedWithNote = (r: ListLoadResult) => notes(r).length > 0 && (
+    <section aria-label="Added with a change" className="min-w-0">
+      <h3 className="label mb-1">Added, with a note</h3>
+      <RowNotes label="Added with a note" notes={notes(r)} rowLabel={rowLabel} />
+    </section>
+  )
+
   /** Rows the server set aside as the same office as an earlier row of this spreadsheet, not as one already here. */
   const repeats = (r: ListLoadResult) => r.already.filter((a) => /^Same office as row \d+/.test(a.reason ?? '')).length
   /** Rows that joined an office above them and added its doctor: not lost, not a repeat. */
@@ -1092,12 +1100,7 @@ export default function SpreadsheetTab() {
                 <p className="byline">{`${notLoaded.join(', ')}. These columns are not loaded; go back to the columns to load one.`}</p>
               </section>
             )}
-            {notes(preview).length > 0 && (
-              <section aria-label="Added with a change" className="min-w-0">
-                <h3 className="label mb-1">Added, with a note</h3>
-                <RowNotes label="Added with a note" notes={notes(preview)} rowLabel={rowLabel} />
-              </section>
-            )}
+            {addedWithNote(preview)}
             {preview.already.length > 0 && (
               <details className="min-w-0">
                 <summary className="cursor-pointer font-semibold">{`Not added again (${preview.already.length.toLocaleString('en-US')})`}</summary>
@@ -1136,6 +1139,7 @@ export default function SpreadsheetTab() {
               )}
               <Button variant="secondary" onClick={startOver}>Load another spreadsheet</Button>
             </div>
+            {addedWithNote(result)}
           </div>
         </Panel>
       )}
