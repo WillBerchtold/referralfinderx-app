@@ -24,7 +24,7 @@ export function Status({ row: { office }, compact }: { row: Candidate; compact?:
   const known = office.is_closed || office.new_patients === 'accepted' || office.new_patients === 'declined'
   // The card's line is already headed "New patients"; in a row the words stand alone.
   const label = known || compact ? intake(office) : 'Not sure'
-  const short = office.is_closed ? 'Closed' : taking(office) ? 'Taking' : known ? 'Not taking' : label
+  const short = office.is_closed ? 'Closed' : taking(office) ? 'Taking' : known ? 'Not taking' : 'Taking: not sure'
   return <span className={taking(office) ? 'mx-status mx-yes' : 'mx-status'} title={label}>
     {compact && <span className="mx-short" aria-hidden="true">{short}</span>}
     <span className="mx-long">{label}</span>

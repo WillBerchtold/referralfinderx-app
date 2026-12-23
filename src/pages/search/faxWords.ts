@@ -52,13 +52,14 @@ export function faxWords(s: FaxSearch): string {
   if (head) parts.push(head)
   if (s.tags.length > 0) parts.push(s.tags.length <= 2 ? `with ${andList(s.tags)}` : `with ${s.tags.length} tags`)
   if (s.age) parts.push(s.age.charAt(0).toLowerCase() + s.age.slice(1))
-  if (s.newPatients) parts.push(s.showUnknown ? 'taking new patients or not recorded' : 'taking new patients')
-  if (s.insurances.length > 0) {
-    const plans = s.insurances.length <= 2 ? orList(s.insurances) : `any of ${s.insurances.length} plans`
-    parts.push(s.showUnknown ? `${plans} accepted or not sure` : `accepts ${plans}`)
-  }
+  const plans = s.insurances.length <= 2 ? orList(s.insurances) : `any of ${s.insurances.length} plans`
+  // Both with the unanswered offices in: "or not sure" is said once for the two, at the line's end, so the line fits.
+  const both = s.newPatients && s.insurances.length > 0 && s.showUnknown
+  if (s.newPatients && !both) parts.push(s.showUnknown ? 'taking new patients or not recorded' : 'taking new patients')
+  if (plans && !both) parts.push(s.showUnknown ? `${plans} accepted or not sure` : `accepts ${plans}`)
   if (s.spanish) parts.push('Spanish spoken')
   if (s.includeClosed) parts.push('closed offices included')
+  if (both) parts.push(`new patients${s.insurances.length === 2 ? ',' : ''} and ${plans}: yes or not sure`)
   // Only the modifiers (Taking, Include closed) are no search at all.
   const searching = Boolean(head || s.tags.length || s.age || s.insurances.length || s.spanish)
   if (!searching) return ''

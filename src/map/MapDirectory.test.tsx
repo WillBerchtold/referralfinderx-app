@@ -590,7 +590,7 @@ describe('with a plan picked', () => {
       render(page({ plans, offices: [{ ...list[0], new_patients: 'unknown', insurance }] }))
       await screen.findByText('Origin')
       expect(rows()[0].querySelector('.mx-line .mx-status .mx-long')).toHaveTextContent('New patients: not sure')
-      expect(rows()[0].querySelector('.mx-line .mx-status .mx-short')).toHaveTextContent('New patients: not sure')
+      expect(rows()[0].querySelector('.mx-line .mx-status .mx-short')).toHaveTextContent('Taking: not sure')
       fireEvent.click(screen.getByText('Two suites'))
       return [...document.querySelectorAll('.mx-fact')].map(f => f.textContent)
     }

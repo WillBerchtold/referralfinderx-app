@@ -27,9 +27,18 @@ describe('faxWords (the search in words, for the fax header line)', () => {
 
   it('does not say an office takes a plan or new patients where the list also holds the ones with no answer', () => {
     const open = { ...none, showUnknown: true, insurances: ['Medicare'] }
-    expect(faxWords(open)).toBe('Taking new patients or not recorded, Medicare accepted or not sure')
+    expect(faxWords({ ...open, insurances: [], specialty: 'Cardiology' })).toBe('Cardiology, taking new patients or not recorded')
     expect(faxWords({ ...open, newPatients: false, insurances: ['Medicare', 'Medicaid'] })).toBe('Medicare or Medicaid accepted or not sure')
     expect(faxWords({ ...open, newPatients: false, insurances: ['A', 'B', 'C'] })).toBe('Any of 3 plans accepted or not sure')
+  })
+
+  it('says "or not sure" once when it holds for new patients and the plans, at the end of the line', () => {
+    const open = { ...none, showUnknown: true, insurances: ['Medicare'] }
+    expect(faxWords(open)).toBe('New patients and Medicare: yes or not sure')
+    expect(faxWords({ ...open, specialty: 'Cardiology', within: { miles: 5, of: 'Milwaukee' }, spanish: true }))
+      .toBe('Cardiology within 5 miles of Milwaukee, Spanish spoken, new patients and Medicare: yes or not sure')
+    expect(faxWords({ ...open, insurances: ['Medicare', 'Medicaid'] })).toBe('New patients, and Medicare or Medicaid: yes or not sure')
+    expect(faxWords({ ...open, insurances: ['A', 'B', 'C'] })).toBe('New patients and any of 3 plans: yes or not sure')
   })
 
   it('names, tags, ages, many plans and places in plain words', () => {
