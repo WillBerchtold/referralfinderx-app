@@ -4,7 +4,7 @@ import { api, ApiError } from '../../lib/api'
 import type { ListImportState, ListLoadBody, ListLoadName, ListLoadResult, StandardPlan } from '../../lib/types'
 import { SpreadsheetError, readWorkbook, type Workbook } from '../../lib/spreadsheet'
 import {
-  FIELD_LABEL, FIELD_ORDER, FORMAT_LABEL, MANY, MAX_BODY_BYTES, STATE_NAMES, allSheets, buildList, filesNeeded, findHeader, insurerWords,
+  FIELD_LABEL, FIELD_ORDER, FORMAT_LABEL, MANY, MAX_BODY_BYTES, STATE_NAMES, allSheets, buildList, filesNeeded, findHeader, insurerWords, isTaken,
   jsonBytes, leftOutCsv, looksLikePatientInformation, missingColumns, planOfColumn, readColumns, senseLabel, YES_NO, yesMeans, type Doubtful, tagWords, rowWords, sampleCsv, type Column, type Evidence,
   type Field, type Note, type ShortZip,
 } from '../../lib/listColumns'
@@ -70,7 +70,8 @@ const FIELD_QUESTION: Record<Field, string> = {
   doctorLast: 'the doctor’s last name', doctorCredentials: 'the doctor’s credentials', specialty: 'the specialty', subspecialty: 'the subspecialty', tags: 'a list of tags',
   tagYN: 'a tag (Y or N)', address: 'the full address', street: 'the street', street2: 'the suite', townState: 'the town and state',
   town: 'the town', state: 'the state', county: 'the county', postal: 'the ZIP code', phone: 'the phone', fax: 'the fax',
-  phoneFax: 'the phone and fax', website: 'the website', newPatients: 'taking new patients', children: 'sees children',
+  phoneFax: 'the phone and fax', website: 'the website', newPatients: 'taking new patients', waitTime: 'the wait time',
+  children: 'sees children', agesSeen: 'the range of ages seen',
   spanish: 'Spanish spoken', insurer: 'an insurance plan (Y or N)', insuranceList: 'a list of insurance plans',
 }
 /** An answer in the review, by the entry's own key (`ref`): one covers every row with that value. */
@@ -86,8 +87,9 @@ function sampleWords(samples: string[]): string {
 
 const LIST_FILE = 'referralfinderx-offices.csv'
 
-/** The clinic's whole list back out, as a file "Choose a spreadsheet" reads again. */
-function DownloadList() {
+/** The clinic's whole list back out, as a file "Choose a spreadsheet" reads again. A server too old to load wait times
+ *  and ages (`columns` does not name them) leaves them out of the file too. */
+function DownloadList({ columns }: { columns: readonly string[] | undefined }) {
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState('')
@@ -111,13 +113,13 @@ function DownloadList() {
     <Panel title="Download your list" icon="download">
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 text-[length:var(--fs-15)] text-[var(--ink)]">
         <p>
-          Every open office with its street, phone, fax, doctors and insurance, as a CSV file. You can load the file
-          here again.
+          {`Every open office with its street, phone, fax, doctors${isTaken('agesSeen', columns) ? ', wait time, ages seen' : ''} `}
+          and insurance, as a CSV file. You can load the file here again.
         </p>
         <p>
-          Not in the file: notes, wait times, ages seen, an office’s second and later specialties, site labels, NPI and
-          license numbers, links to a group or practice, closed offices, hidden plans, your own columns and check dates.
-          This is not a backup.
+          {`Not in the file: notes, ${isTaken('agesSeen', columns) ? 'ages for one program or one doctor' : 'wait times, ages seen'}, `}
+          an office’s second and later specialties, site labels, NPI and license numbers, links to a group or practice,
+          closed offices, hidden plans, your own columns and check dates. This is not a backup.
         </p>
         <div className="grid justify-items-start gap-2">
           <Button icon="download" loading={saving} busyLabel="Downloading" style={{ minWidth: saving ? width : undefined }}
@@ -150,7 +152,7 @@ interface ReviewProps {
   onDecide: (key: string, value: 'Y' | 'N' | '') => void
 }
 
-/** Insurer rows shown before "Show the rest". */
+/** Rows of a list (insurers, answers, ages) shown before "Show the rest". */
 const FIRST_INSURERS = 8
 const ROW = 'grid min-w-0 grid-cols-[minmax(0,1fr)] items-center gap-x-4 gap-y-1.5 px-2.5 py-2.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,16rem)]'
 const LIST = 'divide-y divide-[var(--ds-color-line)] rounded-[var(--ds-radius-m)] border border-[var(--ds-color-line-2)]'
@@ -425,6 +427,33 @@ function Tidied({ names, formats, answers, lineChoice, onAnswer }: ReviewProps) 
   )
 }
 
+/** How each different ages cell was read, the most offices first: "0 to 3" is read as Children under 3. A cell already
+ *  in the words an office page uses says nothing new and is not listed. */
+function AgesRead({ readings }: { readings: NonNullable<ListLoadResult['ages_read']> }) {
+  const [all, setAll] = useState(false)
+  const other = readings.filter((r) => r.typed.toLowerCase() !== r.read_as.toLowerCase())
+  if (!other.length) return null
+  return (
+    <section aria-label="Ages seen" className="grid min-w-0 gap-1.5">
+      <h3 className="label">{`Ages seen (${other.length})`}</h3>
+      <p className="byline">How the ages in your spreadsheet are read. If one is not what you meant, change it in the spreadsheet and choose the file again.</p>
+      <ul aria-label="How ages are read" className={LIST}>
+        {(all ? other : other.slice(0, FIRST_INSURERS)).map((r) => (
+          <li key={r.typed} className="px-2.5 py-2 text-[var(--ink)]">
+            {`“${looksLikePatientInformation(r.typed) ? '(hidden)' : r.typed}” is read as `}<b>{r.read_as}</b>{' '}
+            <span className="byline">{`(${plural(r.offices, 'office', 'offices')})`}</span>
+          </li>
+        ))}
+      </ul>
+      {other.length > FIRST_INSURERS && (
+        <Button variant="ghost" size="sm" className="justify-self-start" onClick={() => setAll((x) => !x)}>
+          {all ? 'Show fewer' : `Show the rest (${other.length - FIRST_INSURERS})`}
+        </Button>
+      )}
+    </section>
+  )
+}
+
 /** Rows by their number in the file, each with its reason in full: a reason is what a person acts on, so it wraps
  *  rather than being cut (ListRows' lines are cut to one). The same hairline-divided rows. */
 function RowNotes({ label, notes, rowLabel = (n) => `row ${n}` }: { label: string; notes: Note[]; rowLabel?: (row: number) => string }) {
@@ -432,7 +461,7 @@ function RowNotes({ label, notes, rowLabel = (n) => `row ${n}` }: { label: strin
     <ul aria-label={label} className="divide-y divide-[var(--ds-color-line)]">
       {notes.map((n) => (
         <li key={`${n.row}:${n.reason}`} className="px-2.5 py-2.5">
-          <p className="text-[length:var(--fs-15)] font-semibold text-[var(--ds-color-ink)]">{upper(rowLabel(n.row))}</p>
+          <p className="text-[length:var(--fs-15)] font-semibold text-[var(--ds-color-ink)]">{`${upper(rowLabel(n.row))}${n.name ? ` · ${n.name}` : ''}`}</p>
           <p className="byline">{n.reason}</p>
         </li>
       ))}
@@ -481,7 +510,7 @@ export default function SpreadsheetTab() {
         // The standard tags and the insurers the list knows: a Y/N column headed by a tag ("Sleep Study") is that
         // tag, and a column whose cells are mostly insurers is a list of plans, whatever it is called.
         setEvidence({ tags: tagWords(got.tags ?? []), insurers: insurerWords(got.insurers ?? []),
-          specialties: tagWords(got.specialties ?? []) })
+          specialties: tagWords(got.specialties ?? []), columns: got.columns })
       })
       .catch((e) => setInfoError(e instanceof Error ? e.message : 'Could not load. Try again.'))
     api.listInsurancePlans().then((p) => setPlans(p as StandardPlan[])).catch(() => setPlans([]))
@@ -694,7 +723,9 @@ export default function SpreadsheetTab() {
       .sort((a, b) => a.row - b.row)
   const notes = (r: ListLoadResult | null): Note[] =>
     [...(built?.notes ?? []), ...(r?.blanked ?? []).map((l) => ({
-      row: fileRow(l.row), reason: `The ${l.field} could not be read, so the office is added without it.`,
+      row: fileRow(l.row), name: l.name,
+      reason: `${l.typed ? `${upper(l.field ?? '')}: “${looksLikePatientInformation(l.typed) ? '(hidden)' : l.typed}”. ` : ''}${
+        l.reason ? inFile(l.reason) : `The ${l.field} could not be read, so the office is added without it.`}`,
     }))].sort((a, b) => a.row - b.row)
 
   /** Rows the server set aside as the same office as an earlier row of this spreadsheet, not as one already here. */
@@ -725,7 +756,8 @@ export default function SpreadsheetTab() {
     // A heading with a doubtful sense ("Closed to new patients") puts what a Y means first, with nothing chosen.
     const sense = c.doubt ? (c.likely ?? []).filter((f) => YES_NO.has(f)) : []
     const likely = sense.length ? [...sense, 'skip' as Field] : c.likely
-    const order = asking && likely ? [...likely, ...FIELD_ORDER.filter((f) => !likely.includes(f))] : FIELD_ORDER
+    const offered = FIELD_ORDER.filter((f) => isTaken(f, info?.columns))
+    const order = asking && likely ? [...likely, ...offered.filter((f) => !likely.includes(f))] : offered
     const first = c.likely?.[0] ?? 'skip'
     const plan = `“${planOfColumn(c)}”`
     // A yes or no field is offered both ways round: "Y is loaded as: taking new patients" or "not taking".
@@ -814,7 +846,7 @@ export default function SpreadsheetTab() {
               <Button variant="primary" icon="plus" loading={reading} busyLabel="Reading the file" onClick={() => fileInput.current?.click()}>
                 Choose a spreadsheet
               </Button>
-              <Button variant="ghost" icon="download" onClick={() => download('sample-offices.csv', sampleCsv())}>
+              <Button variant="ghost" icon="download" onClick={() => download('sample-offices.csv', sampleCsv(info.columns))}>
                 Download a sample
               </Button>
             </div>
@@ -822,7 +854,7 @@ export default function SpreadsheetTab() {
           </div>
         </Panel>
       )}
-      {step === 'choose' && info.offices > 0 && <DownloadList />}
+      {step === 'choose' && info.offices > 0 && <DownloadList columns={info.columns} />}
 
       {step === 'columns' && book && built && (
         <Panel
@@ -1047,6 +1079,7 @@ export default function SpreadsheetTab() {
                 void answer(answers, lineChoice, lineRefs, stateFor, next)
               }}
             />
+            <AgesRead readings={preview.ages_read ?? []} />
             {leftOut(preview).length > 0 && (
               <section aria-label="Rows that need a look" className="min-w-0">
                 <h3 className="label mb-1">{`Need a look (${leftOut(preview).length})`}</h3>

@@ -377,9 +377,56 @@ describe('Load a spreadsheet', () => {
     const button = screen.getByRole('button', { name: 'Review' })
     expect(button).not.toBeDisabled()
     fireEvent.click(button)
+    // This server names no columns (one older than wait times and ages), so the wait time is not offered or sent.
     expect(await screen.findByText('Not loaded (2)')).toBeInTheDocument()
     expect(screen.getByText(/^Wait time, Comments\. These columns are not loaded/)).toBeInTheDocument()
     expect(screen.getByText(/Takes Medicaid\? and Ins\. Accepted are loaded as one plan, Medicaid; they differ on row 3, left unknown there\./)).toBeInTheDocument()
+  })
+
+  it('loads wait times and ages where the server takes them, and says which ages it could not read', async () => {
+    h.listImportState.mockResolvedValue({ offices: 0, can_load: true, towns_loaded: true, states: ['RI'], columns: ['wait time', 'ages seen'] })
+    h.previewList.mockResolvedValue(result({ look: [], already: [], blanked: [
+      { row: 2, name: 'B Example', field: 'ages seen', typed: 'ask', reason: 'These ages could not be read, so they are not loaded.' },
+      { row: 2, name: 'B Example', field: 'wait time', typed: '9 months', reason: 'Row 1 says “<2 weeks” for the same office, and that wait is kept.' }] }))
+    await chooseFile(`Name,Specialty,Town,State,Wait time,Ages\nA Example,Cardiology,Warwick,RI,<2 weeks,18+\nB Example,Cardiology,Warwick,RI,,ask\n`, 'offices.csv')
+    await review()
+    await waitFor(() => expect(h.previewList).toHaveBeenCalled())
+    const sent = h.previewList.mock.calls[0][0] as ListLoadBody
+    expect(sent.columns).toEqual(expect.arrayContaining(['wait time', 'ages seen']))
+    expect(sent.rows[0]).toEqual(expect.arrayContaining(['<2 weeks', '18+']))
+    // Each note has the office, what was typed and why; a row it names is the row of the file.
+    const noted = within(await screen.findByRole('list', { name: 'Added with a note' })).getAllByRole('listitem').map((li) => [...li.children].map((p) => p.textContent))
+    expect(noted).toEqual([
+      ['Row 3 · B Example', 'Ages seen: “ask”. These ages could not be read, so they are not loaded.'],
+      ['Row 3 · B Example', 'Wait time: “9 months”. Row 2 says “<2 weeks” for the same office, and that wait is kept.']])
+    expect(screen.queryByText(/^Not loaded/)).toBeNull()
+    // A server that sends no readings has no list of them.
+    expect(screen.queryByRole('region', { name: 'Ages seen' })).toBeNull()
+  })
+
+  it('shows how each different ages cell was read, the first ones and then the rest', async () => {
+    const ages_read = [{ typed: '0 to 3', read_as: 'Children under 3', offices: 4 }, { typed: 'all ages', read_as: 'All ages', offices: 2 },
+      ...Array.from({ length: 9 }, (_, i) => ({ typed: `${i + 20}+`, read_as: `Adults ${i + 20} and over`, offices: 1 }))]
+    h.previewList.mockResolvedValue(result({ look: [], already: [], ages_read }))
+    await chooseFile(CSV, 'offices.csv')
+    await review()
+    const list = within(await screen.findByRole('region', { name: 'Ages seen' }))
+    const lines = () => list.getAllByRole('listitem').map((li) => li.textContent)
+    // "all ages" is already in the words an office page uses.
+    expect(list.getByRole('heading')).toHaveTextContent('Ages seen (10)')
+    expect(lines()).toHaveLength(8)
+    expect(lines().slice(0, 2)).toEqual(['“0 to 3” is read as Children under 3 (4 offices)', '“20+” is read as Adults 20 and over (1 office)'])
+    fireEvent.click(list.getByRole('button', { name: 'Show the rest (2)' }))
+    expect(lines()).toHaveLength(10)
+    expect(list.getByRole('button', { name: 'Show fewer' })).toBeInTheDocument()
+  })
+
+  it('names a cell an older server could not read, with its row alone', async () => {
+    h.previewList.mockResolvedValue(result({ look: [], already: [], blanked: [{ row: 1, field: 'website' }] }))
+    await chooseFile(CSV, 'offices.csv')
+    await review()
+    const noted = await screen.findByRole('list', { name: 'Added with a note' })
+    expect(noted).toHaveTextContent('Row 4The website could not be read, so the office is added without it.')
   })
 
   it('three or more values with one suggestion each get one control that accepts them all', async () => {
@@ -604,15 +651,22 @@ describe('Load a spreadsheet', () => {
 })
 
 describe('downloading the clinic’s whole list', () => {
-  const open = async (offices: number) => {
-    h.listImportState.mockResolvedValue({ offices, can_load: true, towns_loaded: true, states: ['RI'] })
+  const open = async (offices: number, columns?: string[]) => {
+    h.listImportState.mockResolvedValue({ offices, can_load: true, towns_loaded: true, states: ['RI'], columns })
     render(<MemoryRouter><SpreadsheetTab /></MemoryRouter>)
     await screen.findByRole('button', { name: 'Choose a spreadsheet' })
   }
 
-  it('says what the file leaves out', async () => {
-    await open(3)
-    expect(screen.getByText(/^Not in the file: notes, wait times, ages seen, .*closed offices, hidden plans, your own columns and check dates\. This is not a backup\.$/)).toBeInTheDocument()
+  it.each([
+    [['wait time', 'ages seen'], 'notes, ages for one program or one doctor'],
+    [undefined, 'notes, wait times, ages seen'],
+  ])('says what the file holds and leaves out (server columns: %j)', async (columns, first) => {
+    await open(3, columns)
+    expect(screen.getByText(/^Every open office with its /)).toHaveTextContent(
+      `with its street, phone, fax, doctors${columns ? ', wait time, ages seen' : ''} and insurance, as a CSV file.`)
+    const text = screen.getByText(/^Not in the file: /).textContent
+    expect(text).toContain(`Not in the file: ${first}, an office’s second and later specialties, `)
+    expect(screen.getByText(/^Not in the file: .*closed offices, hidden plans, your own columns and check dates\. This is not a backup\.$/)).toBeInTheDocument()
   })
 
   it('one button saves the file the server sends, keeps its width meanwhile, and says the file was saved', async () => {

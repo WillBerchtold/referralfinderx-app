@@ -56,10 +56,14 @@ const HEADINGS: [string, Field | null][] = [
   ['Taking new patients?', 'newPatients'], ['NP?', 'newPatients'], ['Open Panel', 'newPatients'],
   ['Panel Status', 'newPatients'], ['Nuevos Pacientes', 'newPatients'], ['ACCEPTING_NEW_PT_YN', 'newPatients'],
   ['Kids?', 'children'], ['Peds?', 'children'], ['Pediatric', 'children'], ['Sees Children?', 'children'],
-  ['Ages Seen', null], ['Niños', 'children'], ['PEDI_YN', 'children'], ['Kids (Y/N)', 'children'],
+  ['Niños', 'children'], ['PEDI_YN', 'children'], ['Kids (Y/N)', 'children'],
   ['Habla Español', 'spanish'], ['Se Habla Español?', 'spanish'], ['Spanish', 'spanish'],
   ['Spanish Speaking?', 'spanish'], ['Español', 'spanish'], ['Bilingual (Spanish)', 'spanish'],
   ['SPANISH_YN', 'spanish'],
+  // The wait and the ages; "Age" alone may be a patient's
+  ['Wait time', 'waitTime'], ['WAIT_TIME', 'waitTime'], ['Wait', 'waitTime'], ['Booking delay', 'waitTime'],
+  ['New patient wait', 'waitTime'], ['Waitlist', null], ['Wait (weeks)', null], ['Next available', null],
+  ['Ages Seen', 'agesSeen'], ['Ages', 'agesSeen'], ['Age range', 'agesSeen'], ['Ages accepted', 'agesSeen'], ['Age', null],
   // Insurance
   ['Ins. Accepted', 'insuranceList'], ['Insurance', 'insuranceList'], ['Insurances Accepted', 'insuranceList'],
   ['Insurance Taken', 'insuranceList'], ['Plans Accepted', 'insuranceList'], ['Payers', 'insuranceList'],
@@ -67,7 +71,7 @@ const HEADINGS: [string, Field | null][] = [
   ['In-Network', 'insuranceList'], ['INS_ACCEPTED', 'insuranceList'], ['Participating Plans', 'insuranceList'],
   ['Insurance\nAccepted', 'insuranceList'],
   // Headings that name no field by themselves (a plan is told by its cells, a note never loads)
-  ['Takes Medicaid?', null], ['Sunshine Health', null], ['Aetna', null], ['Wait time', null], ['Comments', null],
+  ['Takes Medicaid?', null], ['Sunshine Health', null], ['Aetna', null], ['Comments', null],
   ['Notes', null], ['NOTES_TXT', null], ['Last Updated', null], ['ID', null], ['Rating', null], ['__proto__', null],
   ['constructor', null], ['toString', null], ['hasOwnProperty', null], ['', null], ['?', null],
 ]
