@@ -2,15 +2,12 @@ import { describe, it, expect } from 'vitest'
 import { createElement } from 'react'
 import { render } from '@testing-library/react'
 import { StalenessDetail, stalenessOf, verificationPill } from './staleness'
-import { ENGINE_VERIFIER } from './history'
 
 /** The visible hint's words, as a reader sees them. */
 const detail = (verifiedAt: string | null, verifiedBy: string | null) =>
   render(createElement('p', null, createElement(StalenessDetail, { verifiedAt, verifiedBy }))).container.textContent
 
-// One badge, two kinds of trust behind it: the
-// badge reads "Verified" either way; the hint says whether a person rang the
-// office or the data hygiene engine filled it, and where the sources are.
+// The badge reads "Verified"; the hint names the person who checked.
 //
 // The intent speaks the pill vocabulary -- accepted / pending /
 // declined for the three verified tiers, unknown for a record nobody has
@@ -26,27 +23,18 @@ describe('stalenessOf', () => {
     expect(detail(today, 'Dana Whitmore')).toBe('Checked by Dana Whitmore today.')
   })
 
-  it('says an engine fill is a fill , with no pointer to sources', () => {
-    const s = stalenessOf(today, ENGINE_VERIFIER)
-    expect(s.label.startsWith('Verified ')).toBe(true)
-    expect(detail(today, ENGINE_VERIFIER)).toBe('Filled by the ReferralFinderX data hygiene engine today.')
+  it('names nobody for a check no person made, under every name an API has sent', () => {
+    for (const by of ['ReferralFinderX (automatic)', 'ReferralFinderX data hygiene engine', 'Harvest pipeline']) {
+      expect(detail(today, by), by).toBe('Checked today.')
+    }
   })
 
-  it('reads a person who shares a tool\'s name ("Corvale") as a person, not the engine', () => {
-    expect(detail(today, 'Corvale')).toBe('Checked by Corvale today.')
-    expect(detail(today, 'Corvale')).not.toEqual(detail(today, ENGINE_VERIFIER))
-  })
-
-  it('reads an older API\'s "Harvest pipeline" as the engine', () => {
-    expect(detail(today, 'Harvest pipeline')).toEqual(detail(today, ENGINE_VERIFIER))
-  })
-
-  it('keeps the wording when the fill has aged into the reconfirm tier', () => {
+  it('asks for a reconfirmation once the check is four months old', () => {
     const fourMonthsAgo = new Date(Date.now() - 120 * 24 * 60 * 60 * 1000).toISOString()
-    const s = stalenessOf(fourMonthsAgo, ENGINE_VERIFIER)
+    const s = stalenessOf(fourMonthsAgo, 'Dana Whitmore')
     expect(s.intent).toBe('pending')
     expect(s.label.startsWith('Reconfirm ')).toBe(true)
-    expect(detail(fourMonthsAgo, ENGINE_VERIFIER)).toBe('Last filled by the ReferralFinderX data hygiene engine 4 months ago. Worth reconfirming.')
+    expect(detail(fourMonthsAgo, 'Dana Whitmore')).toBe('Last checked by Dana Whitmore 4 months ago. Worth reconfirming.')
   })
 
   it('treats a year-old check as unconfirmed', () => {
@@ -71,11 +59,11 @@ describe('verificationPill', () => {
 
   it('is a single accepted word while the check is fresh', () => {
     expect(verificationPill(today, 'Dana Whitmore')).toEqual({ intent: 'accepted', word: 'Verified' })
-    expect(verificationPill(ago(89), ENGINE_VERIFIER)).toEqual({ intent: 'accepted', word: 'Verified' })
+    expect(verificationPill(ago(89), null)).toEqual({ intent: 'accepted', word: 'Verified' })
   })
 
   it('asks for a reconfirmation in the middle tier', () => {
-    expect(verificationPill(ago(120), ENGINE_VERIFIER)).toEqual({ intent: 'pending', word: 'Reconfirm' })
+    expect(verificationPill(ago(120), 'Dana Whitmore')).toEqual({ intent: 'pending', word: 'Reconfirm' })
   })
 
   it('calls a long-stale record unconfirmed', () => {

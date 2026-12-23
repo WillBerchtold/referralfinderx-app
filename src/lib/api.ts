@@ -10,7 +10,7 @@ import type {
   SavedFilter, SavedFilterPayload, OfficeGroup, OfficeGroupPage, OfficePage, SimilarOffice,
   MapBox, NoMap, OfficePoint, OfficePointsPage,
   Snapshot, UiPrefs, UpdatedUser, ValueCount,
-  QualityWorklists, WorklistSectionName, OfficeAgesPatch, TakeChoice,
+  QualityWorklists, WorklistSectionName, OfficeAgesPatch,
   VocabularyMatch, VocabularySuggestKind, VocabularySuggestOut,
   TourStates,
 } from './types'
@@ -604,21 +604,11 @@ export const api = {
   myChangeRequests: () => get<ChangeRequest[]>('/change-requests/mine'),
   /**
    * `remap` corrects payload values in place, so one typo doesn't bounce the
-   * whole request: a reviewer's corrections of new values (the new-name review) --
-   * never a checked value. `take`: per checked field,
-   * `verified` (write the stored checked value) or `typed` (keep the
-   * request's own); the server copies the value itself, so none is ever
-   * sent. Each key travels only when it carries something.
+   * whole request: a reviewer's corrections of new values (the new-name review).
+   * It travels only when it carries something.
    */
-  approveChangeRequest: (
-    id: string,
-    remap: Record<string, string> = {},
-    take: Record<string, TakeChoice> = {},
-  ) =>
-    post<ChangeRequest>(`/change-requests/${pathSeg(id)}/approve`, {
-      ...(Object.keys(remap).length > 0 ? { remap } : {}),
-      ...(Object.keys(take).length > 0 ? { take } : {}),
-    }),
+  approveChangeRequest: (id: string, remap: Record<string, string> = {}) =>
+    post<ChangeRequest>(`/change-requests/${pathSeg(id)}/approve`, Object.keys(remap).length > 0 ? { remap } : {}),
   /**
    * `reason` is optional and travels to the submitter's notification and the
    * audit record of the decision. Sent only when non-empty, so a bare reject

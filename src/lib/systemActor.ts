@@ -1,28 +1,32 @@
-import { APP_NAME } from './appName'
+import { APP_NAME, DEFAULT_APP_NAME } from './appName'
 
 /**
- * The data hygiene engine's name, as the server records it where a person's
- * would go: a fill's verifier and submitter. The same words the insurance
- * line prints (`VerifiedPanel`'s CREDIT_METHOD).
+ * What a name field prints when no person did it: the app itself, on its own,
+ * for example applying a closing day a reviewer approved ahead. One name
+ * everywhere a person reads it.
  */
-export const ENGINE_NAME = `${APP_NAME} data hygiene engine`
-
-/** The engine's old name, which an older API answer may still carry. Read,
- *  never printed: `shownName` turns it into `ENGINE_NAME`. */
-export const LEGACY_ENGINE_NAME = 'Harvest pipeline'
-
-/** Whether a name field holds the engine, under either name. */
-export const isEngineName = (name: string | null | undefined): boolean =>
-  name === ENGINE_NAME || name === LEGACY_ENGINE_NAME
-
-/** What a name field prints: the engine under its current name, anyone else
- *  exactly as sent. */
-export const shownName = (name: string): string => (isEngineName(name) ? ENGINE_NAME : name)
+export const SYSTEM_NAME = `${APP_NAME} (automatic)`
 
 /**
- * Whether a name field holds the system rather than a person: the engine,
- * under either of its names, and nothing else. DirectoryHistory, the office
- * History section, the verified line and the staleness line all read it, so a
- * reader is told the engine did it in the same words everywhere.
+ * Every name the API has recorded for it: today's, and the ones earlier
+ * versions sent, which a server not yet updated still sends. Read, never
+ * printed: `shownName` turns each into `SYSTEM_NAME`.
  */
-export const isSystemName = (name: string | null | undefined): boolean => isEngineName(name)
+const RECORDED_NAMES: ReadonlySet<string> = new Set([
+  SYSTEM_NAME,
+  `${DEFAULT_APP_NAME} (automatic)`,
+  `${DEFAULT_APP_NAME} data hygiene engine`,
+  'Data hygiene engine',
+  'Harvest pipeline',
+])
+
+/** Whether a name field holds the app itself rather than a person. */
+export const isSystemName = (name: string | null | undefined): boolean => !!name && RECORDED_NAMES.has(name)
+
+/** What a name field prints: the app itself under its one name, alone or after "<person> and " (an earlier
+ *  version's shared signature), anyone else exactly as sent. */
+export function shownName(name: string): string {
+  if (isSystemName(name)) return SYSTEM_NAME
+  const [, person, other] = /^(.+ and )(.+)$/.exec(name) ?? []
+  return isSystemName(other) ? person + SYSTEM_NAME : name
+}

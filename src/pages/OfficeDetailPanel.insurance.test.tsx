@@ -83,7 +83,7 @@ const drawn = () => waitFor(() => expect(document.querySelector('[data-callout="
 
 /** The line is several text runs; match the whole of it. */
 const lineIs = (el: Element | null) =>
-  el?.textContent === 'Insurance verified 7 Oct 2026 by the ReferralFinderX data hygiene engine'
+  el?.textContent === 'Insurance verified 7 Oct 2026 by ReferralFinderX (automatic)'
 const theLine = () => screen.queryAllByText((_c, el) => lineIs(el)).filter((el) => el.tagName === 'P')
 
 describe('insurance attribution on the office record', () => {
@@ -112,7 +112,7 @@ describe('insurance attribution on the office record', () => {
     render(<OfficeDetailPanel officeId={3} />)
     await drawn()
     const lines = screen.queryAllByText((_c, el) =>
-      el?.textContent === 'Insurance verified 2026--07 by the ReferralFinderX data hygiene engine',
+      el?.textContent === 'Insurance verified 2026--07 by ReferralFinderX (automatic)',
     ).filter((el) => el.tagName === 'P')
     expect(lines).toHaveLength(1)
     expect(screen.queryByText(/Dec/)).toBeNull()

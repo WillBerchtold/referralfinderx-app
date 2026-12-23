@@ -8,7 +8,7 @@ import type { HistoryEvent } from './types'
 
 // The Eastern day the closing form counts from, the year ahead it allows,
 // and the closed-day line of a close event: "Closes 15 Nov 2026" until it
-// takes effect, then "Closed 15 Nov 2026 by Data hygiene engine".
+// takes effect, then "Closed 15 Nov 2026 by ReferralFinderX (automatic)".
 
 afterEach(cleanup)
 
@@ -64,14 +64,17 @@ describe('closedDayRow', () => {
     expect(closedDayRow(ahead)).toEqual({ term: 'Closes', value: '15 Nov 2026' })
   })
 
-  it('reads an applied one as "Closed ... by Data hygiene engine"', () => {
+  it('reads an applied one as "Closed ... by ReferralFinderX (automatic)"', () => {
     const applied = {
       ...closeEvent,
-      closure: { ...closeEvent.closure!, takes_effect_on: '2026-11-15', applied_by: 'Data hygiene engine' },
+      closure: { ...closeEvent.closure!, takes_effect_on: '2026-11-15', applied_by: 'ReferralFinderX (automatic)' },
     }
-    expect(closedDayRow(applied)).toEqual({ term: 'Closed', value: '15 Nov 2026 by Data hygiene engine' })
+    expect(closedDayRow(applied)).toEqual({ term: 'Closed', value: '15 Nov 2026 by ReferralFinderX (automatic)' })
+    // An API of an earlier version names it another way; it reads the same.
+    for (const by of ['Data hygiene engine', 'ReferralFinderX data hygiene engine']) {
+      expect(closedDayRow({ ...applied, closure: { ...applied.closure, applied_by: by } }), by).toEqual(closedDayRow(applied))
+    }
   })
-
 
   it('has no row without a day', () => {
     expect(closedDayRow({ ...closeEvent, closure: { ...closeEvent.closure!, closed_on: null } })).toBeNull()
@@ -109,9 +112,9 @@ describe('closedDayRow: a closing day that ended without closing the office', ()
   it('"cancelled" reads "Closing day canceled", never "Closes"', () => {
     expect(closedDayRow(ended('cancelled'))).toEqual({ term: 'Closing day canceled', value: '15 Nov 2026' })
   })
-  it('"dropped" reads "Closing day no longer needed", never "Closed ... by Data hygiene engine"', () => {
+  it('"dropped" reads "Closing day no longer needed", never "Closed ... by ReferralFinderX (automatic)"', () => {
     expect(closedDayRow(ended('dropped'))).toEqual({ term: 'Closing day no longer needed', value: '15 Nov 2026' })
-    expect(closedDayRow(ended('dropped', 'Data hygiene engine'))).toEqual({ term: 'Closing day no longer needed', value: '15 Nov 2026' })
+    expect(closedDayRow(ended('dropped', 'ReferralFinderX (automatic)'))).toEqual({ term: 'Closing day no longer needed', value: '15 Nov 2026' })
   })
 })
 
@@ -125,15 +128,15 @@ describe('HistoryEventDetail: the closed-day row', () => {
     expect(row()?.textContent).toBe('Closes15 Nov 2026')
   })
 
-  it('reads "Closed 15 Nov 2026 by Data hygiene engine" once applied', () => {
-    show({ ...closeEvent, closure: { ...closeEvent.closure!, takes_effect_on: '2026-11-15', applied_by: 'Data hygiene engine' } })
-    expect(row()?.textContent).toBe('Closed15 Nov 2026 by Data hygiene engine')
+  it('reads "Closed 15 Nov 2026 by ReferralFinderX (automatic)" once applied', () => {
+    show({ ...closeEvent, closure: { ...closeEvent.closure!, takes_effect_on: '2026-11-15', applied_by: 'ReferralFinderX (automatic)' } })
+    expect(row()?.textContent).toBe('Closed15 Nov 2026 by ReferralFinderX (automatic)')
   })
 
   it('reads "Closing day canceled" for a cancelled one, with no "Closes" anywhere', () => {
     show({ ...closeEvent, closure: { ...closeEvent.closure!, takes_effect_on: '2026-11-15', schedule_ended: 'cancelled' } })
     expect(row()?.textContent).toBe('Closing day canceled15 Nov 2026')
-    expect(document.body.textContent).not.toMatch(/Closes|by Data hygiene engine/)
+    expect(document.body.textContent).not.toMatch(/Closes|by ReferralFinderX (automatic)/)
   })
 
   it('reads "Closed on" for a plain closure, as before', () => {
@@ -167,13 +170,13 @@ describe('the fixture trail: a cancelled closing day', () => {
 })
 
 describe('the fixture trail: an applied closing day', () => {
-  it('Wardlow Neurology & Sleep reads "Closed 1 Jul 2026 by Data hygiene engine"', async () => {
+  it('Wardlow Neurology & Sleep reads "Closed 1 Jul 2026 by ReferralFinderX (automatic)"', async () => {
     const { historyEvents, wardlowNeurologySleep } = await import('../dev/fixtureData')
     const ev = historyEvents.find((e) => e.id === 'hist-scheduled-close-applied')!
     expect(ev.offices[0].id).toBe(wardlowNeurologySleep.id)
     expect(wardlowNeurologySleep.is_closed).toBe(true)
     expect(wardlowNeurologySleep.closure?.closed_on).toBe(ev.closure?.takes_effect_on)
     expect(ev.closure?.schedule_ended).toBeNull()
-    expect(closedDayRow(ev)).toEqual({ term: 'Closed', value: '1 Jul 2026 by Data hygiene engine' })
+    expect(closedDayRow(ev)).toEqual({ term: 'Closed', value: '1 Jul 2026 by ReferralFinderX (automatic)' })
   })
 })

@@ -1,7 +1,7 @@
 import { memo, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { api, ApiError } from '../lib/api'
-import type { AgeRangeIn, ChangeRequest, ChangeRequestSite, NewValue, PlaceOption, ProposedAgesOut, TakeChoice } from '../lib/types'
+import type { AgeRangeIn, ChangeRequest, ChangeRequestSite, NewValue, PlaceOption, ProposedAgesOut } from '../lib/types'
 import { formatAgeRange, formatRanges } from '../lib/ages'
 import { useAuth, hasRole } from '../auth/AuthProvider'
 import ConfirmButton from '../components/ConfirmButton'
@@ -20,10 +20,7 @@ import { statusIntentFor } from '../ui/statusIntent'
 import NewValueReview from '../ui/NewValueReview'
 import TownField from '../components/TownField'
 import { townPickOf, townRefusal, townRefusalSite } from '../lib/townPick'
-import VerifiedPanel from '../components/VerifiedPanel'
-import { isBeingChecked, takeFor, takenValues, typedWords } from '../lib/verifyTake'
-import { Seal } from '../ui/VerificationStamp'
-import Icon from '../ui/Icon'
+import { typedWords } from '../lib/typedWords'
 import PersonName from '../ui/PersonName'
 import SegmentedControl from '../ui/SegmentedControl'
 import { useMediaQuery } from '../lib/useMediaQuery'
@@ -258,11 +255,6 @@ function proposedAgesRows(req: ChangeRequest): ProposedAgesOut[] {
 const sitesOf = (r: ChangeRequest): ChangeRequestSite[] =>
   Array.isArray(r.payload.locations) ? (r.payload.locations as ChangeRequestSite[]) : []
 
-/** Any of the request's checks still out: the request's own, or, for an
- *  `add_offices` request, any site's (not only site 0's). */
-const anySiteBeingChecked = (r: ChangeRequest): boolean =>
-  isBeingChecked(r.verification) || (r.verification?.sites ?? []).some((s) => isBeingChecked(s.verification))
-
 /** The line over a new practice's sites: "Creates one office named “…”" for
  *  one site, "Creates three offices, all named “…”" (or "both") for more. */
 function sitesLine(r: ChangeRequest): string {
@@ -381,52 +373,9 @@ const RequestCard = memo(function RequestCard({ r, on, canReview, onPick }: {
           </MetaItem>
         )}
       </MetaLine>
-      <StateLine r={r} place="card" />
     </button>
   )
 })
-
-/**
- * The sender's line, on each
- * of their request cards (its own row across the card) and atop the open
- * request (a quiet well, role status). The words are the API's `state_line`,
- * printed as written; the icon wears the state (checked, late, unchecked, done) read
- * from `verification` and `status`. Signed "Data hygiene engine" in every
- * state but approved -- after the sentence on a card, on its own line in the
- * well. Nothing when the request has no line (no check, or a reviewer's list).
- */
-function StateLine({ r, place }: { r: ChangeRequest; place: 'card' | 'head' }) {
-  const say = r.state_line?.trim()
-  if (!say) return null
-  const done = r.status === 'Approved'
-  // "Nothing to compare" is its own state (the muted info
-  // circle, `cl-unchecked` as the hook), and wins over a stray `late`.
-  const mod = done
-    ? 'is-done'
-    : r.verification?.unchecked ? 'cl-unchecked'
-    : r.verification?.late ? 'is-late'
-    : r.verification?.state === 'returned' ? 'is-checked' : ''
-  const icon = mod === 'is-done'
-    ? <Icon name="check" size="sm" />
-    : mod === 'is-checked' ? <Seal kind="engine" />
-    : mod === 'cl-unchecked' ? <Icon name="info-circle" size="sm" /> : <Icon name="clock" size="sm" />
-  const body = (
-    <>
-      <span className="av-ico">{icon}</span>
-      <span>
-        <span className="av-say">{say}</span>
-        {!done && <span className="av-sign">{place === 'card' ? ` · ${ENGINE_SIGNATURE}` : ENGINE_SIGNATURE}</span>}
-      </span>
-    </>
-  )
-  const cls = `av-line ${place === 'card' ? 'av-card-line' : 'av-head-line'}${mod ? ` ${mod}` : ''}`
-  return place === 'card'
-    ? <span className={cls} data-state-line="">{body}</span>
-    : <div className={cls} role="status" data-state-line="">{body}</div>
-}
-
-/** The signature on everything the engine says. */
-const ENGINE_SIGNATURE = 'Data hygiene engine'
 
 /** "Show all {n}" / "Show fewer" under a capped list. */
 function MoreToggle({ all, total, onToggle }: { all: boolean; total: number; onToggle: () => void }) {
@@ -539,9 +488,6 @@ export default function ReviewQueue() {
   /** The API's town refusal for a picked town, said as written at the Town picker: the one location it names
    *  (`field` = `locations.<i>.location`), or every picked one when it names none. */
   const [townError, setTownError] = useState<{ words: string; field: string | null } | null>(null)
-  // The reviewer's choice per checked field, sent as
-  // `take` (never a value). Per request, like the corrections above.
-  const [take, setTake] = useState<Record<string, TakeChoice>>({})
   const [rejectReason, setRejectReason] = useState('')
   const [rejectRefusal, setRejectRefusal] = useState<Refusal | null>(null)
 
@@ -658,22 +604,14 @@ export default function ReviewQueue() {
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect -- corrections and reject reason are per-request; clear them when the selected request changes
     setRemap({})
-    setTake({})
     setRejectReason('')
     setRejectRefusal(null)
     setActionError('')
     setTownError(null)
   }, [selectedId])
 
-  /** One checked field's choice, or null to take it back. */
-  const setChoice = (field: string, choice: TakeChoice | null) =>
-    setTake((t) => {
-      if (!choice) { const { [field]: _drop, ...rest } = t; return rest }
-      return { ...t, [field]: choice }
-    })
-
-  /** One correction for one field, or '' to take it back -- shared by the
-   *  new-name review and the check's "Use the checked value". */
+  /** One correction for one field, or '' to take it back (the new-name
+   *  review). */
   const setCorrection = (field: string, corrected: string) =>
     setRemap((r) => {
       if (!corrected) { const { [field]: _drop, ...rest } = r; return rest }
@@ -735,14 +673,11 @@ export default function ReviewQueue() {
     setActionError('')
     setActing(true)
     try {
-      const req = requests.find((r) => r.id === id)
-      const taken = req ? takenValues(req.change_type, req.verification, take, req.payload) : {}
       await (action === 'approve'
-        ? api.approveChangeRequest(id, remap, req ? takeFor(req.change_type, req.verification, take, req.payload) : {})
+        ? api.approveChangeRequest(id, remap)
         : api.rejectChangeRequest(id, rejectReason))
       // A town's ids ride beside its text: one correction, counted once.
       const corrections = Object.keys(remap).filter((k) => remap[k] && !isTownKey(k)).length
-        + Object.keys(taken).filter((k) => !remap[k]).length
       toast({
         intent: 'positive',
         title: action === 'approve' ? 'Change applied' : 'Request rejected',
@@ -751,7 +686,6 @@ export default function ReviewQueue() {
           : undefined,
       })
       setRemap({})
-      setTake({})
       setRejectReason('')
       load()
     } catch (e) {
@@ -809,8 +743,6 @@ export default function ReviewQueue() {
         </div>
       )}
 
-      <StateLine r={req} place="head" />
-
       {changesNothingLines(req).length > 0 && (
         /* What approving this does, or did, to the record -- read from the
            server's own preview, so a no-op is never mistaken for a change. */
@@ -827,20 +759,6 @@ export default function ReviewQueue() {
           remap={remap}
           onRemap={setCorrection}
           renderPick={townPickFor}
-        />
-      )}
-
-      {/* The check, for a reviewer, only
-          when the request has a job (the sender sees the line above). A
-          choice on a checked value is this request's `take`; nothing is
-          written until Approve. */}
-      {canReview && req.verification && (
-        <VerifiedPanel
-          verification={req.verification}
-          typed={req.payload}
-          changeType={req.change_type}
-          take={take}
-          onTake={req.status === 'Pending' ? setChoice : undefined}
         />
       )}
 
@@ -934,8 +852,6 @@ export default function ReviewQueue() {
           .filter(([field]) => !(hasList && field === 'specialty'))
           .filter(([field]) => !NOT_A_DETAIL.has(field))
         const ages = proposedAgesRows(req)
-        // A checked value the reviewer took reads here too (struck typed -> checked).
-        const taken = canReview ? takenValues(req.change_type, req.verification, take, req.payload) : {}
         if (fields.length === 0 && ages.length === 0 && !hasList) return null
         return (
           <dl className={LEDGER_BOX} data-callout="request-fields">
@@ -945,19 +861,7 @@ export default function ReviewQueue() {
                 <dd className={WELL_VALUE}>
                   <Leader />
                   <span className={LEDGER_VALUE}>
-                    {/* Nothing taken: the list reads as one plain string, as it always did. */}
-                    {!(req.status === 'Pending' && (req.payload.specialties as unknown[]).some((_, i) => taken[`specialties.${i}`]))
-                      ? (req.payload.specialties as unknown[]).map(String).join('; ')
-                      : (req.payload.specialties as unknown[]).map(String).map((name, i) => {
-                      // A checked specialty the reviewer took reads struck -> checked, as any taken value does.
-                      const corrected = req.status === 'Pending' ? taken[`specialties.${i}`] : undefined
-                      return (
-                        <span key={i}>
-                          {i > 0 && '; '}
-                          {corrected ? <><span className="struck font-normal">{name}</span>{' → '}{corrected}</> : name}
-                        </span>
-                      )
-                    })}
+                    {(req.payload.specialties as unknown[]).map(String).join('; ')}
                   </span>
                 </dd>
               </div>
@@ -965,7 +869,7 @@ export default function ReviewQueue() {
             {fields.map(([field, value]) => {
               // A correction the reviewer has picked shows here too, so the
               // row reads what Approve will write.
-              const filed = req.status === 'Pending' ? remap[field] ?? taken[field] : undefined
+              const filed = req.status === 'Pending' ? remap[field] : undefined
               // Filing a town under its own words is no correction of the words.
               const corrected = filed !== undefined && filed !== value ? filed : undefined
               const picker = field === 'location' ? fileTextTown(req, 'location', String(value), req.payload.town, 'Town from the list') : null
@@ -1071,19 +975,15 @@ export default function ReviewQueue() {
             {/* Approve is the one green button; Reject reads in red words on
                 the outline, never a red block. Neither is gated on the reason
                 above -- it is optional, never blocking. */}
-            {/* Not drawn while the check is out (the server refuses it until
-                then): never a dead button. Reject stays. */}
-            {!anySiteBeingChecked(req) && (
-              <ConfirmButton
-                label="Approve"
-                confirmLabel="Apply this change"
-                variant="primary"
-                size="md"
-                icon="check"
-                disabled={acting}
-                onConfirm={() => act(req.id, 'approve')}
-              />
-            )}
+            <ConfirmButton
+              label="Approve"
+              confirmLabel="Apply this change"
+              variant="primary"
+              size="md"
+              icon="check"
+              disabled={acting}
+              onConfirm={() => act(req.id, 'approve')}
+            />
             <ConfirmButton
               label="Reject"
               confirmLabel="Reject"

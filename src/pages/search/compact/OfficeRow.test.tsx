@@ -370,15 +370,16 @@ describe('OfficeRow specialties line', () => {
 
 describe('OfficeRow: the Referral desk facts', () => {
   it('Last checked: the seal its check earned first, and the day-first date in its own cell', () => {
-    renderRow({ ...base, verifiedAt: '2026-10-02T10:00:00Z', verifiedBy: 'ReferralFinderX data hygiene engine' })
+    renderRow({ ...base, verifiedAt: '2026-10-02T10:00:00Z', verifiedBy: 'Dana Whitmore' })
     const seal = document.querySelector('.cr-c-seal svg')!
-    expect(seal).toHaveAttribute('data-seal', 'engine')
-    expect(seal).toHaveAttribute('aria-label', 'Verified 2 Oct 2026 by the ReferralFinderX data hygiene engine')
+    expect(seal).toHaveAttribute('data-seal', 'team')
+    expect(seal).toHaveAttribute('aria-label', 'Checked 2 Oct 2026 by your team: Dana Whitmore')
     expect(document.querySelector('.cr-c-ck')).toHaveTextContent('Last checked: 2 Oct 2026')
     cleanup()
-    renderRow({ ...base, verifiedAt: '2026-10-14T10:00:00Z', verifiedBy: 'Lena Hartlowe' })
-    expect(document.querySelector('.cr-c-seal svg')).toHaveAttribute('data-seal', 'team')
-    expect(document.querySelector('.cr-c-ck')).toHaveAttribute('title', 'Checked 14 Oct 2026 by your team: Lena Hartlowe')
+    // An older record no person stamped: the date and the name, no seal.
+    renderRow({ ...base, verifiedAt: '2026-10-14T10:00:00Z', verifiedBy: 'ReferralFinderX data hygiene engine' })
+    expect(document.querySelector('.cr-c-seal svg')).toBeNull()
+    expect(document.querySelector('.cr-c-ck')).toHaveAttribute('title', 'Verified 14 Oct 2026 by ReferralFinderX (automatic)')
     cleanup()
     renderRow()
     expect(document.querySelector('.cr-c-seal svg')).toHaveAttribute('data-seal', 'off')

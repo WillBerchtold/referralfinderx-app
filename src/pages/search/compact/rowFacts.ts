@@ -1,4 +1,4 @@
-import { ENGINE_NAME, isSystemName } from '../../../lib/systemActor'
+import { isSystemName, SYSTEM_NAME } from '../../../lib/systemActor'
 import { formatDay } from '../../../lib/dates'
 import { NOT_YET_CHECKED } from '../../../lib/fromListPlans'
 import type { CompactOffice } from '../../../lib/compactResults'
@@ -10,12 +10,11 @@ import type { SealKind } from '../../../ui/VerificationStamp'
    apart from the parts (faceParts.tsx) that draw them. */
 
 /** The seal a check earns, the way VerificationStamp picks it: no date is
- *  the empty outline, the engine (under either name) the rosette, a person
- *  the team tick. A date with no verifier named earns neither (null). */
+ *  the empty outline, a person the team tick. A date with no person behind it
+ *  earns neither (null). */
 export function sealKindOf(verifiedAt: string | null, verifiedBy: string | null): SealKind | null {
   if (!verifiedAt) return 'off'
-  if (!verifiedBy) return null
-  return isSystemName(verifiedBy) ? 'engine' : 'team'
+  return !verifiedBy || isSystemName(verifiedBy) ? null : 'team'
 }
 
 /** The seal's own words: its hover text and its name for a screen reader. */
@@ -24,7 +23,7 @@ export function checkedWords(verifiedAt: string | null, verifiedBy: string | nul
   if (!day) return 'Not yet verified'
   if (!verifiedBy) return `Checked ${day}`
   return isSystemName(verifiedBy)
-    ? `Verified ${day} by the ${ENGINE_NAME}`
+    ? `Verified ${day} by ${SYSTEM_NAME}`
     : `Checked ${day} by your team: ${verifiedBy}`
 }
 

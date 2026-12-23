@@ -33,12 +33,7 @@ afterEach(() => {
   who.reviewer = false
 })
 
-
-const verification = (over: Record<string, unknown>) => ({
-  state: 'needs_person', checked_at: null, credit_date: null, late: false, unchecked: true, fields: [], ...over,
-})
-
-const request = (id: string, stateLine: string | null, ver: unknown, over: Record<string, unknown> = {}): ChangeRequest => ({
+const request = (id: string, over: Partial<ChangeRequest> = {}): ChangeRequest => ({
   id,
   office_ids: [1],
   affected: [],
@@ -54,10 +49,8 @@ const request = (id: string, stateLine: string | null, ver: unknown, over: Recor
   processed_at: null,
   rejection_reason: '',
   created_at: '2026-10-16T17:31:00Z',
-  state_line: stateLine,
-  verification: ver,
   ...over,
-}) as unknown as ChangeRequest
+})
 
 
 const card = (id: string) => document.querySelector(`[data-request="${id}"]`) as HTMLElement
@@ -78,7 +71,7 @@ async function reviewer(req: ChangeRequest) {
 }
 
 
-const withLeads = () => request('cr-9', null, verification({ unchecked: false, state: 'checked' }), {
+const withLeads = () => request('cr-9', {
   payload: {
     phone: '262-555-0120',
     group_name: 'Bracklewood Valley Therapy',
@@ -100,7 +93,7 @@ describe('lead keys are not office details', () => {
 
   it('the card counts two details for a phone and a fax, whatever lead keys ride beside them', async () => {
     who.reviewer = true
-    const req = request('cr-9', null, verification({ unchecked: false, state: 'checked' }), {
+    const req = request('cr-9', {
       payload: {
         phone: '262-555-0120', fax: '262-555-0199',
         group_name: 'Bracklewood Valley Therapy',

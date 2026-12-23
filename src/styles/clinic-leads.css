@@ -19,6 +19,3 @@
 .cl-group-note { margin: 0; }
 
 /* 2 · The add wizard's Locations step: a Website field per location. Live classes only (Field, site-span). */
-
-/* 3 · "Not checked": the reviewer panel's line and the sender's line. Live .av-wait / .av-line with no is-late:
-   the muted icon (info-circle) is the live default. cl-unchecked is the state hook, unstyled on purpose, so it has no rule. */

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
 import type { HistoryEvent, OfficeHistory } from '../lib/types'
 import {
-  changeSentence, clinicListLine, dayMonthYear, decidedOn, historyTimestamp, isClinicListEvent, isEngineEvent, keepsOwnSummary,
+  changeSentence, clinicListLine, dayMonthYear, decidedOn, historyTimestamp, isClinicListEvent, isSystemEvent, keepsOwnSummary,
   OUTCOME_LABEL, outcomeIntent, VerifierPhrase, whenText,
 } from '../lib/history'
 import Alert from '../ui/Alert'
@@ -12,7 +12,7 @@ import Icon from '../ui/Icon'
 import Skeleton from '../ui/Skeleton'
 import StatusPill from '../ui/StatusPill'
 import PersonName from '../ui/PersonName'
-import { ENGINE_NAME, isSystemName } from '../lib/systemActor'
+import { isSystemName, SYSTEM_NAME } from '../lib/systemActor'
 import HistoryEventDetail from './HistoryEventDetail'
 
 const PAGE_SIZE = 10
@@ -33,25 +33,15 @@ const PAGE_SIZE = 10
  * requests it has always been; arrowing down a results list would otherwise fire
  * a history query per row.
  */
-/**
- * One name in the byline: a person, or, for the engine (under either of its
- * names), "the ReferralFinderX data hygiene engine" -- a thing rather than a
- * person. Only the engine's own names count as the engine; any other name is a person.
- */
-function Actor({ name }: { name: string }) {
-  return isSystemName(name) ? <>the {ENGINE_NAME}</> : <PersonName name={name} />
-}
-
 function EventItem({ event }: { event: HistoryEvent }) {
-  // An engine event names the engine once, in its summary sentence
-  // ("Applied by the ReferralFinderX data hygiene engine. Not a
-  // user-submitted request."), so it has no byline at all.
-  const engine = isEngineEvent(event)
+  // A change the app made itself says so once, in its summary sentence
+  // ("Applied by ReferralFinderX (automatic). Not a user-submitted
+  // request."), so it has no byline at all.
+  const automatic = isSystemEvent(event)
   // An office the clinic's own list added is neither a person's nor
-  // the engine's: it reads "Added from your list on {day}", once.
+  // the app's: it reads "Added from your list on {day}", once.
   const fromList = isClinicListEvent(event)
-  // Anyone else's change names both people; a decider recorded as the engine
-  // reads "decided by the ReferralFinderX data hygiene engine".
+  // Anyone else's change names both people.
   const decider = event.decided_by
   return (
     <li className="relative min-w-0">
@@ -89,21 +79,21 @@ function EventItem({ event }: { event: HistoryEvent }) {
         <p className="byline mt-1" data-history-byline>{`${clinicListLine(event)}.`}</p>
       )}
 
-      {!engine && !fromList && (
+      {!automatic && !fromList && (
         <p className="byline mt-1" data-history-byline>
-          Submitted by <Actor name={event.submitted_by} />
+          Submitted by <PersonName name={event.submitted_by} />
           {decider && (
-            <>, decided by <Actor name={decider} /></>
+            <>, decided by <PersonName name={decider} /></>
           )}
           .
         </p>
       )}
 
-      {/* A clinic seed the engine wrote keeps its own summary, which does
-          not name the engine -- so the
-          engine is named here, once, in place of a person's byline. */}
-      {engine && keepsOwnSummary(event) && (
-        <p className="byline mt-1" data-history-byline>Applied by the {ENGINE_NAME}.</p>
+      {/* A kind that keeps its own summary ("Added from the directory
+          source") does not name the app there, so it is named here, once, in
+          place of a person's byline. */}
+      {automatic && keepsOwnSummary(event) && (
+        <p className="byline mt-1" data-history-byline>Applied by {SYSTEM_NAME}.</p>
       )}
 
       <HistoryEventDetail event={event} className="mt-2" />
@@ -166,7 +156,7 @@ export default function OfficeHistorySection({ officeId, reloadKey = 0 }: { offi
     if (next && data === null && !loading) load(0)
   }
   const loadedAll = data !== null && events.length >= data.total
-  // A person's verification is said here; the engine's is left to the foot.
+  // A person's verification is said here; any other is left to the foot.
   const showVerifiedLine = Boolean(data?.verification.verified_at) && !isSystemName(data?.verification.verified_by ?? null)
 
   return (
@@ -238,10 +228,8 @@ export default function OfficeHistorySection({ officeId, reloadKey = 0 }: { offi
             {/* The state the trail produced, above the trail that produced
                 it. No freshness pill: the record's foot already says whether
                 and when it was verified, so the trail says only who last
-                verified it, and whether it is closed. When the verifier is
-                the data hygiene engine the line is left out: the foot names
-                the engine and the day already, and with it here a record
-                would name the engine four times. */}
+                verified it, and whether it is closed. When no person did,
+                the line is left out: the foot says it already. */}
             {(showVerifiedLine || data.is_closed) && (
               <div className="mt-2.5 flex flex-wrap items-center gap-2">
                 {showVerifiedLine && (

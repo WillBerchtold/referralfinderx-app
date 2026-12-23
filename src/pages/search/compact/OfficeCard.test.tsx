@@ -511,7 +511,7 @@ function renderPhoneCard(office: CompactOffice = base, extra: Partial<ComponentP
 
 describe('OfficeCard on a phone', () => {
   it('is an unboxed row whose face is one link to the record: seal, name, specialty and town, facts', () => {
-    renderPhoneCard({ ...base, verifiedAt: '2026-10-02', verifiedBy: 'ReferralFinderX data hygiene engine' })
+    renderPhoneCard({ ...base, verifiedAt: '2026-10-02', verifiedBy: 'Dana Whitmore' })
     expect(document.querySelector('.cr-ocard')).toBeNull()
     const row = document.querySelector('.cr-pc')!
     expect(row).toHaveAttribute('role', 'listitem')

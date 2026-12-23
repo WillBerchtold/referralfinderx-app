@@ -31,10 +31,10 @@ import Alert from '../ui/Alert'
 import Popover, { MenuItem, MenuRule } from '../ui/Popover'
 import Skeleton from '../ui/Skeleton'
 import { statusIntentFor } from '../ui/statusIntent'
-import VerificationStamp, { Seal } from '../ui/VerificationStamp'
+import VerificationStamp from '../ui/VerificationStamp'
 import Drawer from '../ui/Drawer'
 import { reducedMotion } from '../ui/motion'
-import { isSystemName } from '../lib/systemActor'
+import { shownName } from '../lib/systemActor'
 import { useToast } from '../ui/Toast'
 import { useMediaQuery } from '../lib/useMediaQuery'
 import OfficePlace from './OfficePlace'
@@ -1290,8 +1290,8 @@ const OfficeDetailBody = memo(function OfficeDetailBody({
 
 
   /**
-   * Mark verified is a person's check, so it is said as one ("Verified"
-   * is the engine's word alone; the team tick is ink, never green): the
+   * Mark verified is a person's check, so it is said as one (the team tick
+   * is ink, never green): the
    * button turns to "Checked today" in its place, the team tick is pressed
    * into the head's seal line (lib/recordChecks, so Search's drawer head
    * says it too), the foot's check line moves to today, and the toast names
@@ -1964,7 +1964,7 @@ const OfficeDetailBody = memo(function OfficeDetailBody({
   const unconfirmedInsurance = Object.fromEntries(plans.filter(([p]) => unconfirmedSet.has(p))) as Office['insurance']
   const subspecialtyList = subsOf(office.subspecialty ?? '')
   /* The referral notes for what this office does -- its specialties, then its
-     tags (Neuro Ophthalmology is a subspecialty in the engine's list). With
+     tags (Neuro Ophthalmology is a subspecialty in the shared list). With
      more than one name on the record each note says which name it is for.
      Drawn in the record's head, under its specialty line; in Search's drawer the band draws them (Search.tsx). */
   const referralNotes = recordNoteLines(office, specialistNoteOf)
@@ -2020,8 +2020,7 @@ const OfficeDetailBody = memo(function OfficeDetailBody({
   const sectionHeading = titleLevel === 1 ? 'h2' : 'h3'
   const ClosingHeading = sectionHeading
   /* The record's foot lists both checks when both exist (the seals): the
-     record's own (a person's team tick, or the engine's rosette)
-     and the engine's check of the insurance answers. */
+     record's own and the insurance answers'. */
   const insuranceCheck = office.insurance_verified
 
   /* Every way to reach them, defined in the order a reader is told them and
@@ -2253,7 +2252,7 @@ const OfficeDetailBody = memo(function OfficeDetailBody({
           <PlansInSearch.Provider value={plansInSearch}>
           <Section title="Insurance" aside={insuranceAside}>
             <InsuranceLedger answered={office.insurance}>
-                {/* The engine's insurance check (in the
+                {/* The insurance check (in the
                     foot) covers only the plans that carry a date; a plan
                     with none (known only as an insurer lists it) sits
                     apart, under plain words, with no credit line. */}
@@ -2333,7 +2332,7 @@ const OfficeDetailBody = memo(function OfficeDetailBody({
       {/* The foot (`.p-foot`): the record's acts, then what
           the directory knows about this record rather than about the office
           -- when it was checked and by whom (both checks, when both exist:
-          the record's own and the engine's check of the insurance answers),
+          the record's own and the insurance answers'),
           what that means today, and when it was added and last changed. */}
       {footShown && (
       <footer className="grid grid-cols-[minmax(0,1fr)] gap-4 border-t border-[var(--ds-color-line-2)] pt-4" data-record-foot>
@@ -2563,11 +2562,9 @@ const OfficeDetailBody = memo(function OfficeDetailBody({
             />
           </p>
           {insuranceCheck && (
-            /* The engine's own line for the plans (seed-007): the rosette when
-               the data hygiene engine checked them, the date day first. */
+            /* The plans' own check, on a record an earlier version kept one for. */
             <p className="hint vstamp vstamp--line" data-check="insurance">
-              {isSystemName(insuranceCheck.method) && <Seal kind="engine" />}
-              <span className="vstamp__words"><b>Insurance verified {formatVerifiedDate(insuranceCheck.verified_at)}</b> by the {insuranceCheck.method}</span>
+              <span className="vstamp__words"><b>Insurance verified {formatVerifiedDate(insuranceCheck.verified_at)}</b> by {shownName(insuranceCheck.method)}</span>
             </p>
           )}
           {/* The sentence under the stamp says what the stamp does not: that
@@ -2577,7 +2574,7 @@ const OfficeDetailBody = memo(function OfficeDetailBody({
               says it once. */}
           {!(office.verified_at && stalenessOf(office.verified_at, office.verified_by).intent === 'accepted') && (
             <p className="hint">
-              <StalenessDetail verifiedAt={office.verified_at} verifiedBy={office.verified_by} engineNamedAbove />
+              <StalenessDetail verifiedAt={office.verified_at} verifiedBy={office.verified_by} />
             </p>
           )}
           {/* Only what the record knows about itself. "Last changed" rather

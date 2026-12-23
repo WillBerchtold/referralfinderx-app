@@ -3,16 +3,16 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router-dom'
 import DirectoryHistory from '../pages/DirectoryHistory'
 import OfficeHistorySection from './OfficeHistorySection'
-import { isEngineEvent } from '../lib/history'
+import { isSystemEvent } from '../lib/history'
 import type { HistoryEvent, OfficeHistory } from '../lib/types'
 vi.mock('../components/HowDoI', () => import('../pages/howDoIStub'))
 
 // The offices a clinic's own list adds to its own directory each get one
 // history row of the new system change type `clinic_list` (written by the match, no submitter). In the app that
-// row reads "Added from your list on {day}": never as the ReferralFinderX data hygiene engine's work (the API
-// lists `clinic_list` with `clinic_seed` in SYSTEM_CHANGE_TYPES, which `isEngineEvent` would turn into the engine),
-// and never as the deleted-account wording "someone no longer listed". The pattern is the engine byline's
-// (src/components/engineByline.test.tsx). Every name here is synthetic.
+// row reads "Added from your list on {day}": never as the app's own work (`clinic_list` is
+// in SYSTEM_CHANGE_TYPES, which `isSystemEvent` would otherwise count),
+// and never as the deleted-account wording "someone no longer listed". See also
+// src/components/systemByline.test.tsx. Every name here is synthetic.
 
 afterEach(cleanup)
 
@@ -26,12 +26,10 @@ vi.mock('../lib/useMediaQuery', () => ({
   useElementRemWidth: () => 0,
 }))
 
-const ENGINE = 'ReferralFinderX data hygiene engine'
+const NAME = 'ReferralFinderX (automatic)'
 // noon UTC: the same calendar day in every time zone the suite may run in
 const WHEN = '2026-10-17T12:00:00Z'
 const LINE = 'Added from your list on 17 Oct 2026'
-// No credit to anyone but the engine, no old engine name, no batch, no page.
-const SEALED = /collected by|checked by|harvest|pipeline|trial|batch|https?:|www\./i
 
 const event = (over: Partial<HistoryEvent> = {}): HistoryEvent => ({
   id: 'evt-1', change_type: 'update', outcome: 'approved',
@@ -55,10 +53,10 @@ beforeEach(() => {
   api.officeHistory.mockReset()
 })
 
-describe('isEngineEvent', () => {
-  it('a clinic_list row with no submitter is not the engine\'s', () => {
-    expect(isEngineEvent({ change_type: 'clinic_list' as HistoryEvent['change_type'], submitted_by: '' })).toBe(false)
-    expect(isEngineEvent({ change_type: 'clinic_list' as HistoryEvent['change_type'], submitted_by: null as unknown as string })).toBe(false)
+describe('isSystemEvent', () => {
+  it('a clinic_list row with no submitter is not the app\'s own', () => {
+    expect(isSystemEvent({ change_type: 'clinic_list' as HistoryEvent['change_type'], submitted_by: '' })).toBe(false)
+    expect(isSystemEvent({ change_type: 'clinic_list' as HistoryEvent['change_type'], submitted_by: null as unknown as string })).toBe(false)
   })
 })
 
@@ -70,14 +68,13 @@ describe('Directory history, a clinic_list row', () => {
     return screen.getByRole('list', { name: /Reviewed changes/ })
   }
 
-  it.each([true, false])('reads "Added from your list on {day}", never the engine, never "no longer listed" (wide %s)', async (wide) => {
+  it.each([true, false])('reads "Added from your list on {day}", never the app, never "no longer listed" (wide %s)', async (wide) => {
     screenWidth.wide = wide
     const list = await open([listRow()])
     expect(list.textContent).toContain(LINE)
     expect(list.textContent).not.toMatch(/no longer listed|Submitted by|Decided by/)
-    expect(list.textContent).not.toContain(ENGINE)
-    expect(list.textContent).not.toMatch(/Applied by the/)
-    expect(list.textContent).not.toMatch(SEALED)
+    expect(list.textContent).not.toContain(NAME)
+    expect(list.textContent).not.toMatch(/Applied by/)
   })
 
   it('opening the entry\'s details keeps the same words', async () => {
@@ -85,7 +82,7 @@ describe('Directory history, a clinic_list row', () => {
     const more = within(list).queryByRole('button', { name: /Show details/ })
     if (more) fireEvent.click(more)
     expect(list.textContent).toContain(LINE)
-    expect(list.textContent).not.toContain(ENGINE)
+    expect(list.textContent).not.toContain(NAME)
     expect(list.textContent).not.toMatch(/no longer listed/)
   })
 
@@ -111,13 +108,12 @@ describe('the office History section, a clinic_list row', () => {
     return (await screen.findByText(new RegExp(LINE), undefined, { timeout: 2000 })).closest('ol, ul') as HTMLElement
   }
 
-  it('reads "Added from your list on {day}" once, and names no engine and no account', async () => {
+  it('reads "Added from your list on {day}" once, and names neither the app nor an account', async () => {
     const list = await open([listRow()])
     expect(list.textContent).toContain(LINE)
     expect(list.textContent).not.toMatch(/no longer listed|Submitted by/)
-    expect(list.textContent).not.toContain(ENGINE)
+    expect(list.textContent).not.toContain(NAME)
     expect(list.textContent?.match(/Added from your list/g)).toHaveLength(1)
-    expect(list.textContent).not.toMatch(SEALED)
   })
 
   it('a deleted account\'s own request beside it still reads as nobody listed, once', async () => {

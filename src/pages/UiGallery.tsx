@@ -42,7 +42,6 @@ import AgePicker from './search/AgePicker'
 import Glyph from './search/glyphs'
 import { BAND_RANGE, parsePatientAge, type AgeQuery, type AgeUnit } from './search/age'
 import { AGE_BAND_LABEL } from '../lib/savedFilters'
-import { ENGINE_VERIFIER } from '../lib/history'
 import CommandPalette from '../components/CommandPalette'
 import { NAV, NAV_GROUPS, NAV_GROUP_LABEL, TICKETS_ROUTE } from '../components/navEntries'
 import type { AgeBand, Office } from '../lib/types'
@@ -487,7 +486,7 @@ function FieldsPanel() {
         </State>
         <State label="Disabled">
           <Field label="Added by" hint="Set when the office was added.">
-            {(f) => <Input disabled defaultValue="Data hygiene engine" {...f} />}
+            {(f) => <Input disabled defaultValue="Lena Hartlowe" {...f} />}
           </Field>
         </State>
         <State label="Small">
@@ -896,7 +895,7 @@ function DrawersPanel() {
               pressed={press > 0}
               variant="long"
               verifiedAt={verified ? '2026-10-14T13:07:00Z' : '2026-10-02T09:00:00Z'}
-              verifiedBy={verified ? 'Lena Hartlowe' : ENGINE_VERIFIER}
+              verifiedBy={verified ? 'Lena Hartlowe' : 'Dana Whitmore'}
             />
             <Button
               variant="primary"
@@ -1189,23 +1188,14 @@ function SealsPanel() {
   const [press, setPress] = useState(0)
   return (
     <>
-      <Panel title="The seals" meta="engine, team, none" icon="shield">
-        <div className="grid gap-4 md:grid-cols-3">
-          <article className="min-w-0 space-y-3" data-gallery="seal-engine">
-            <h3 className="text-[length:var(--fs-15)] font-bold">Verified by the data hygiene engine</h3>
-            <div className="flex flex-wrap items-center gap-4">
-              <Seal kind="engine" size="s" label={`Verified by the ${APP_NAME} data hygiene engine`} />
-              <Seal kind="engine" size="l" label={`Verified by the ${APP_NAME} data hygiene engine`} />
-              <SealStamp kind="engine" />
-            </div>
-            <p className="hint">The rosette: a filled green seal with a tick. The stamp size carries the words around its ring. Only the engine earns it.</p>
-          </article>
+      <Panel title="The seals" meta="team, none" icon="shield">
+        <div className="grid gap-4 md:grid-cols-2">
           <article className="min-w-0 space-y-3" data-gallery="seal-team">
             <h3 className="text-[length:var(--fs-15)] font-bold">Checked by your team</h3>
             <div className="flex flex-wrap items-center gap-4">
               <Seal kind="team" size="s" label="Checked by your team" />
               <Seal kind="team" size="l" label="Checked by your team" />
-              <SealStamp kind="team" />
+              <SealStamp />
             </div>
             <p className="hint">The team tick: an ink circle and tick, never green, always with the person’s name and the date.</p>
           </article>
@@ -1215,17 +1205,15 @@ function SealsPanel() {
               <Seal kind="off" size="s" label="Not yet verified" />
               <Seal kind="off" size="l" label="Not yet verified" />
             </div>
-            <p className="hint">The rosette’s outline, in grey. Never green.</p>
+            <p className="hint">An empty outline, in grey. Never green.</p>
           </article>
         </div>
       </Panel>
 
       <Panel title="Verification lines" meta="as a record’s foot reads them" icon="clipboard-check">
         <div className="grid gap-3">
-          <VerificationStamp variant="long" verifiedAt="2026-10-02T09:00:00Z" verifiedBy={ENGINE_VERIFIER} />
           <VerificationStamp variant="long" verifiedAt="2026-09-16T13:07:00Z" verifiedBy="Dana Whitmore" />
           <VerificationStamp variant="long" verifiedAt={null} verifiedBy={null} />
-          <VerificationStamp variant="short" verifiedAt="2026-10-02T09:00:00Z" verifiedBy={ENGINE_VERIFIER} />
           <VerificationStamp variant="short" verifiedAt="2026-09-16T13:07:00Z" verifiedBy="Dana Whitmore" />
           <VerificationStamp variant="short" verifiedAt={null} verifiedBy={null} />
         </div>
@@ -1239,7 +1227,7 @@ function SealsPanel() {
             verifiedBy="Lena Hartlowe"
           />
         </Row>
-        <Rule>Mark verified always presses the team tick, once, and never the rosette. A row shows the most recent check.</Rule>
+        <Rule>Mark verified always presses the team tick, once. A row shows the most recent check.</Rule>
       </Panel>
     </>
   )
@@ -1247,7 +1235,7 @@ function SealsPanel() {
 
 function PeoplePanel() {
   return (
-    <Panel title="Avatar and name" meta="the engine signs with its seal" icon="user">
+    <Panel title="Avatar and name" meta="as every list prints them" icon="user">
       <ul className="grid gap-3" data-gallery="people">
         {(
           [
@@ -1262,11 +1250,6 @@ function PeoplePanel() {
             <span className="text-[length:var(--fs-13)] text-[var(--ds-color-muted)]">{what}</span>
           </li>
         ))}
-        <li className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-          <span className="avatar" aria-hidden="true"><Seal kind="engine" size="s" /></span>
-          <span className="min-w-0 font-semibold">Data hygiene engine</span>
-          <span className="text-[length:var(--fs-13)] text-[var(--ds-color-muted)]">Signs every message our automated side sends</span>
-        </li>
       </ul>
     </Panel>
   )
