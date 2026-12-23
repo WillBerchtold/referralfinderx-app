@@ -197,8 +197,10 @@ const INSURERS: readonly [insurer: string, words: string, plans: RegExp][] = [
   ['Medicaid', 'medical assistance, Medi-Cal, MassHealth, BadgerCare Plus, BadgerCare', /\bmedicaid\b/],
 ]
 
-/** The words of a row, "wart(s)" as "wart" and "warts". */
-const list = (words: string) => words.split(', ').filter(Boolean).flatMap(w => w.endsWith('(s)') ? [w.slice(0, -3), w.slice(0, -3) + 's'] : [w])
+/** The words of a row, "wart(s)" as "wart" and "warts". A "kidney doctor" is a "kidney specialist" too. */
+const list = (words: string) => words.split(', ').filter(Boolean)
+  .flatMap(w => w.endsWith(' doctor(s)') ? [w, w.replace(' doctor(s)', ' specialist(s)')] : [w])
+  .flatMap(w => w.endsWith('(s)') ? [w.slice(0, -3), w.slice(0, -3) + 's'] : [w])
 
 /** Every phrase that may need help at once, as plain words. */
 export const URGENT_WORDS: ReadonlySet<string> = new Set(list(URGENT).map(plain))

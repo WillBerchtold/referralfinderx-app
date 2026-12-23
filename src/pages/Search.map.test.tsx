@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import type { MutableRefObject } from 'react'
 import Search from './Search'
@@ -197,6 +197,20 @@ describe('Search with the map', () => {
     await screen.findByTestId('maplibre-canvas')
     await waitFor(() => expect(document.activeElement?.closest('.mx')).not.toBeNull())
     expect(document.activeElement?.tagName).toBe('INPUT')
+  })
+
+  it('moves focus there also when the page being left changes before the other opens', async () => {
+    renderSearch()
+    await screen.findByTestId('maplibre-canvas')
+    const back = screen.getByRole('button', { name: 'Back to directory' })
+    const box = document.querySelector<HTMLInputElement>('.mx-search input')!
+    act(() => {
+      fireEvent.click(back)
+      fireEvent.change(box, { target: { value: 'a' } })
+    })
+    await screen.findByRole('button', { name: 'Show map' })
+    await waitFor(() => expect(document.activeElement?.tagName).toBe('INPUT'), { timeout: 1500 })
+    expect(document.activeElement?.closest('.mx')).toBeNull()
   })
 
   it('restores the map query on browser Back after a plan is cleared in the directory', async () => {
