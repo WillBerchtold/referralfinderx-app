@@ -11,6 +11,9 @@ import { readCsv } from './spreadsheet'
 
 Object.assign(globalThis, { DecompressionStream, ReadableStream })
 
+/** The columns a server names since it takes them. */
+const NEWER = ['wait time', 'ages seen']
+
 const messySheet = async () => {
   const book = await readWorkbook(new Uint8Array(readFileSync(resolve(__dirname, '../test/sheets/messy-referral-list.xlsx'))), 'x.xlsx')
   return book.sheets[0]
@@ -139,11 +142,13 @@ describe('the files a person downloads', () => {
     expect(csv).toBe('﻿Row in your file,Why it was left out,Name,Town\r\n2,The town was not found in Rhode Island.,\'=1+1,Atlantis\r\n')
   })
 
-  it('the sample spreadsheet loads as it is: every column recognized, invented 555 numbers only', () => {
-    const rows = readCsv(sampleCsv().slice(1))
-    const cols = readColumns(rows, findHeader(rows), { insurers: insurerWords([]) })
+  it.each([[NEWER, 15], [undefined, 13]])('the sample spreadsheet loads as it is: every column recognized, invented 555 numbers only (server columns: %j)', (columns, count) => {
+    const rows = readCsv(sampleCsv(columns).slice(1))
+    const cols = readColumns(rows, findHeader(rows), { insurers: insurerWords([]), columns })
+    expect(cols).toHaveLength(count)
     expect(cols.filter((c) => c.field === 'skip' || !c.sure)).toEqual([])
     const list = buildList(rows, 0, cols)
+    expect(list.skipped).toEqual([])
     expect(list.problem).toBeNull()
     expect(list.rows.every((r) => r[list.columns.indexOf('phone')].includes('-555-'))).toBe(true)
   })
@@ -234,6 +239,57 @@ describe('A ZIP code that lost its first zero', () => {
     expect(splitPlace('12 Main St, Suite 2903')).toMatchObject({ street: '12 Main St, Suite 2903', postal: '' })
     expect(load([['Name', 'Location'], ['A', 'Providence, RI 2903'], ['B', 'Warwick, RI 02886']])).toMatchObject(
       { zips: ['02903', '02886'], zeros: { count: 1, from: '2903', to: '02903' } })
+  })
+})
+
+describe('Wait times and ages', () => {
+  const sheet = [['Office', 'Wait', 'Ages'], ['Bay Example', ' <2  weeks', '5-12; 18+'], ['Cove Example', '', ''], ['Dune Example', 'w'.repeat(121), '']]
+
+  it('are sent as typed, to a server that takes them', () => {
+    const cols = readColumns(sheet, 0, { columns: NEWER })
+    expect(cols.map((c) => [c.field, c.sure])).toEqual([['name', true], ['waitTime', true], ['agesSeen', true]])
+    const list = buildList(sheet, 0, cols)
+    expect(list.columns).toEqual(['name', 'wait time', 'ages seen'])
+    expect(list.rows[0]).toEqual(['Bay Example', '<2 weeks', '5-12; 18+'])
+    expect(list.skipped.find((s) => s.row === 4)?.reason).toBe('A cell is longer than 120 characters.')
+  })
+
+  it('are asked about and never sent by themselves to one that does not name them', () => {
+    const cols = readColumns(sheet, 0)
+    expect(cols.map((c) => [c.field, c.sure])).toEqual([['name', true], ['skip', false], ['skip', false]])
+    expect(cols.flatMap((c) => c.likely ?? []).filter((f) => f === 'waitTime' || f === 'agesSeen')).toEqual([])
+    expect(buildList(sheet, 0, cols).columns).toEqual(['name'])
+  })
+
+  it.each([
+    ['Wait (weeks)', '4', 'waitTime'], ['Avg wait', '4 weeks', 'waitTime'], ['Approx. waiting time', 'soon', 'waitTime'],
+    ['Age limits', '5-12', 'agesSeen'], ['Age restrictions', 'Adults', 'agesSeen'], ['Patient age range', '18+', 'agesSeen'],
+    ['Edades atendidas', '5 a 12', 'agesSeen'],
+  ])('are the first choice for a heading that holds the words: %s', (heading, cell, field) => {
+    const rows = [['Office', 'Specialty', heading], ['Bay Example', 'Cardiology', cell], ['Cove Example', 'Urology', cell]]
+    const col = readColumns(rows, 0, { columns: NEWER })[2]
+    expect([col.field, col.sure, col.likely?.[0]]).toEqual([field, false, field])
+    // Never offered to a server that does not take them.
+    expect(readColumns(rows, 0)[2].likely ?? []).not.toContain(field)
+  })
+
+  it.each(['Age', 'Patient age', 'Age at visit', 'Wait list', 'Waiting room', 'Languages'])('are not the first choice for %s', (heading) => {
+    const rows = [['Office', 'Specialty', heading], ['Bay Example', 'Cardiology', '45'], ['Cove Example', 'Urology', 'some']]
+    expect(['waitTime', 'agesSeen']).not.toContain(readColumns(rows, 0, { columns: NEWER })[2].field)
+  })
+
+  it.each([
+    ['Wait (weeks)', ['4', '1', '2-3', '2 to 3', '6+', '4 weeks', '3 months', 'None', 'call'],
+      ['4 weeks', '1 week', '2-3 weeks', '2 to 3 weeks', '6+ weeks', '4 weeks', '3 months', 'None', 'call']],
+    ['Avg. wait time in business days', ['10'], ['10 business days']],
+    ['Wait (days/weeks)', ['4'], ['4']],
+    ['Wait', ['4'], ['4']],
+  ])('a bare number takes the one unit its heading names: %s', (heading, cells, sent) => {
+    const rows = [['Office', 'Specialty', heading], ...cells.map((c, i) => [`Bay ${i} Example`, 'Cardiology', c])]
+    const list = buildList(rows, 0, readColumns(rows, 0, { columns: NEWER }))
+    expect(list.rows.map((r) => r[list.columns.indexOf('wait time')])).toEqual(sent)
+    const changed = cells.filter((c, i) => c !== sent[i]).length
+    expect(list.formats.waitTime).toEqual(changed ? { count: changed, from: cells[0], to: sent[0] } : undefined)
   })
 })
 

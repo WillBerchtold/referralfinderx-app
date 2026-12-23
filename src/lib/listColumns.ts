@@ -19,13 +19,15 @@ export const MAX_CELL = 200
 /** A tags cell holds several names. They are kept with the subspecialty in one text, the one the office editor
  *  saves, so the cap is the editor's. */
 export const MAX_TAGS_CELL = 400
+/** A wait time is a few words: the office editor's cap. */
+export const MAX_WAIT_CELL = 120
 export const MAX_INSURER_NAME = 120
 /** The API's request limit, less room for the rest of the body. */
 export const MAX_BODY_BYTES = 1_000_000 - 20_000
 
 export type Field =
   | 'skip' | 'name' | 'specialty' | 'subspecialty' | 'town' | 'state' | 'townState' | 'address' | 'street'
-  | 'street2' | 'postal' | 'phone' | 'fax' | 'phoneFax' | 'website' | 'newPatients' | 'children' | 'spanish'
+  | 'street2' | 'postal' | 'phone' | 'fax' | 'phoneFax' | 'website' | 'newPatients' | 'waitTime' | 'children' | 'agesSeen' | 'spanish'
   | 'insurer' | 'insuranceList' | 'tags' | 'tagYN' | 'county' | 'doctor' | 'doctorFirst' | 'doctorLast' | 'doctorCredentials' | 'nameOrDoctor'
 
 /** The choices beside each column, in the order the menu lists them. */
@@ -54,12 +56,24 @@ export const FIELD_LABEL: Record<Field, string> = {
   phoneFax: 'Phone and fax in one cell',
   website: 'Website',
   newPatients: 'Taking new patients',
+  waitTime: 'Wait time ("2 weeks")',
   children: 'Sees children',
+  agesSeen: 'Ages seen ("5 to 12", "18+")',
   spanish: 'Spanish spoken',
   insurer: 'Insurance plan (Y or N)',
   insuranceList: 'Insurance plans taken, listed in one cell',
 }
 export const FIELD_ORDER = Object.keys(FIELD_LABEL) as Field[]
+
+/** The columns a server may be too old to take: it refuses a list that holds a column it does not know, so each is
+ *  offered and sent only when the server names it (`GET /list-import`, `columns`). */
+const NEWER_COLUMN: ReadonlyMap<Field, string> = new Map<Field, string>([['waitTime', 'wait time'], ['agesSeen', 'ages seen']])
+
+/** Whether the server takes the column a field fills. */
+export function isTaken(field: Field, columns: readonly string[] | undefined): boolean {
+  const column = NEWER_COLUMN.get(field)
+  return column === undefined || !!columns?.includes(column)
+}
 
 /** Fields a spreadsheet can fill once; `skip` and `insurer` can be chosen for any number of columns. */
 export const MANY: ReadonlySet<Field> = new Set(['skip', 'insurer', 'tagYN', 'insuranceList'])
@@ -71,17 +85,22 @@ const OWN_COLUMNS: ReadonlyMap<string, Field> = new Map<string, Field>([
   ['phone', 'phone'], ['fax', 'fax'], ['website', 'website'], ['new patients', 'newPatients'], ['children', 'children'],
   ['Spanish', 'spanish'],
 ])
+/** Two more, which a file saved from an older server does not have; it is still that download. */
+const OWN_NEWER: ReadonlyMap<string, Field> = new Map([...NEWER_COLUMN].map(([field, column]) => [column, field]))
+const ownField = (title: string): Field | undefined => OWN_COLUMNS.get(title) ?? OWN_NEWER.get(title)
 /** Of those, the ones not sent as written, for the rows a person adds: a state by its name or "R.I." is its two
  *  letters, a ZIP saved as a number gets its zeros back, and answers are read. */
 const OWN_READ: ReadonlySet<Field> = new Set(['state', 'postal', 'newPatients', 'children', 'spanish'])
-/** Its longer cells, as the server has them: what the office itself may hold, and everyone a doctor cell names. */
-const OWN_CELL_CAPS: ReadonlyMap<string, number> = new Map([['name', 400], ['subspecialty', 400], ['tags', MAX_TAGS_CELL],
+/** The cells with a cap of their own, by column, as the server has them; any other holds `MAX_CELL`. */
+const CELL_CAPS: ReadonlyMap<string, number> = new Map([['tags', MAX_TAGS_CELL], ['wait time', MAX_WAIT_CELL]])
+/** The same for that download: what the office itself may hold, and everyone a doctor cell names. */
+const OWN_CELL_CAPS: ReadonlyMap<string, number> = new Map([...CELL_CAPS, ['name', 400], ['subspecialty', 400],
   ['street', 300], ['website', 500], ['doctor', 10_000]])
 
 /** Its insurance columns, one for each plan: "insurer:Example Health". */
 const OWN_PLAN = /^insurer\s*:\s*/i
 
-/** Whether a header row is that download's: every one of its columns, by name. Its cells are then sent as written;
+/** Whether a header row is that download's: every column it has always had, by name. Its cells are then sent as written;
  *  splitting a street or writing a phone number another way would change the clinic's own records. The rules it needs
  *  (here and on the server, which is told with `own_list`) are for this file alone. */
 export function isOwnList(header: string[] | undefined): boolean {
@@ -172,6 +191,11 @@ alias('newPatients', 'new patients', 'accepting new patients', 'taking new patie
 alias('children', 'children', 'pediatric', 'pediatrics', 'pedi', 'peds', 'sees children', 'kids', 'treats children',
   'sees kids', 'children seen', 'accepts children', 'pediatric patients', 'sees peds', 'peds ok', 'ninos',
   'pedi yn')
+alias('waitTime', 'wait time', 'wait times', 'wait', 'waiting time', 'current wait', 'booking delay', 'appointment wait',
+  'new patient wait', 'new patient wait time', 'wait for new patients', 'tiempo de espera')
+// Never "age" alone: a column with that heading may be a patient's.
+alias('agesSeen', 'ages seen', 'ages', 'age range', 'age ranges', 'age group', 'age groups', 'ages accepted', 'ages served',
+  'ages treated', 'patient ages', 'edades')
 alias('spanish', 'spanish', 'spanish spoken', 'speaks spanish', 'habla espanol', 'spanish speaking',
   'spanish speaker', 'se habla espanol', 'espanol', 'spanish staff', 'spanish yn', 'bilingual spanish',
   'spanish interpreter', 'interpreter spanish')
@@ -446,6 +470,14 @@ export interface Evidence {
   insurers?: ReadonlySet<string>
   /** The specialty names and their other spellings, folded (`tagWords` of the server's `specialties`). */
   specialties?: ReadonlySet<string>
+  /** The columns the server takes, by name (`isTaken`). */
+  columns?: readonly string[]
+}
+
+/** The field a header names by itself, less one the server does not take. */
+function fieldNamed(header: string, evidence: Evidence): Field | null {
+  const field = fieldOfHeader(header)
+  return field && isTaken(field, evidence.columns) ? field : null
 }
 
 // ── What a cell looks like ──────────────────────────────────────────────────
@@ -528,7 +560,7 @@ function mostlyKnown(cells: string[], test: (item: string) => boolean): number {
  *  its cells hold (each cell is split on its own either way). */
 export function guessField(header: string, cells: string[], known?: ReadonlySet<string> | Evidence): Field {
   const evidence: Evidence = known instanceof Set ? { tags: known } : ((known as Evidence | undefined) ?? {})
-  const byName = fieldOfHeader(header)
+  const byName = fieldNamed(header, evidence)
   if (header.trim() && isNotesColumn(header)) return 'skip'
   const filled = cells.filter((c) => c.trim())
   const marks = filled.length > 0 && markColumn(filled, isBinary(filled))
@@ -595,6 +627,11 @@ export function knownPlan(header: string, insurers?: ReadonlySet<string>): boole
   return !!insurers && isInsurer(planHeading(header.replace(/^insurer\s*:\s*/i, '')), insurers)
 }
 
+/** Headings that hold the words of a wait or of ages with more around them ("Avg wait", "Age limits"): asked, with that
+ *  field first. "Age" with nothing that makes it an office's rule may be a patient's, and is not offered first. */
+const WAIT_WORDS = /\b(?:waits?|waiting|espera)\b(?! (?:list|room))/
+const AGES_WORDS = /\b(?:ages|edades|age (?:range|limit|group|restriction|requirement|minimum|maximum|min|max)s?)\b/
+
 /** What one column is read as, and whether the screen is sure: the heading and the cells together. */
 function readOne(header: string, cells: string[], evidence: Evidence, headless: boolean, group = ''): { field: Field; sure: boolean; likely: Field[]; doubt?: boolean } {
   const filled = cells.map((c) => c.trim()).filter(Boolean)
@@ -604,12 +641,12 @@ function readOne(header: string, cells: string[], evidence: Evidence, headless: 
     // nothing chosen. The person says what a Y (or a plan named) means; it is never turned round by guessing.
     const plain = withoutNegation(header)
     const marks = filled.length > 0 && markColumn(filled, binary)
-    let f: Field = fieldOfHeader(plain) ?? guessField(plain, cells, evidence)
+    let f: Field = fieldNamed(plain, evidence) ?? guessField(plain, cells, evidence)
     if (f === 'insuranceList' && marks) f = 'insurer'
     if (f === 'skip' && marks && plain && isPlanHeading(plain, evidence.insurers)) f = 'insurer'
     return { field: 'skip', sure: false, likely: ['skip', ...(f !== 'skip' ? [f] : [])], ...(YES_NO.has(f) ? { doubt: true } : {}) }
   }
-  const byName = headless ? null : fieldOfHeader(header)
+  const byName = headless ? null : fieldNamed(header, evidence)
   const field = headless ? 'skip' : guessField(header, cells, evidence)
   if (byName === 'newPatients' || byName === 'children' || byName === 'spanish') {
     // A yes or no field is sure only by a heading of its closed list; any other heading that points to it is
@@ -671,6 +708,9 @@ function readOne(header: string, cells: string[], evidence: Evidence, headless: 
   if (evidence.tags && mostlyKnown(filled, (i) => evidence.tags!.has(words(i))) >= 0.6) guesses.push('tags')
   if (headless && !guesses.length && distinct >= 0.6 && share(filled, (c) => /[a-z]/i.test(c)) >= 0.9) guesses.push('name')
   if (!headless && field !== 'skip') guesses.unshift(field)
+  const heading = headless ? '' : words(header)
+  const said: Field | null = WAIT_WORDS.test(heading) ? 'waitTime' : AGES_WORDS.test(heading) ? 'agesSeen' : null
+  if (said && isTaken(said, evidence.columns)) guesses.unshift(said)
   const strong = headless && guesses.length > 0 && (phones >= 0.8 || places >= 0.8)
   const first = guesses[0] ?? 'skip'
   const rest: Field[] = ['skip', 'name', 'doctor', 'specialty', 'tags']
@@ -696,8 +736,8 @@ export function readColumns(rows: string[][], headerRow: number, known?: Readonl
     const samples = [...new Set(cells.map((c) => c.trim()).filter(Boolean))].slice(0, 3)
     const title = h.trim() || `Column ${index + 1}`
     if (own && OWN_PLAN.test(title)) return { index, header: title, samples, field: 'insurer' as Field, sure: true, ownPlan: true }
-    const ownField = own ? OWN_COLUMNS.get(title) : undefined
-    if (ownField) return { index, header: title, samples, field: ownField, sure: true }
+    const ownFills = own ? ownField(title) : undefined
+    if (ownFills) return { index, header: title, samples, field: isTaken(ownFills, evidence.columns) ? ownFills : 'skip' as Field, sure: true }
     if (h.trim() && isNotesColumn(h)) return { index, header: title, samples, field: 'skip' as Field, locked: NOTES_REASON, sure: true }
     const read = readOne(h, cells, evidence, headless || !h.trim(), groups[index] ?? '')
     return { index, header: title, samples, field: read.field, sure: read.sure, ...(read.sure ? {} : { likely: read.likely }),
@@ -898,6 +938,8 @@ export function zipText(cell: string): string {
 export interface Note {
   /** The row in the file (as Excel numbers it). */
   row: number
+  /** The office the row is, where the server names it. */
+  name?: string
   reason: string
 }
 
@@ -978,8 +1020,18 @@ export function yesMeans(d: Pick<Doubtful, 'field' | 'plan'>): string {
   }
 }
 
-export type FormatKind = 'state' | 'phone' | 'fax' | 'postal'
-export const FORMAT_LABEL: Record<FormatKind, string> = { state: 'State', phone: 'Phone', fax: 'Fax', postal: 'ZIP code' }
+export type FormatKind = 'state' | 'phone' | 'fax' | 'postal' | 'waitTime'
+export const FORMAT_LABEL: Record<FormatKind, string> = { state: 'State', phone: 'Phone', fax: 'Fax', postal: 'ZIP code', waitTime: 'Wait time' }
+
+/** A heading that is a wait and one unit: "Wait (weeks)", "Avg wait time in business days". */
+const WAIT_UNIT = /^(?:[a-z]+ ){0,3}(?:wait|waiting|delay)(?: times?)?(?: in)? ((?:business |working )?(?:day|week|month))s?$/
+const BARE_NUMBER = /^\d+(?:\.\d+)?(?:\s*(?:-|–|to)\s*\d+(?:\.\d+)?)?\+?$/
+
+/** A wait as sent: a bare number takes the unit its heading names ("4" under "Wait (weeks)" is "4 weeks"). */
+function waitText(cell: string, header: string): string {
+  const unit = BARE_NUMBER.test(cell) ? WAIT_UNIT.exec(words(header))?.[1] : undefined
+  return unit ? `${cell} ${unit}${cell === '1' ? '' : 's'}` : cell
+}
 
 /** The names in a cell of an insurance list column: "Aetna; Medicaid, Tufts" -> three names. */
 export function insuranceNames(cell: string): string[] {
@@ -1051,12 +1103,14 @@ export function buildList(rows: string[][], headerRow: number, columns: Column[]
   want('fax', has('fax') || has('phoneFax') || has('phone'))
   want('website', has('website'))
   want('new patients', has('newPatients'))
+  want('wait time', has('waitTime'))
   want('children', has('children'))
+  want('ages seen', has('agesSeen'))
   want('Spanish', has('spanish'))
   // Insurance columns by the plan they answer: a heading's plain words ("Takes Medicaid?" is Medicaid). Two
   // columns that answer one plan are sent as one, combined row by row where they agree.
   const ownList = isOwnList(rows[headerRow])
-  const asWritten = new Set(chosen.filter((c) => ownList && OWN_COLUMNS.get(c.header) === c.field && !OWN_READ.has(c.field)))
+  const asWritten = new Set(chosen.filter((c) => ownList && ownField(c.header) === c.field && !OWN_READ.has(c.field)))
   const sentName = new Map<string, string>()
   const planOf = (name: string) => (ownList ? name.toLowerCase() : words(planHeading(name)))
   // A heading asked as a question is sent by its plain words ("Takes Medicaid?" is Medicaid); in the clinic's own
@@ -1203,6 +1257,8 @@ export function buildList(rows: string[][], headerRow: number, columns: Column[]
         case 'tagYN': if (plainAnswer(v, 'insurer', binary.has(c.index)) === 'Y') tags.push(c.header.replace(/\s+/g, ' ').trim()); break
         case 'state': tidy('state', v, stateCode(v)); set('state', stateCode(v) || v); break
         case 'website': set('website', v); break
+        case 'waitTime': tidy('waitTime', v, waitText(v, c.header)); set('wait time', waitText(v, c.header)); break
+        case 'agesSeen': set('ages seen', v); break
         case 'newPatients':
         case 'children':
         case 'spanish': {
@@ -1313,7 +1369,7 @@ export function buildList(rows: string[][], headerRow: number, columns: Column[]
       row[at('doctor')] = `${`${first} ${last}`.replace(/\s+/g, ' ').trim()}${creds ? `, ${creds}` : ''}`
     } else if (creds && row[at('doctor')] && !row[at('doctor')].includes(creds)) row[at('doctor')] = `${row[at('doctor')]}, ${creds}`
     row.forEach((v, k) => {
-      const cap = (ownList ? OWN_CELL_CAPS.get(out[k]) : out[k] === 'tags' ? MAX_TAGS_CELL : undefined) ?? MAX_CELL
+      const cap = (ownList ? OWN_CELL_CAPS : CELL_CAPS).get(out[k]) ?? MAX_CELL
       if (v.length > cap) skip = `A cell is longer than ${cap.toLocaleString('en-US')} characters.`
     })
     if (row.some(looksLikePatientInformation)) built.patientRows.push(fileRow)
@@ -1437,15 +1493,19 @@ export function leftOutCsv(rows: string[][], columns: Column[], leftOut: Note[],
 /** The sample spreadsheet: invented offices, 555 numbers, laid out the way clinics keep theirs. */
 export const SAMPLE_ROWS: string[][] = [
   ['Office Name', 'Specialty', 'Address', 'City', 'State', 'ZIP', 'Phone', 'Fax', 'Accepting New Patients',
-    'Sees Children', 'Spanish Spoken', 'Website', 'Medicaid'],
+    'Wait Time', 'Sees Children', 'Ages Seen', 'Spanish Spoken', 'Website', 'Medicaid'],
   ['Harborview Cardiology Example', 'Cardiology', '100 Example Way, Suite 2', 'Providence', 'RI', '02903',
-    '401-555-0101', '401-555-0102', 'Yes', 'No', 'Yes', 'harborview-cardiology.example', 'Y'],
+    '401-555-0101', '401-555-0102', 'Yes', '3 weeks', 'No', '18 and over', 'Yes', 'harborview-cardiology.example', 'Y'],
   ['Bayside Dermatology Example', 'Dermatology', '22 Sample Street', 'Warwick', 'RI', '02886', '(401) 555-0103',
-    '(401) 555-0104', 'No', 'Yes', '', '', 'N'],
+    '(401) 555-0104', 'No', '4 to 6 months', 'Yes', 'All ages', '', '', 'N'],
   ['Mill River Eye Example', 'Ophthalmology', '7 Demo Road', 'Pawtucket', 'RI', '02860', '401.555.0105', '',
-    '', '', 'No', 'millriver-eye.example', ''],
+    '', '', '', '', 'No', 'millriver-eye.example', ''],
   ['Lantern Pediatric Example', 'Pediatrics', '45 Placeholder Avenue', 'Cranston', 'RI', '02910', '401-555-0107',
-    '401-555-0108', 'Yes', 'Yes', 'Yes', '', 'Y'],
+    '401-555-0108', 'Yes', '<2 weeks', 'Yes', '0 to 17', 'Yes', '', 'Y'],
 ]
 
-export const sampleCsv = () => toCsv(SAMPLE_ROWS)
+/** The sample as a file, with only the columns the server takes. */
+export function sampleCsv(columns?: readonly string[]): string {
+  const taken = SAMPLE_ROWS[0].map((h) => isTaken(fieldOfHeader(h) ?? 'skip', columns))
+  return toCsv(SAMPLE_ROWS.map((r) => r.filter((_, i) => taken[i])))
+}

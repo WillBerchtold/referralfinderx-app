@@ -14,16 +14,17 @@ import { csvWorkbook } from './spreadsheet'
  * part holds what any other spreadsheet gets.
  */
 const file = (name: string) => readFileSync(resolve(process.cwd(), 'src/test/sheets', name))
-const read = (bytes: Uint8Array) => {
+const NEWER = ['wait time', 'ages seen']
+const read = (bytes: Uint8Array, taken: string[] | undefined = NEWER) => {
   const { rows, rowNumbers } = csvWorkbook(bytes).sheets[0]
   const at = findHeader(rows)
-  const columns = readColumns(rows, at)
+  const columns = readColumns(rows, at, { columns: taken })
   return { rows, at, columns, built: buildList(rows, at, columns, rowNumbers) }
 }
 const bytes = (rows: string[][]) => new TextEncoder().encode(toCsv(rows, ownCsvCell))
 
 const HEADER = ['name', 'specialty', 'subspecialty', 'tags', 'doctor', 'street', 'town', 'state', 'postal code', 'county',
-  'phone', 'fax', 'website', 'new patients', 'children', 'Spanish']
+  'phone', 'fax', 'website', 'new patients', 'wait time', 'children', 'ages seen', 'Spanish']
 const office = (over: Record<string, string>) => HEADER.map((c) => over[c] ?? ({ name: 'Bay Example Eye', specialty: 'Ophthalmology' } as Record<string, string>)[c] ?? '')
 
 describe('the clinic’s own download, read again', () => {
@@ -41,6 +42,21 @@ describe('the clinic’s own download, read again', () => {
     expect(built.doubtful).toEqual([])
     expect(built.formats).toEqual({})
     expect(built.problem).toBeNull()
+  })
+
+  it('is known without its waits and ages, as an older server writes it', () => {
+    const older = HEADER.filter((c) => !NEWER.includes(c))
+    const got = read(bytes([older, older.map((c) => ({ name: 'Bay Example Eye', street: '10 Post Road, Warwick, RI 02886' })[c] ?? '')])).built
+    expect(got.ownList).toBe(true)
+    expect(got.rows[0][got.columns.indexOf('street')]).toBe('10 Post Road, Warwick, RI 02886')
+  })
+
+  it('leaves out its waits and ages, and asks nothing, where the server is too old to take them', () => {
+    const rows = [HEADER, office({ 'wait time': '2 weeks', 'ages seen': 'All ages', phone: '401-555-0100' })]
+    const { columns: cols, built: got } = read(bytes(rows), [])
+    expect(cols.filter((c) => c.field === 'skip').map((c) => [c.header, c.sure])).toEqual([['wait time', true], ['ages seen', true]])
+    expect(got.ownList).toBe(true)
+    expect(got.columns).toEqual(['name', 'doctor', 'specialty', 'phone'])
   })
 
   it('gives a ZIP its zeros back when a spreadsheet program saved it as a number', () => {
@@ -95,9 +111,9 @@ describe('the clinic’s own download, read again', () => {
   it('takes a long name, street and list of doctors, and says which row is too long', () => {
     const doctors = Array.from({ length: 60 }, (_, i) => `Rita Example${i}, MD`).join('; ')
     const got = read(bytes([HEADER, office({ name: 'N'.repeat(400), doctor: doctors, street: '1 '.padEnd(300, 'x') }),
-      office({ town: 'T'.repeat(201) })])).built
-    expect(got.rows).toHaveLength(1)
-    expect(got.skipped).toEqual([{ row: 3, reason: 'A cell is longer than 200 characters.' }])
+      office({ town: 'T'.repeat(201) }), office({ 'wait time': 'w'.repeat(120) }), office({ 'wait time': 'w'.repeat(121) })])).built
+    expect(got.rows).toHaveLength(2)
+    expect(got.skipped).toEqual([{ row: 3, reason: 'A cell is longer than 200 characters.' }, { row: 5, reason: 'A cell is longer than 120 characters.' }])
   })
 
   it('says how many files a longer list makes, by its rows or by its size', () => {
@@ -127,7 +143,7 @@ describe('a cell that starts like a formula', () => {
 
   it('comes back as it was in the rows to fix, loaded again', () => {
     const rows = [HEADER, office({ name: '=Bay Example', phone: '+1 401 555 0100', street: "'=1 Example Way" })]
-    const saved = leftOutCsv(rows, readColumns(rows, 0), [{ row: 2, reason: 'No specialty.' }])
+    const saved = leftOutCsv(rows, readColumns(rows, 0, { columns: NEWER }), [{ row: 2, reason: 'No specialty.' }])
     expect(csvWorkbook(new TextEncoder().encode(saved)).sheets[0].rows[1].slice(2)).toEqual(rows[1])
   })
 })

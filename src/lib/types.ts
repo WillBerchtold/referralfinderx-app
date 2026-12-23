@@ -1694,6 +1694,9 @@ export interface ListImportState {
   insurers?: string[]
   /** The specialty names and their other spellings, so a column of them is read as the specialty. */
   specialties?: string[]
+  /** The columns the server takes in a list, by name. Absent from an older API, which refuses `wait time` and
+   *  `ages seen`. */
+  columns?: string[]
 }
 
 /** What is sent to preview or load a spreadsheet: only the chosen columns, under the list's own names. */
@@ -1751,6 +1754,8 @@ export interface ListLoadRow {
   state?: string
   reason?: string
   field?: string
+  /** What was typed in the cell a note is about. Absent from an older API. */
+  typed?: string
 }
 
 /** `POST /list-import/preview` and `/apply`. */
@@ -1774,6 +1779,8 @@ export interface ListLoadResult {
   already: ListLoadRow[]
   look: ListLoadRow[]
   blanked: ListLoadRow[]
+  /** How each different ages cell was read, in the words an office page uses. Absent from an older API. */
+  ages_read?: { typed: string; read_as: string; offices: number }[]
   unknown_specialties: string[]
   towns_loaded: boolean
   fingerprint: string

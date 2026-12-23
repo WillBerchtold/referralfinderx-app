@@ -5415,7 +5415,7 @@
           {
             "term": "A very long cell",
             "text": [
-              "More than 200 characters, or 400 in a tags column. The file from Download your list can have longer ones."
+              "More than 200 characters, 400 in a tags column or 120 in a wait time column. The file from Download your list can have longer ones."
             ]
           }
         ]
@@ -5440,6 +5440,12 @@
               "text": "Added, with a note"
             },
             ". A phone cell with two numbers keeps the first."
+          ],
+          [
+            "Ages seen are read when written as “5 to 12”, “18 and over”, “Under 18” or “All ages”, with “;” between two. The review shows how each was read: “0 to 3” is children under 3. Written another way, they are left out of that office, with a note. Excel can turn “5-12”, or a wait such as “2-3”, into a date, so write “5 to 12” and “2 to 3 weeks”. A wait time is kept as you wrote it."
+          ],
+          [
+            "Two rows for one office can differ. If their ages differ, that office’s ages are left blank. If their waits differ, the first is kept. A row that says no children beside ages that include them, or yes beside ages from 18, is loaded without its ages. Each is listed with a note."
           ],
           [
             "An answer that is not a plain yes or no stays unknown unless you say what it means under ",
@@ -5524,14 +5530,14 @@
             "kind": "code",
             "text": "referralfinderx-offices.csv"
           },
-          " with every open office: its specialty, tags, doctors, street, town, phone, fax, website and insurance answers. Choose that file on the same tab to load it again: its columns match by themselves."
+          " with every open office: its specialty, tags, doctors, street, town, phone, fax, website, wait time, ages seen and insurance answers. Choose that file on the same tab to load it again: its columns match by themselves."
         ]
       },
       {
         "type": "list",
         "items": [
           [
-            "Not in the file: notes, wait times, ages seen, an office’s second and later specialties, closed offices, hidden plans, site labels, NPI and license numbers, links to a group or practice, your own columns and the dates offices were checked. This is not a backup."
+            "Not in the file: notes, ages for one program or one doctor, an office’s second and later specialties, closed offices, hidden plans, site labels, NPI and license numbers, links to a group or practice, your own columns and the dates offices were checked. This is not a backup."
           ],
           [
             "Loaded again, two offices with the same name, town and specialty become one when they have no different phone, fax or street: one of them has none, or only their site labels differ."
