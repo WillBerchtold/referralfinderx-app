@@ -784,6 +784,12 @@ const STREETY = /^\s*(?:#?\d+[a-z]?\b|one\b|p\.?\s*o\.?\s*box\b|box\b)|\b(?:suit
 export function splitPlace(cell: string): Place | null {
   const text = cell.replace(/\s*\n\s*/g, ', ').replace(/\s+/g, ' ').trim()
   if (!text) return null
+  // "Providence, RI 2903": the ZIP that lost its first zero, read only where the cell's own state has it.
+  const short = /^(.*[^\s,])[\s,]+(\d{4}(?:-\d{4})?)$/.exec(text)
+  if (short) {
+    const p = splitPlace(`${short[1]} 0${short[2]}`)
+    if (p?.town && isZipOf(p.postal, p.state)) return p
+  }
   const parts = text.split(/\s*,\s*/).filter(Boolean)
   const out: Place = { street: '', town: '', state: '', postal: '' }
   const zip = /^(.*?)[\s,]*\b(\d{5}(?:-\d{4})?)$/.exec(parts[parts.length - 1] ?? '')
@@ -860,10 +866,26 @@ export function phoneNumbers(cell: string): Phone[] {
   return out
 }
 
-/** A ZIP as the list keeps it: a ZIP saved as a number gets its leading zeros back; 9 digits read as ZIP+4. */
+/** The ZIP codes that begin with 0, by state: their first three digits, from and to. */
+const ZERO_ZIPS: Record<string, [number, number][]> = {
+  CT: [[60, 69]], MA: [[10, 27], [55, 55]], ME: [[39, 49]], NH: [[30, 38]], NJ: [[70, 89]], NY: [[5, 5]],
+  PR: [[6, 7], [9, 9]], RI: [[28, 29]], VI: [[8, 8]], VT: [[50, 54], [56, 59]],
+}
+
+/** Whether a ZIP that begins with 0 is one of the state's. */
+export function isZipOf(zip: string, state: string): boolean {
+  const start = Number(zip.slice(0, 3))
+  return /^0\d{4}/.test(zip) && Object.hasOwn(ZERO_ZIPS, state) && ZERO_ZIPS[state].some(([from, to]) => start >= from && start <= to)
+}
+
+/** A ZIP too short to be one: a spreadsheet that reads a ZIP as a number drops its leading zeros. */
+const SHORT_ZIP = /^(?:\d{3,4}(?:-\d{4})?|\d{7,8})$/
+
+/** A ZIP as the list writes it: a short one with zeros in front, 9 digits as ZIP+4. Whether a short one is right is
+ *  for `isZipOf` to say. */
 export function zipText(cell: string): string {
   const t = cell.trim()
-  if (/^\d{3,4}$/.test(t)) return t.padStart(5, '0')
+  if (/^\d{3,4}(?:-\d{4})?$/.test(t)) return `${'0'.repeat(5 - t.split('-')[0].length)}${t}`
   if (/^\d{9}$/.test(t)) return `${t.slice(0, 5)}-${t.slice(5)}`
   if (/^\d{7,8}$/.test(t)) return `${t.padStart(9, '0').slice(0, 5)}-${t.padStart(9, '0').slice(5)}`
   return t
@@ -900,6 +922,11 @@ export interface BuiltList {
   problem: string | null
   /** Cells written another way and sent in one standard form, per kind: how many, and the first as an example. */
   formats: Partial<Record<FormatKind, { count: number; from: string; to: string }>>
+  /** ZIP codes that lost their first zero and got it back, because the state has the ZIP: how many, and the first. */
+  zeros: { count: number; from: string; to: string } | null
+  /** Short ZIP codes the row's state does not have with the zero back: left blank unless the person says it is right
+   *  (`decided`), most offices first. */
+  shortZips: ShortZip[]
   /** Insurance columns that answer one plan ("Medicaid" listed in one column and a "Takes Medicaid?" column): sent
    *  as one, combined where they agree. */
   combined: { plan: string; columns: string[] }[]
@@ -920,6 +947,19 @@ export interface Doubtful {
   plan?: string
   text: string
   /** The offices (rows) with this value. */
+  count: number
+}
+
+/** One short ZIP code that is not sure, in one state: the review asks it once. */
+export interface ShortZip {
+  /** Its key in `decided`: a Y reads it as `zip`. */
+  key: string
+  column: string
+  text: string
+  /** The five digits it is with its first zero back. */
+  zip: string
+  /** The row's state, or '' when it gives none. */
+  state: string
   count: number
 }
 
@@ -979,10 +1019,11 @@ const TOTALS = /^\s*(?:grand\s+)?(?:sub\s*)?(?:totals?|sum|count)(?:\s+(?:record
 
 /**
  * The list as it is sent, from the sheet's rows, its header row and the person's choices. `rowNumbers[i]` is the
- * row in the file of `rows[i]` (without it, row i is row i + 1 of the sheet).
+ * row in the file of `rows[i]` (without it, row i is row i + 1 of the sheet). `stateFor`: the state of the rows that
+ * give none, from the state most rows give.
  */
 export function buildList(rows: string[][], headerRow: number, columns: Column[], rowNumbers?: number[],
-  given: { decided?: ReadonlyMap<string, 'Y' | 'N'>; insurers?: ReadonlySet<string> } = {}): BuiltList {
+  given: { decided?: ReadonlyMap<string, 'Y' | 'N'>; insurers?: ReadonlySet<string>; stateFor?: (common: string) => string } = {}): BuiltList {
   const decided = given.decided ?? new Map<string, 'Y' | 'N'>()
   const known = given.insurers
   // A name that is no plan ("Self-pay", a program of the standard list) is never the insurer an entry is asked about.
@@ -1063,7 +1104,7 @@ export function buildList(rows: string[][], headerRow: number, columns: Column[]
 
   const built: BuiltList = {
     columns: out, rows: [], fileRows: [], skipped: [], notes: [], patientRows: [], patientColumns: [],
-    hasState: false, noState: [], commonState: '', problem: null, formats: {}, doubtful: [], ownList,
+    hasState: false, noState: [], commonState: '', problem: null, formats: {}, zeros: null, shortZips: [], doubtful: [], ownList,
     combined: [...columnsOf.entries()].filter(([, cols]) => cols.length > 1)
       .map(([key, cols]) => ({ plan: sentName.get(key) ?? key, columns: cols })),
   }
@@ -1073,6 +1114,12 @@ export function buildList(rows: string[][], headerRow: number, columns: Column[]
     if (f) f.count += 1
     else built.formats[kind] = { count: 1, from, to }
   }
+  const zeroBack = (from: string, to: string) => {
+    if (built.zeros) built.zeros.count += 1
+    else built.zeros = { count: 1, from, to }
+  }
+  /** The short ZIP codes of the rows sent: read once every row's state is known. */
+  const short: { row: string[]; column: Column; text: string }[] = []
   for (const n of listed.values()) if (looksLikePatientInformation(n)) built.patientColumns.push(n)
   if (listed.size > MAX_LISTED_PLANS) {
     built.problem = `The insurance column names ${listed.size} different plans. Up to ${MAX_LISTED_PLANS} can be loaded at once: check it for spelling differences, or set it to Do not load.`
@@ -1132,6 +1179,8 @@ export function buildList(rows: string[][], headerRow: number, columns: Column[]
     let first = ''
     let last = ''
     let creds = ''
+    let shortZip: Column | null = null
+    let zeroed = ''
     for (const c of chosen) {
       const v = cell(c)
       if (!v) continue
@@ -1162,7 +1211,12 @@ export function buildList(rows: string[][], headerRow: number, columns: Column[]
           if (a !== 'U') set(to, a === 'Y' ? 'Yes' : 'No')
           break
         }
-        case 'postal': tidy('postal', v, zipText(v)); set('postal code', zipText(v)); break
+        case 'postal':
+          if (row[at('postal code')]) break
+          if (SHORT_ZIP.test(v)) shortZip = c
+          else tidy('postal', v, zipText(v))
+          set('postal code', SHORT_ZIP.test(v) ? v : zipText(v))
+          break
         case 'street2': {
           const k = at('street')
           row[k] = row[k] ? `${row[k]}, ${v}` : v
@@ -1187,7 +1241,10 @@ export function buildList(rows: string[][], headerRow: number, columns: Column[]
           }
           if (p.town) set('town', p.town)
           if (p.state) set('state', p.state)
-          if (p.postal) set('postal code', p.postal)
+          if (p.postal && !row[at('postal code')]) {
+            if (!v.includes(p.postal)) zeroed = p.postal
+            set('postal code', p.postal)
+          }
           if (place(c.field) && !p.town) unsplit = true
           break
         }
@@ -1274,11 +1331,34 @@ export function buildList(rows: string[][], headerRow: number, columns: Column[]
     else if (name) built.noState.push(fileRow)
     built.rows.push(row)
     built.fileRows.push(fileRow)
+    if (zeroed) zeroBack(zeroed.slice(1), zeroed)
+    if (shortZip) short.push({ row, column: shortZip, text: row[at('postal code')] })
     for (const reason of new Set(notes)) built.notes.push({ row: fileRow, reason })
   })
   built.doubtful = [...doubts.values()].sort((a, b) => b.count - a.count || a.column.localeCompare(b.column) || a.text.localeCompare(b.text))
   built.hasState = states.size > 0
   built.commonState = [...states.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? ''
+  // A short ZIP is read with its first zero back where the row's state has that ZIP; any other is asked, and left
+  // blank until it is answered: a digit may be missing anywhere in it.
+  const noStateIs = given.stateFor ? given.stateFor(built.commonState) : built.commonState
+  const unsure = new Map<string, ShortZip>()
+  for (const { row, column, text } of short) {
+    const zip = zipText(text)
+    const state = row[at('state')] || noStateIs
+    if (isZipOf(zip, state)) zeroBack(text, zip)
+    else {
+      const key = doubtKey(column.index, `${text} ${state}`)
+      const asked = unsure.get(key)
+      if (asked) asked.count += 1
+      else unsure.set(key, { key, column: column.header, text, zip, state, count: 1 })
+      if (decided.get(key) !== 'Y') {
+        row[at('postal code')] = ''
+        continue
+      }
+    }
+    row[at('postal code')] = zip
+  }
+  built.shortZips = [...unsure.values()].sort((a, b) => b.count - a.count || a.text.localeCompare(b.text) || a.state.localeCompare(b.state))
   // A field a split column could fill but never did (no fax in any phone cell) is not sent. Insurance columns stay:
   // each was matched to a plan.
   const used = built.columns.map((c, i) => c === 'name' || c === 'doctor' || c.startsWith('insurer:') || built.rows.some((r) => r[i] !== ''))

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { api, ApiError } from '../../lib/api'
 import type { ListImportState, ListLoadBody, ListLoadName, ListLoadResult, StandardPlan } from '../../lib/types'
@@ -6,7 +6,7 @@ import { SpreadsheetError, readWorkbook, type Workbook } from '../../lib/spreads
 import {
   FIELD_LABEL, FIELD_ORDER, FORMAT_LABEL, MANY, MAX_BODY_BYTES, STATE_NAMES, allSheets, buildList, filesNeeded, findHeader, insurerWords,
   jsonBytes, leftOutCsv, looksLikePatientInformation, missingColumns, planOfColumn, readColumns, senseLabel, YES_NO, yesMeans, type Doubtful, tagWords, rowWords, sampleCsv, type Column, type Evidence,
-  type Field, type Note,
+  type Field, type Note, type ShortZip,
 } from '../../lib/listColumns'
 import Button from '../../ui/Button'
 import Alert from '../../ui/Alert'
@@ -144,6 +144,8 @@ interface ReviewProps {
   onLineRefs: (name: string, refs: string[]) => void
   /** Values that were not a plain yes or no, and the person's answers to them. */
   doubtful: Doubtful[]
+  /** ZIP codes too short to be one, whose state does not say which they are. */
+  shortZips: ShortZip[]
   decided: ReadonlyMap<string, 'Y' | 'N'>
   onDecide: (key: string, value: 'Y' | 'N' | '') => void
 }
@@ -184,10 +186,12 @@ function ValueLine({ n }: { n: ListLoadName }) {
  * accepted); an insurer's lines are one compact row each, a tick per line, the most common insurer first. The
  * defaults are already chosen, so a person can load without touching any of it.
  */
-function Choices({ names, answers, askLines, lineChoice, lineRefs, onAnswer, onAnswers, onLines, onLineRefs, doubtful, decided, onDecide }: ReviewProps) {
+function Choices({ names, answers, askLines, lineChoice, lineRefs, onAnswer, onAnswers, onLines, onLineRefs, doubtful, shortZips, decided, onDecide }: ReviewProps) {
   const [all, setAll] = useState(false)
   const [allDoubts, setAllDoubts] = useState(false)
+  const [allZips, setAllZips] = useState(false)
   const doubts = allDoubts ? doubtful : doubtful.slice(0, FIRST_INSURERS)
+  const zips = allZips ? shortZips : shortZips.slice(0, FIRST_INSURERS)
   const suggest = names.filter((n) => n.outcome === 'suggest' && !n.ask_lines)
   // A name whose meaning depends on the state, used by offices in several ("Medicaid"): asked once.
   const byState = names.filter((n) => n.kind === 'insurance' && n.ask_state)
@@ -199,7 +203,7 @@ function Choices({ names, answers, askLines, lineChoice, lineRefs, onAnswer, onA
     ...askLines.map((a) => ({ key: `lines-${a.name}`, name: a.name, offices: a.offices, known: null as ListLoadName | null })),
   ].sort((a, b) => b.offices - a.offices || a.name.localeCompare(b.name))
   const shown = all ? insurers : insurers.slice(0, FIRST_INSURERS)
-  const count = suggest.length + byState.length + insurers.length + doubtful.length
+  const count = suggest.length + byState.length + insurers.length + doubtful.length + shortZips.length
   if (!count) return null
   return (
     <section aria-label="Your choice" className="grid min-w-0 gap-2">
@@ -270,6 +274,33 @@ function Choices({ names, answers, askLines, lineChoice, lineRefs, onAnswer, onA
           {doubtful.length > FIRST_INSURERS && (
             <Button variant="ghost" size="sm" className="justify-self-start" onClick={() => setAllDoubts((x) => !x)}>
               {allDoubts ? 'Show fewer' : `Show the rest (${doubtful.length - FIRST_INSURERS})`}
+            </Button>
+          )}
+        </div>
+      )}
+      {shortZips.length > 0 && (
+        <div className="grid min-w-0 gap-1.5">
+          <p className="byline">These ZIP codes are too short. Each is left blank unless you say it only lost its first zero.</p>
+          <ul aria-label="ZIP codes to check" className={LIST}>
+            {zips.map((z) => {
+              const where = z.state ? `, ${z.state}` : ''
+              return (
+                <li key={z.key} className={ROW}>
+                  <div className="min-w-0">
+                    <p className="min-w-0 text-[var(--ink)]">{`${z.column}: ‘${z.text}’${where}, ${plural(z.count, 'office', 'offices')}`}</p>
+                    <p className="byline">{z.state ? `${z.zip} is not a ZIP code in ${STATE_NAMES[z.state] ?? z.state}` : 'These offices give no state to check it by'}</p>
+                  </div>
+                  <Select aria-label={`${z.column}: ${z.text}${where}`} value={decided.get(z.key) ?? ''} onChange={(e) => onDecide(z.key, e.target.value as 'Y' | '')}>
+                    <option value="">Leave it blank</option>
+                    <option value="Y">{`Use ${z.zip}`}</option>
+                  </Select>
+                </li>
+              )
+            })}
+          </ul>
+          {shortZips.length > FIRST_INSURERS && (
+            <Button variant="ghost" size="sm" className="justify-self-start" onClick={() => setAllZips((x) => !x)}>
+              {allZips ? 'Show fewer' : `Show the rest (${shortZips.length - FIRST_INSURERS})`}
             </Button>
           )}
         </div>
@@ -519,8 +550,12 @@ export default function SpreadsheetTab() {
     () => columns.map((c) => (c.field === 'insurer' && planChoice[c.index] === 'skip' ? { ...c, field: 'skip' as Field } : c)),
     [columns, planChoice],
   )
-  const built = useMemo(() => (book ? buildList(rows, headerRow, effective, sheet?.rowNumbers, { decided, insurers: evidence.insurers }) : null),
-    [book, rows, headerRow, effective, sheet, decided, evidence.insurers])
+  // The state for rows that give none: the person's choice, else the state most rows give, else the clinic's own.
+  const ownState = info?.states.length === 1 ? info.states[0] : ''
+  const listWith = useCallback((answered: ReadonlyMap<string, 'Y' | 'N'>, state: string) => (book
+    ? buildList(rows, headerRow, effective, sheet?.rowNumbers, { decided: answered, insurers: evidence.insurers, stateFor: (common) => state || common || ownState })
+    : null), [book, rows, headerRow, effective, sheet, evidence.insurers, ownState])
+  const built = useMemo(() => listWith(decided, stateChoice), [listWith, decided, stateChoice])
   const twice = FIELD_ORDER.filter((f) => !MANY.has(f) && columns.filter((c) => c.field === f).length > 1)
   const insurerCols = effective.filter((c) => c.field === 'insurer')
   // Columns matched to one of the clinic's plans: two matched to the same plan answer it together.
@@ -528,8 +563,7 @@ export default function SpreadsheetTab() {
     .map((p) => ({ plan: plans.find((x) => `plan:${x.id}` === p)?.name ?? '', columns: insurerCols.filter((c) => planChoice[c.index] === p).map((c) => c.header) }))
     .filter((x) => x.columns.length > 1)
   const together = [...(built?.combined ?? []), ...samePlan]
-  // The state for rows that give none: the person's choice, else the state most rows give, else the clinic's own.
-  const stateFor = stateChoice || built?.commonState || (info?.states.length === 1 ? info.states[0] : '')
+  const stateFor = stateChoice || built?.commonState || ownState
   const noState = built?.noState.length ?? 0
   // Columns with something in them that are not loaded (a notes column, a column left out).
   const notLoaded = columns.filter((c) => (c.locked || c.field === 'skip') && c.samples.length > 0).map((c) => c.header)
@@ -619,9 +653,9 @@ export default function SpreadsheetTab() {
     setLineRefs(nextRefs)
     setStateChoice(nextState)
     setDecided(nextDecided)
-    // An answer to a value that was not plain changes the rows sent: they are built again with it.
-    const list = nextDecided === decided ? built
-      : (book ? buildList(rows, headerRow, effective, sheet?.rowNumbers, { decided: nextDecided, insurers: evidence.insurers }) : null)
+    // An answer to a value that was not plain, or the state of the rows without one, changes the rows sent: they are
+    // built again with it.
+    const list = nextDecided === decided && nextState === stateFor ? built : listWith(nextDecided, nextState)
     const b = body(nextAnswers, nextLines, nextRefs, nextState, list)
     if (!b) return
     const mine = ++asked.current
@@ -929,6 +963,7 @@ export default function SpreadsheetTab() {
                 <li><b>{plural(leftOut(preview).length, 'row needs', 'rows need')}</b> a look and will be left out.</li>
               )}
               {(preview.doctors ?? 0) > 0 && <li>{`${plural(preview.doctors ?? 0, 'doctor', 'doctors')} will be listed at their offices${preview.doctors_added && preview.doctors_added < (preview.doctors ?? 0) ? `, ${plural(preview.doctors_added, 'new one', 'new ones')}` : ''}.`}</li>}
+              {built.zeros && <li>{`${plural(built.zeros.count, 'ZIP code', 'ZIP codes')} had lost ${built.zeros.count === 1 ? 'its' : 'their'} first zero in the spreadsheet and ${built.zeros.count === 1 ? 'is' : 'are'} read with it: ${built.zeros.from} is ${built.zeros.to}.`}</li>}
               {preview.towns_added > 0 && <li>{`${plural(preview.towns_added, 'town', 'towns')} will be added to your town list.`}</li>}
               {preview.insurance_answers > 0 && <li>{`${plural(preview.insurance_answers, 'insurance answer', 'insurance answers')} will be kept${preview.plans_added ? `, with ${plural(preview.plans_added, 'new plan', 'new plans')}` : ''}.`}</li>}
               {preview.no_town.length > 0 && <li>{`${plural(preview.no_town.length, 'office has', 'offices have')} no town and will be added without one.`}</li>}
@@ -980,7 +1015,7 @@ export default function SpreadsheetTab() {
               }}
               onLines={(name, chosen) => void answer(answers, new Map(lineChoice).set(name, chosen))}
               onLineRefs={(name, chosen) => void answer(answers, lineChoice, new Map(lineRefs).set(name, chosen))}
-              doubtful={built.doubtful} decided={decided}
+              doubtful={built.doubtful} shortZips={built.shortZips} decided={decided}
               onDecide={(key, value) => {
                 const next = new Map(decided)
                 if (value) next.set(key, value)
@@ -1004,7 +1039,7 @@ export default function SpreadsheetTab() {
               }}
               onLines={(name, chosen) => void answer(answers, new Map(lineChoice).set(name, chosen))}
               onLineRefs={(name, chosen) => void answer(answers, lineChoice, new Map(lineRefs).set(name, chosen))}
-              doubtful={built.doubtful} decided={decided}
+              doubtful={built.doubtful} shortZips={built.shortZips} decided={decided}
               onDecide={(key, value) => {
                 const next = new Map(decided)
                 if (value) next.set(key, value)
