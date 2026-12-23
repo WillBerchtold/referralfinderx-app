@@ -280,7 +280,7 @@ function Choices({ names, answers, askLines, lineChoice, lineRefs, onAnswer, onA
       )}
       {shortZips.length > 0 && (
         <div className="grid min-w-0 gap-1.5">
-          <p className="byline">These ZIP codes are too short. Each is left blank unless you say it only lost its first zero.</p>
+          <p className="byline">These ZIP codes are too short. Choose the right one, or leave it blank.</p>
           <ul aria-label="ZIP codes to check" className={LIST}>
             {zips.map((z) => {
               const where = z.state ? `, ${z.state}` : ''
@@ -963,7 +963,7 @@ export default function SpreadsheetTab() {
                 <li><b>{plural(leftOut(preview).length, 'row needs', 'rows need')}</b> a look and will be left out.</li>
               )}
               {(preview.doctors ?? 0) > 0 && <li>{`${plural(preview.doctors ?? 0, 'doctor', 'doctors')} will be listed at their offices${preview.doctors_added && preview.doctors_added < (preview.doctors ?? 0) ? `, ${plural(preview.doctors_added, 'new one', 'new ones')}` : ''}.`}</li>}
-              {built.zeros && <li>{`${plural(built.zeros.count, 'ZIP code', 'ZIP codes')} had lost ${built.zeros.count === 1 ? 'its' : 'their'} first zero in the spreadsheet and ${built.zeros.count === 1 ? 'is' : 'are'} read with it: ${built.zeros.from} is ${built.zeros.to}.`}</li>}
+              {built.zeros && <li>{`${plural(built.zeros.count, 'ZIP code was', 'ZIP codes were')} missing zeros at the front, now put back: ${built.zeros.from} is ${built.zeros.to}.`}</li>}
               {preview.towns_added > 0 && <li>{`${plural(preview.towns_added, 'town', 'towns')} will be added to your town list.`}</li>}
               {preview.insurance_answers > 0 && <li>{`${plural(preview.insurance_answers, 'insurance answer', 'insurance answers')} will be kept${preview.plans_added ? `, with ${plural(preview.plans_added, 'new plan', 'new plans')}` : ''}.`}</li>}
               {preview.no_town.length > 0 && <li>{`${plural(preview.no_town.length, 'office has', 'offices have')} no town and will be added without one.`}</li>}

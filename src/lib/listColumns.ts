@@ -182,7 +182,7 @@ alias('insuranceList', 'insurance', 'insurances', 'insurance accepted', 'insuran
   'health plans', 'health plans accepted', 'contracted plans', 'ins taken')
 
 const STATE_CODES = new Set(('AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV ' +
-  'NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY').split(' '))
+  'NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY PR VI AE').split(' '))
 export const STATE_NAMES: Record<string, string> = {
   AL: 'Alabama', AK: 'Alaska', AZ: 'Arizona', AR: 'Arkansas', CA: 'California', CO: 'Colorado', CT: 'Connecticut',
   DE: 'Delaware', DC: 'District of Columbia', FL: 'Florida', GA: 'Georgia', HI: 'Hawaii', ID: 'Idaho',
@@ -192,8 +192,10 @@ export const STATE_NAMES: Record<string, string> = {
   NY: 'New York', NC: 'North Carolina', ND: 'North Dakota', OH: 'Ohio', OK: 'Oklahoma', OR: 'Oregon',
   PA: 'Pennsylvania', RI: 'Rhode Island', SC: 'South Carolina', SD: 'South Dakota', TN: 'Tennessee', TX: 'Texas',
   UT: 'Utah', VT: 'Vermont', VA: 'Virginia', WA: 'Washington', WV: 'West Virginia', WI: 'Wisconsin', WY: 'Wyoming',
+  PR: 'Puerto Rico',
 }
-const STATE_BY_NAME = new Map(Object.entries(STATE_NAMES).map(([c, n]) => [n.toLowerCase(), c]))
+const STATE_BY_NAME = new Map([...Object.entries(STATE_NAMES).map(([c, n]): [string, string] => [n.toLowerCase(), c]),
+  ['virgin islands', 'VI'], ['us virgin islands', 'VI']])
 
 /** "RI", "ri", "R.I.", "Rhode Island" -> "RI"; anything else "". */
 export function stateCode(text: string): string {
@@ -811,8 +813,7 @@ export function splitPlace(cell: string): Place | null {
       parts[parts.length - 1] = code[1]
     } else {
       const lower = last.toLowerCase()
-      for (const [st, name] of Object.entries(STATE_NAMES)) {
-        const n = name.toLowerCase()
+      for (const [n, st] of STATE_BY_NAME) {
         if (lower.endsWith(` ${n}`) && lower.length > n.length + 1) {
           out.state = st
           parts[parts.length - 1] = last.slice(0, last.length - n.length).trim()
@@ -869,11 +870,12 @@ export function phoneNumbers(cell: string): Phone[] {
 /** The ZIP codes that begin with 0, by state: their first three digits, from and to. */
 const ZERO_ZIPS: Record<string, [number, number][]> = {
   CT: [[60, 69]], MA: [[10, 27], [55, 55]], ME: [[39, 49]], NH: [[30, 38]], NJ: [[70, 89]], NY: [[5, 5]],
-  PR: [[6, 7], [9, 9]], RI: [[28, 29]], VI: [[8, 8]], VT: [[50, 54], [56, 59]],
+  PR: [[6, 7], [9, 9]], AE: [[90, 98]], RI: [[28, 29]], VI: [[8, 8]], VT: [[50, 54], [56, 59]],
 }
 
-/** Whether a ZIP that begins with 0 is one of the state's. */
+/** Whether a ZIP that begins with 0 is one of the state's. Fishers Island, NY has one among Connecticut's. */
 export function isZipOf(zip: string, state: string): boolean {
+  if (state === 'NY' && zip.startsWith('06390')) return true
   const start = Number(zip.slice(0, 3))
   return /^0\d{4}/.test(zip) && Object.hasOwn(ZERO_ZIPS, state) && ZERO_ZIPS[state].some(([from, to]) => start >= from && start <= to)
 }

@@ -211,6 +211,15 @@ describe('A ZIP code that lost its first zero', () => {
     expect(answered.shortZips).toHaveLength(2)
   })
 
+  it('knows the ZIP codes of Fishers Island, Puerto Rico, the Virgin Islands and military mail', () => {
+    const got = load([['Name', 'Town', 'State', 'ZIP'], ['A', 'Fishers Island', 'NY', '6390'], ['B', 'San Juan', 'Puerto Rico', '969'],
+      ['C', 'Christiansted', 'U.S. Virgin Islands', '820'], ['D', 'APO', 'AE', '9012'], ['E', 'Yonkers', 'NY', '6391']])
+    expect(got.zips).toEqual(['06390', '00969', '00820', '09012', ''])
+    expect(got.shortZips.map((z) => z.text)).toEqual(['6391'])
+    expect(splitTownState('San Juan, PR 00901')).toEqual({ town: 'San Juan', state: 'PR', postal: '00901' })
+    expect(splitTownState('St. Thomas, Virgin Islands 00802')).toEqual({ town: 'St. Thomas', state: 'VI', postal: '00802' })
+  })
+
   it('goes by the state given for the rows that have none', () => {
     const rows = [['Name', 'Town', 'ZIP'], ['A', 'Warwick', '2886']]
     expect(load(rows).shortZips[0]).toMatchObject({ text: '2886', state: '' })
