@@ -40,7 +40,7 @@ describe('ShellFixture', () => {
   it('mounts the real shell, filter bar and updates queue against fixture data', async () => {
     renderShell()
 
-    /* jsdom carries no matchMedia, and useMediaQuery answers false without one
+    /* The tests have no matchMedia, and useMediaQuery answers false without one
        (src/lib/useMediaQuery.ts), so every breakpoint reads narrow: this is the
        phone chrome, whose single Main landmark is the bottom destination bar.
        Its labels are the short ones -- "Search", not "Search & Browse". */
@@ -118,7 +118,7 @@ describe('ShellFixture', () => {
     }, { timeout: 20000 })
     fireEvent.keyDown(dialog, { key: 'Enter' })
 
-    // jsdom carries no matchMedia (see the first test), so every breakpoint
+    // The tests have no matchMedia (see the first test), so every breakpoint
     // reads narrow and the record lands in the non-modal Drawer rather than
     // docked beside the results.
     expect(await screen.findByRole('dialog', { name: 'Kestrow Regional Breast Health' }, { timeout: 20000 })).toBeInTheDocument()

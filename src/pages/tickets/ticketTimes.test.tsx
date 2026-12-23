@@ -93,7 +93,7 @@ beforeAll(() => {
 afterAll(() => vi.useRealTimers())
 
 beforeEach(() => {
-  // The list with the ticket beside it (jsdom has no matchMedia).
+  // The list with the ticket beside it (the tests have no matchMedia).
   window.matchMedia = ((query: string) => {
     const min = /min-width:\s*(\d+)px/.exec(query)
     return {

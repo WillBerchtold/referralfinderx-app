@@ -316,7 +316,7 @@ describe('InsurancePlansTab: the insurer request carries its technical details',
     fireEvent.click(screen.getByRole('button', { name: 'Ask to add it' }))
     fireEvent.click(screen.getByRole('button', { name: 'Technical details sent with this request' }))
     const shownWindow = `${window.innerWidth} × ${window.innerHeight}`
-    expect(screen.getByText(shownWindow)).toBeInTheDocument()
+    expect(screen.getByText('Window').nextElementSibling?.textContent).toBe(shownWindow)
     fireEvent.change(screen.getByLabelText('Insurer name'), { target: { value: 'Made Up Mutual' } })
     fireEvent.click(screen.getByRole('button', { name: 'Send request' }))
     await waitFor(() => expect(mocks.requestAddition).toHaveBeenCalledTimes(1))

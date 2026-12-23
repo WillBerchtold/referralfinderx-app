@@ -21,7 +21,7 @@ function load(): Settings {
 
 /**
  * Whether the OS asks for light, kept current as it changes. False where
- * matchMedia is missing (jsdom), which resolves `system` to dark -- the
+ * matchMedia is missing (the tests), which resolves `system` to dark -- the
  * shipped default, and what the boot script does in the same case.
  */
 function usePrefersLight(): boolean {

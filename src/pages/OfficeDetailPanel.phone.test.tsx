@@ -69,7 +69,7 @@ vi.mock('../auth/AuthProvider', () => ({
   hasRole: (_p: unknown, min: string) => min !== 'steward',
 }))
 
-/** jsdom has no matchMedia: answer the phone query true, every other false. */
+/** The tests have no matchMedia: answer the phone query true, every other false. */
 function asPhone(on: boolean) {
   Object.defineProperty(window, 'matchMedia', {
     configurable: true,
@@ -98,7 +98,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   cleanup()
-  // @ts-expect-error -- back to no matchMedia, as jsdom has it
+  // @ts-expect-error -- back to no matchMedia, as the tests start
   delete window.matchMedia
 })
 

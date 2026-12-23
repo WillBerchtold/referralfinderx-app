@@ -115,7 +115,7 @@ function renderPage(profile: CurrentUser = basic, at = '/tickets', notifications
   return { open }
 }
 
-/** A viewport the page can measure (jsdom has no matchMedia): the ticket
+/** A viewport the page can measure (the tests have no matchMedia): the ticket
  *  beside the list from 1024px, on its own below. */
 function stubViewport(width: number) {
   window.matchMedia = ((query: string) => {
@@ -494,7 +494,7 @@ describe('Tickets page: layout and type', () => {
       const options = screen.getAllByRole('option').map((o) => o.textContent)
       expect(options).toEqual(expect.arrayContaining(['For me', 'Raised by me', 'Referrals (2 new)']))
     } finally {
-      // @ts-expect-error jsdom has no matchMedia; put it back as it was
+      // @ts-expect-error the tests have no matchMedia; put it back as it was
       delete window.matchMedia
     }
   })
