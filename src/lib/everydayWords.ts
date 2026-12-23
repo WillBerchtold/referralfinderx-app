@@ -193,8 +193,9 @@ const INSURERS: readonly [insurer: string, words: string, plans: RegExp][] = [
   ['TRICARE', 'tricare', /\btricare\b/],
   // Its own kind of plan: never read as plain Medicare.
   ['Medicare Advantage', 'medicare advantage', /\bmedicare advantage\b/],
-  // A state's own name for its Medicaid. "Medi-Cal" keeps its dash or space: "medical" is another word.
-  ['Medicaid', 'medical assistance, Medi-Cal, MassHealth, BadgerCare Plus, BadgerCare', /\bmedicaid\b/],
+  // A list names the plan after its state ("Wisconsin Medicaid"), and a person says "medicaid" or the state's own name
+  // for it. "Medi-Cal" keeps its dash or space: "medical" is another word.
+  ['Medicaid', 'medicaid, medical assistance, Medi-Cal, MassHealth, BadgerCare Plus, BadgerCare', /\bmedicaid\b/],
 ]
 
 /** The words of a row, "wart(s)" as "wart" and "warts". A "kidney doctor" is a "kidney specialist" too. */
