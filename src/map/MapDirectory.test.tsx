@@ -530,6 +530,15 @@ describe('past the cap, and offices with no point', () => {
     expect(title).toHaveTextContent('Not on the map')
     expect(title.querySelector('.mx-letter')).toBeNull()
   })
+
+  it('says nothing of the map while the places on it are still loading', async () => {
+    const loading = { ...model, pins: { ...model.pins, status: 'loading' as const, points: points.slice(0, 2), unplaced: 1 } }
+    render(<MemoryRouter><MapDirectory {...loading} /></MemoryRouter>)
+    await screen.findByText('Origin')
+    fireEvent.click(document.querySelector('[data-row] button')!)
+    expect(document.querySelector('.mx-card')).not.toBeNull()
+    expect(document.body.textContent).not.toMatch(/not on the map/i)
+  })
 })
 
 describe('with a plan picked', () => {

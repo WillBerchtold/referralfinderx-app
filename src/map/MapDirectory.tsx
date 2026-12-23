@@ -366,8 +366,9 @@ export default function MapDirectory(props: Props) {
   const projected = rows.flatMap(r => r.point ? [r.point] : [])
   // Past the cap a row can miss its pin only because the pins are a
   // different thousand: the capped line says what the page holds instead.
-  const mapped = !capped && pins.status !== 'nomap' && pins.status !== 'error'
-  const unplaced = ready && mapped ? rows.length - projected.length : 0
+  // While the pins load, no row's place is known yet.
+  const mapped = ready && !capped && pins.status !== 'nomap' && pins.status !== 'error'
+  const unplaced = mapped ? rows.length - projected.length : 0
   // Another place around the same offices is a new view of the map.
   const visiblePins = { ...pins, key: near ? near.id + ' ' + lastKey : lastKey, points: projected }
   const known = plans.length ? rows.filter(r => confirmed(r.office, plans)).length : 0
