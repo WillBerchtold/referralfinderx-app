@@ -270,4 +270,42 @@ describe('Every office with a plan picked', () => {
     expect(names().slice(0, 2)).toEqual(['Office 001', 'Office 002'])
     expect(headings()).toEqual([])
   })
+
+  const next = () => fireEvent.click([...document.querySelectorAll('button')].find((b) => /next/i.test(b.getAttribute('aria-label') ?? b.textContent ?? ''))!)
+  /** `n` offices, every second one confirmed. */
+  const half = (n: number): Office[] => Array.from({ length: n }, (_, i) => ({
+    ...offices[0], id: i + 1, provider_name: `Office ${String(i + 1).padStart(4, '0')}`, insurance: { 'Ashcombe Health': i % 2 ? 'accepted' : 'unknown' },
+  }))
+  const first = () => /^Office \d{4}/.exec(read('h3').find((t) => t.startsWith('Office')) ?? '')?.[0]
+
+  it('counts a heading over the whole list, the same on every page', async () => {
+    listOffices.mockImplementation(serve(half(300)) as never)
+    renderAt('/?specialty=Cardiology&insurances=3')
+    const sections = () => read('[data-age-tier]')
+    const confirmed = 'Section 1 of 2Confirmed for Ashcombe Health · 150 offices', rest = 'Section 2 of 2Not confirmed for Ashcombe Health · 150 offices'
+    await waitFor(() => expect(sections()).toEqual([confirmed]))
+    next()
+    await waitFor(() => expect(sections()).toEqual([confirmed, rest]))
+    next()
+    await waitFor(() => expect(sections()).toEqual([rest]))
+  })
+
+  it('says that a list past 1,000 is not in that order, and keeps the page there until the next offices arrive', async () => {
+    const all = half(1200)
+    let arrive = () => {}
+    listOffices.mockImplementation(((f: { limit?: number; offset?: number }) => (f.offset
+      ? new Promise((resolve) => { arrive = () => void serve(all)(f).then(resolve) }) : serve(all)(f))) as never)
+    renderAt('/?specialty=Cardiology&insurances=3')
+    await waitFor(() => expect(first()).toBe('Office 0001'))
+    expect(document.body.textContent).toContain('More than 1,000 offices match, so the confirmed ones are not listed first. Add a town to see them first.')
+    for (let page = 2; page <= 10; page++) {
+      next()
+      await waitFor(() => expect(first()).toBe(`Office ${String((page - 1) * 100 + 1).padStart(4, '0')}`), { timeout: 5000 })
+    }
+    next()
+    await waitFor(() => expect(listOffices.mock.calls.at(-1)?.[0]).toMatchObject({ offset: 1000 }))
+    expect(first()).toBe('Office 0901')
+    arrive()
+    await waitFor(() => expect(first()).toBe('Office 1001'))
+  }, 30_000)
 })

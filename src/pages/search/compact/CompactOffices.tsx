@@ -6,7 +6,7 @@ import type { Office } from '../../../lib/types'
 import { useToast } from '../../../ui/Toast'
 import type { OfficeSelection } from '../EveryOfficeList'
 import SectionHeader from '../SectionHeader'
-import { agesRepeatSection, sectionRuns, type AgeSection } from '../sections'
+import { agesRepeatSection, sectionRuns, type AgeSection, type SectionPlace } from '../sections'
 import OfficeCard from './OfficeCard'
 import OfficeDetails from './OfficeDetails'
 import OfficeRow from './OfficeRow'
@@ -28,6 +28,8 @@ export interface CompactOfficesProps {
   /** Search's selection store: the docked record's office gets `selected`. */
   selection: OfficeSelection
   sectionOf?: (o: Office) => AgeSection | null
+  /** The whole list's sections, where these offices are one page of it: a heading then says its place and count there. */
+  sections?: ReadonlyMap<string, SectionPlace>
   recordLoaders?: RecordLoaders
 }
 
@@ -78,7 +80,7 @@ const Face = memo(function Face({
 const officeIds = (list: Office[]) => list.map((o) => o.id)
 
 export default function CompactOffices({
-  offices: page, layout, selectedColumns, activeInsurances, searched, selection, sectionOf,
+  offices: page, layout, selectedColumns, activeInsurances, searched, selection, sectionOf, sections,
   recordLoaders = defaultRecordLoaders,
 }: CompactOfficesProps) {
   const baseId = useId()
@@ -172,14 +174,16 @@ export default function CompactOffices({
               )
             }
             const id = `${baseId}-s${r}`
+            const whole = sections?.get(run.section.key)
             return (
               <section key={`${run.section.key}-${r}`} aria-labelledby={id} className="grid gap-3.5">
                 <SectionHeader
                   section={run.section}
-                  count={run.rows.length}
+                  count={whole?.count ?? run.rows.length}
                   noun={['office', 'offices']}
-                  index={r + 1}
-                  total={runs.length}
+                  index={whole?.index ?? r + 1}
+                  total={whole ? sections!.size : runs.length}
+                  first={r === 0}
                   id={id}
                 />
                 {list(run.rows, starts[r])}

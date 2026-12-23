@@ -34,7 +34,7 @@ import RecentMenu from './search/RecentMenu'
 import AgePicker from './search/AgePicker'
 import Glyph from './search/glyphs'
 import { BAND_RANGE, parsePatientAge, type AgeQuery, type AgeUnit } from './search/age'
-import { ageSectionOf, confirmedFirst, planSectionOf } from './search/sections'
+import { ageSectionOf, confirmedFirst, planSectionOf, sectionPlaces } from './search/sections'
 import { exportCsv, listExportRows, treeExportRows, type ExportRow } from './search/exportRows'
 import { BOTH_AGES_NOTE } from './search/summary'
 import { useToast } from '../ui/Toast'
@@ -1237,13 +1237,18 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
 
   /* The offices this page shows. The search that brought them says which plans they were matched on, not the picks of
      this moment. A list the server cut short keeps the server's order: "confirmed first" would not be true of it. */
-  const results = useMemo(() => {
-    if (mapOn || !answeredFor || (answeredFor.limit ?? 0) <= PAGE_SIZE) return allResults
-    const ordered = serverTotal <= allResults.length ? confirmedFirst(allResults, answeredFor.insurances ?? []) : allResults
-    const from = offset - (answeredFor.offset ?? 0)
-    return ordered.slice(from >= 0 && from < ordered.length ? from : 0).slice(0, PAGE_SIZE)
-  }, [mapOn, answeredFor, allResults, serverTotal, offset])
-  const plansFirst = results !== allResults && serverTotal <= allResults.length ? answeredFor?.insurances : undefined
+  const cutHere = !mapOn && answeredFor !== null && (answeredFor.limit ?? 0) > PAGE_SIZE
+  const partOnly = cutHere && serverTotal > allResults.length
+  const ordered = useMemo(() => cutHere && !partOnly
+    ? confirmedFirst(allResults, answeredFor?.insurances ?? [], (answeredFor?.age_from_months ?? 0) >= BAND_RANGE.adult.from) : allResults,
+  [cutHere, partOnly, answeredFor, allResults])
+  // Past the offices at hand, the page that was there stays until the next ones arrive.
+  const [lastFrom, setLastFrom] = useState(0)
+  const pageFrom = offset - (answeredFor?.offset ?? 0), atHand = pageFrom >= 0 && pageFrom < ordered.length
+  if (cutHere && atHand && pageFrom !== lastFrom) setLastFrom(pageFrom)
+  const from = atHand ? pageFrom : lastFrom
+  const results = useMemo(() => (cutHere ? ordered.slice(from, from + PAGE_SIZE) : ordered), [cutHere, ordered, from])
+  const plansFirst = cutHere && !partOnly ? answeredFor?.insurances : undefined
 
   // What the map page lists (map/useListing.ts), for everything on this page that speaks of it.
   const mapPending = loading || (hasActiveCriteria && !error && answeredFor !== filters) || (near && placeCenter === undefined)
@@ -1526,6 +1531,9 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
       : undefined),
     [ageQuery, plansFirst],
   )
+
+  // A heading counts its offices in the whole list, not on this page.
+  const sections = useMemo(() => (plansFirst?.length && sectionOf ? sectionPlaces(ordered, sectionOf) : undefined), [plansFirst, sectionOf, ordered])
 
   // The open record, whichever list holds it; the palette can open one the
   // current search never returned.
@@ -2338,6 +2346,11 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
             {/* The layer block: above the office cards on
                 page 1; one muted line on later pages. */}
             <LayerResults results={layerRows} searched={searchedSpecialty} firstPage={offset === 0} />
+            {partOnly && Boolean(answeredFor?.insurances?.length) && (
+              <p className="px-1 text-[length:var(--fs-14)] text-[var(--muted)]">
+                More than {MAP_PAGE_SIZE.toLocaleString()} offices match, so the confirmed ones are not listed first. {locations.length ? 'Narrow the search' : 'Add a town'} to see them first.
+              </p>
+            )}
             {/* An office opens in place; its name is
                 a link the page's capture docks as its record. */}
             {rowCount > 0 && (
@@ -2350,6 +2363,7 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
                   searched={searchedSpecialty}
                   selection={selection}
                   sectionOf={sectionOf}
+                  sections={sections}
                 />
               </SuggestOfficeContext.Provider>
             )}
