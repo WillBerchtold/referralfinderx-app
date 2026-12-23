@@ -23,6 +23,7 @@ describe('what the words in the name box say besides a name', () => {
 
   it('says every word it does not use, a distance and a missing specialty or plan too', () => {
     expect(words('riverbend cardiology')).toBe('[Show Cardiology offices] Not used: riverbend.')
+    expect(words('riverbend cardiology tomorrow')).toBe('[Show Cardiology offices] Not used: riverbend, tomorrow.')
     expect(words('cardiology within 5 miles of milwaukee')).toBe('[Show Cardiology offices in Milwaukee] Not used: 5 miles.')
     expect(offer('cardiology within 5 miles of milwaukee')?.enter?.within).toBeNull()
     expect(words('cardiology near milwaukee')).toBe('[Show Cardiology offices in Milwaukee]')

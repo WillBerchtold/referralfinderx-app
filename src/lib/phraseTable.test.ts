@@ -49,7 +49,7 @@ const lists: Record<string, PhraseVocabulary> = {
   'heart surgery and children’s dentistry of their own': { ...clinic, specialties: ['Cardiac Surgery', 'Cardiology', 'Dentistry', 'Pediatric Dentistry'] },
 }
 
-/** What a request sets, then what the box says about it. */
+/** What a request sets, then what the box says about it (the box puts commas between the words it did not use). */
 function reads(typed: string, vocabulary: PhraseVocabulary): string {
   const r = readPhrase(typed, vocabulary)
   const place = r.location && (vocabulary.placeLabel?.(r.location) ?? vocabulary.places.find(p => p.id === r.location)?.label)

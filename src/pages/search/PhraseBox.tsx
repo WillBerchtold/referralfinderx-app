@@ -244,7 +244,7 @@ const PhraseBox = forwardRef<HTMLInputElement, Props>(function PhraseBox({ vocab
   const left = unfinished.length ? readPhrase(plain(text).split(' ').filter(w => !unfinished.includes(w)).join(' '), vocabulary).rest : unused
   const still = namesAny(reading) && !reading.location ? writePlace(current, vocabulary, moved ? 'the point you set' : undefined) : ''
   const every = said.some(m => m.of === 'specialty' && !m.here.length) && namesAny(reading) && !reading.specialty
-  const notUsed = left.length > 0 && `Not used: ${left.join(' ')}.`
+  const notUsed = left.length > 0 && `Not used: ${left.join(', ')}.`
   const say = (note ? [notUsed, note] : [...said.map(sayMeaning), every && 'Every specialty is shown.', still && `Still ${still}.`, notUsed && notUsed + ' Filters has more choices.']).filter(Boolean).join(' ')
 
   const option = (i: number) => `${list}-${i}`

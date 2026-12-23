@@ -2,7 +2,7 @@
   "signing-in": {
     "id": "signing-in",
     "standfirst": [
-      "The guided tour's Getting around chapter shows your account menu, where you sign out. This page starts where it stops: signing in with a password, the codes, and the automatic sign-out."
+      "The guided tour's Getting around chapter shows your account menu, where you sign out. This page starts where it stops: signing in, and the automatic sign-out."
     ],
     "blocks": [
       {
@@ -23,6 +23,7 @@
       },
       {
         "type": "steps",
+        "signIn": "password",
         "items": [
           [
             "If your sign-in screen has a password box, type the ",
@@ -49,6 +50,7 @@
       },
       {
         "type": "list",
+        "signIn": "password",
         "items": [
           [
             "With a temporary password or a setup link, you start on ",
@@ -85,6 +87,7 @@
       },
       {
         "type": "p",
+        "signIn": "password",
         "text": [
           "Forgot your password? On the sign-in form, press ",
           {
@@ -101,6 +104,7 @@
       },
       {
         "type": "terms",
+        "signIn": "password",
         "caption": "When sign-in goes wrong",
         "items": [
           {
@@ -155,6 +159,7 @@
       },
       {
         "type": "note",
+        "signIn": "password",
         "text": [
           "No email on your account, or lost the phone with your codes? A Master at your clinic can reset your password or your two-step sign-in."
         ]
@@ -2417,8 +2422,16 @@
       },
       {
         "type": "note",
+        "signIn": "password",
         "text": [
           "Messages on the sign-in screens, such as a wrong code or too many tries, are on the page about signing in."
+        ]
+      },
+      {
+        "type": "note",
+        "signIn": "organization",
+        "text": [
+          "Messages on the sign-in screens are on the page about signing in."
         ]
       },
       {
