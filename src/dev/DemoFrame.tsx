@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import './demo.css'
 import { BASE, EMBED, sitePath } from '../lib/site'
+import { APP_NAME } from '../lib/appName'
 import { useSettings } from '../lib/SettingsProvider'
 import { leavingFrame, useBackToSearch } from '../lib/backToSearch'
 import { SOURCE_URL } from '../map/MapDirectory'
@@ -74,7 +75,11 @@ export function DemoStrip() {
         {pathname !== '/' && <Link to="/" onClick={back}>Back to the map</Link>}
       </span>
       {open && <div className="demo-about" id="demo-about" role="dialog" aria-label="About this map">
+        <p>{APP_NAME} is a free, open-source referral directory for clinics. It holds offices, never patients. Made by Will Berchtold, who works in community health.</p>
+        {/* Under a path of a larger site, that site's home says the rest. */}
+        {BASE && <a href="/" target="_top">What {APP_NAME} does <Icon name="right" size={14} /></a>}
         <p>Every office, phone and fax number here is invented. The streets and places are real, from OpenStreetMap.</p>
+        <p>A clinic’s own copy also has a search page with a filter bar: <Link className="demo-inline" to="/#view=list" target={EMBED ? '_top' : undefined} onClick={() => setOpen(false)}>see it here</Link>.</p>
         <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer">The code on GitHub <Icon name="right" size={14} /></a>
         <Link to="/tickets">Explore the full app <Icon name="right" size={14} /></Link>
         <p className="small">Changes you make there stay in this browser tab.</p>

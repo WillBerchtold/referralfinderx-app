@@ -279,7 +279,7 @@ describe('the fax header line', () => {
     cleanup()
     renderAt('/?specialty=Cardiology&locations=Twin Lakes')
     await waitFor(() => expect(said.current?.count).toEqual({ n: 2, noun: 'offices' }))
-    expect(said.current?.words).toBe('Cardiology in Twin Lakes, taking new patients')
+    expect(said.current?.words).toBe('Cardiology in Twin Lakes, taking new patients or not recorded')
     expect(said.current?.busy).toBe(false)
   })
 

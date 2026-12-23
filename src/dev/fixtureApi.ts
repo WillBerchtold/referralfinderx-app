@@ -14,7 +14,7 @@ import type { AdditionRequest, AdditionRequestResult, StandardNameMatch } from '
 import type {
   AgeMatch, AgeRangeOut, AgesWorklistItem, AppNotification, ChangeRequest, CurrentUser, CustomColumn,
   FilterCountRow, FilterCounts, FilterCountsQuery, GroupStatus, HistoryEvent, HistoryFilters, HistoryPage, InsuranceStatus, LogRow, LogsPage,
-  NoMap, Office, OfficeAgesPatch, OfficeFilters, OfficeGroup, OfficeGroupPage, OfficeHistory, OfficePoint, OfficePointsPage,
+  NoMap, Office, OfficeAgesPatch, OfficeFilters, OfficeGroup, OfficeGroupPage, OfficeHistory, OfficePlace, OfficePoint, OfficePointsPage,
   OfficePage, OfficeSearchField, OfficeSortKey, PersonalNote, PersonalNoteWithOffice,
   PhiReviewPage, QualityWorklists, Role, SavedFilter, SavedFilterPayload, SimilarOffice, Snapshot, TeamCeiling,
   VocabularyLookAlike, VocabularyMatch, VocabularyRef,
@@ -34,6 +34,7 @@ import {
   brindlecoveCardiologyMenomoneeFalls,
   wexmoorPhysicalTherapyCenter,
 } from './fixtureData'
+import { approveInFixture } from './fixtureApprove'
 
 /**
  * The directory tree's four hand-drawn
@@ -1569,6 +1570,63 @@ function tourOwnRequests(): ChangeRequest[] {
 export const areaRows = fixtureAreaRows()
 let nextAreaId = areaRows.reduce((n, a) => Math.max(n, a.area_id), 0) + 1
 
+/** Writes an ages payload onto a sample office (`set_age_ranges`). */
+function setAges(office: Office, body: OfficeAgesPatch): void {
+  // The fixture holds no tag ids: program rows it already has are kept as
+  // they are, and the whole-office set is replaced from the payload.
+  const programs = (office.age_ranges ?? []).filter((r) => r.program)
+  const beforeOfficeWide = (office.age_ranges ?? []).filter((r) => !r.program)
+  // The server's editor save path (`check_age_payload`) joins
+  // touching and overlapping ranges in one set before it stores them.
+  const own: AgeRangeOut[] = joinRanges(
+    body.age_ranges
+      .filter((r) => r.tag_id === null)
+      .map((r) => ({ minAgeMonths: r.min_age_months, underAgeMonths: r.under_age_months, tagId: null })),
+  ).map(([m, u]) => ({
+    min_age_months: m, under_age_months: u, program: null,
+    tag_id: null, tag_type: null, origin: '', text: formatAgeRange(m, u),
+  }))
+  // Stamped when the whole-office set actually changed, or on an explicit
+  // "Clear all ages" even if it was already empty -- the same two
+  // conditions the API's `set_age_ranges` stamps on (`office_wide_changed`).
+  if (body.age_ranges_cleared === true || !sameOfficeWide(beforeOfficeWide, own)) officeWideStamped.add(office.id)
+  office.age_ranges = [...own, ...(body.age_ranges_cleared ? [] : programs)].sort((a, b) => a.min_age_months - b.min_age_months)
+  office.ages_text = agesText(office.age_ranges, office.pedi, officeWideStamped.has(office.id))
+  // A person entered these: no note on where they came from.
+  office.ages_note = null
+  office.ages_confirmed_by = null
+}
+
+/** Puts a request in the queue, waiting. */
+async function sendRequest(body: Omit<Parameters<typeof api.submitChangeRequest>[0], 'change_type'> & { change_type: string }): Promise<ChangeRequest> {
+  await delay()
+  const named = (body.office_ids ?? (body.office_id !== undefined ? [body.office_id] : []))
+    .map((oid) => offices.find((o) => o.id === oid))
+    .filter((o): o is Office => Boolean(o))
+    .map(ref)
+  const row: ChangeRequest = {
+    id: `cr-fixture-${nextChangeRequestId++}`,
+    office_ids: body.office_ids ?? [],
+    affected: [],
+    offices: named,
+    new_values: [],
+    change_type: body.change_type,
+    office_id: body.office_id ?? null,
+    payload: body.payload,
+    changes_summary: body.changes_summary ?? '',
+    status: 'Pending',
+    submitted_by: fixtureProfile.display_name,
+    processed_by: null,
+    processed_at: null,
+    rejection_reason: '',
+    created_at: new Date().toISOString(),
+    // The fixture computes no preview; the real server counts the keys.
+    changed_count: null,
+  }
+  changeRequests.unshift(row)
+  return { ...row }
+}
+
 export const fixtureApi: Partial<typeof api> = {
   // A password change in the fixture (Settings › Account › Password on
   // /ui-shell, SetPassword on /ui-signin) tells this stand-in, never the real API host. `?told=fail` answers as
@@ -1845,7 +1903,7 @@ export const fixtureApi: Partial<typeof api> = {
     const office = offices.find((o) => o.id === id)
     if (!office) throw new Error(`Office #${id} not found in the fixture`)
     // The record read alone carries the street (`OfficeRecordOut`).
-    const row = { ...office, address_line: fixtureStreetOf(office.id) }
+    const row = { ...office, address_line: office.address_line ?? fixtureStreetOf(office.id) }
     return release1Off() ? stripHeldKeys(row) : row
   },
 
@@ -1914,89 +1972,53 @@ export const fixtureApi: Partial<typeof api> = {
     return rows.map((r) => withSenderLine(withTourCheck(r))).sort((a, b) => b.created_at.localeCompare(a.created_at))
   },
 
-  approveChangeRequest: async (id: string): Promise<ChangeRequest> => {
+  // The reviewer's corrections (`remap`) are written; a checked value to take is not: the sample has no checks to take from in the demo.
+  approveChangeRequest: async (id: string, remap: Record<string, string> = {}): Promise<ChangeRequest> => {
     await delay()
-    const cr = changeRequests.find((r) => r.id === id)
-    if (!cr) throw new Error(`Change request ${id} not found in the fixture`)
-    cr.status = 'Approved'
-    cr.processed_by = fixtureProfile.display_name
-    cr.processed_at = new Date().toISOString()
-    cr.affected = []
-    cr.new_values = []
-    return { ...cr }
+    const i = changeRequests.findIndex((r) => r.id === id)
+    if (i < 0) throw new Error(`Change request ${id} not found in the fixture`)
+    // Decided already: a second approval changes nothing.
+    if (changeRequests[i].status === 'Pending') changeRequests[i] = approveInFixture(changeRequests[i], remap, setAges)
+    return { ...changeRequests[i] }
   },
 
   rejectChangeRequest: async (id: string, reason = ''): Promise<ChangeRequest> => {
     await delay()
-    const cr = changeRequests.find((r) => r.id === id)
-    if (!cr) throw new Error(`Change request ${id} not found in the fixture`)
-    cr.status = 'Rejected'
-    cr.processed_by = fixtureProfile.display_name
-    cr.processed_at = new Date().toISOString()
-    // A rejected request has no count.
-    cr.changed_count = null
-    cr.rejection_reason = reason.trim()
-    cr.affected = []
-    cr.new_values = []
-    return { ...cr }
+    const i = changeRequests.findIndex((r) => r.id === id)
+    if (i < 0) throw new Error(`Change request ${id} not found in the fixture`)
+    // A new row, so the card on screen redraws. A rejected request has no count.
+    changeRequests[i] = {
+      ...changeRequests[i], status: 'Rejected', processed_by: fixtureProfile.display_name, processed_at: new Date().toISOString(),
+      changed_count: null, rejection_reason: reason.trim(), affected: [], new_values: [],
+    }
+    return { ...changeRequests[i] }
   },
 
-  submitChangeRequest: async (body): Promise<ChangeRequest> => {
+  submitChangeRequest: (body) => sendRequest(body),
+
+  // A closing and a reopening are requests too, worded as `api.ts` sends them.
+  proposeClosure: (officeId, body) =>
+    sendRequest({ change_type: 'close_office', office_id: officeId, payload: { ...body }, changes_summary: `Close office: ${body.reason}` }),
+  proposeReopen: (officeId, reason) =>
+    sendRequest({ change_type: 'reopen_office', office_id: officeId, payload: { reason }, changes_summary: `Reopen office: ${reason}` }),
+
+  // Where the office stands on the map. The sample's places are fixed, so nothing here moves one.
+  officePlace: async (id: number): Promise<OfficePlace> => {
     await delay()
-    const named = (body.office_ids ?? (body.office_id !== undefined ? [body.office_id] : []))
-      .map((oid) => offices.find((o) => o.id === oid))
-      .filter((o): o is Office => Boolean(o))
-      .map(ref)
-    const row: ChangeRequest = {
-      id: `cr-fixture-${nextChangeRequestId++}`,
-      office_ids: body.office_ids ?? [],
-      affected: [],
-      offices: named,
-      new_values: [],
-      change_type: body.change_type,
-      office_id: body.office_id ?? null,
-      payload: body.payload,
-      changes_summary: body.changes_summary ?? '',
-      status: 'Pending',
-      submitted_by: fixtureProfile.display_name,
-      processed_by: null,
-      processed_at: null,
-      rejection_reason: '',
-      created_at: new Date().toISOString(),
-      // The fixture computes no preview; the real server counts the keys.
-      changed_count: null,
+    if (!fixtureMapOn()) throw new ApiError(404, 'Not found')
+    const point = fixturePointOf(id)
+    return {
+      office_id: id, status: point ? 'placed' : 'unplaced', source: point ? 'directory' : '', reason: '', reason_label: '',
+      check_place: false, check_label: '', point: point && { lat: point.lat, lon: point.lon }, suggestion: null, start: null,
+      can_place: false, can_undo: false,
     }
-    changeRequests.unshift(row)
-    return { ...row }
   },
 
   updateOfficeAges: async (id: number, body: OfficeAgesPatch): Promise<Office> => {
     await delay()
     const office = offices.find((o) => o.id === id)
     if (!office) throw new Error(`Office #${id} not found in the fixture`)
-    // The fixture holds no tag ids: program rows it already has are kept as
-    // they are, and the whole-office set is replaced from the payload.
-    const programs = (office.age_ranges ?? []).filter((r) => r.program)
-    const beforeOfficeWide = (office.age_ranges ?? []).filter((r) => !r.program)
-    // The server's editor save path (`check_age_payload`) joins
-    // touching and overlapping ranges in one set before it stores them.
-    const own: AgeRangeOut[] = joinRanges(
-      body.age_ranges
-        .filter((r) => r.tag_id === null)
-        .map((r) => ({ minAgeMonths: r.min_age_months, underAgeMonths: r.under_age_months, tagId: null })),
-    ).map(([m, u]) => ({
-      min_age_months: m, under_age_months: u, program: null,
-      tag_id: null, tag_type: null, origin: '', text: formatAgeRange(m, u),
-    }))
-    // Stamped when the whole-office set actually changed, or on an explicit
-    // "Clear all ages" even if it was already empty -- the same two
-    // conditions the API's `set_age_ranges` stamps on (`office_wide_changed`).
-    if (body.age_ranges_cleared === true || !sameOfficeWide(beforeOfficeWide, own)) officeWideStamped.add(office.id)
-    office.age_ranges = [...own, ...(body.age_ranges_cleared ? [] : programs)].sort((a, b) => a.min_age_months - b.min_age_months)
-    office.ages_text = agesText(office.age_ranges, office.pedi, officeWideStamped.has(office.id))
-    // A person entered these: no note on where they came from.
-    office.ages_note = null
-    office.ages_confirmed_by = null
+    setAges(office, body)
     return { ...office }
   },
 

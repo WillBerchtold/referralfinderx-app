@@ -326,7 +326,7 @@ export default function CompactGroups({
     ))
     return layout === 'list' ? (
       <div className="panel cr-a cr-res">
-        <div className="cr-tbl">
+        <div className="cr-tbl" data-plans={plans?.length ? '' : undefined}>
           <ColumnHeader people />
           {boxes}
         </div>

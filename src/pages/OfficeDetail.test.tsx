@@ -1,15 +1,27 @@
 import { afterEach, describe, it, expect, vi } from 'vitest'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import OfficeDetail from './OfficeDetail'
 
 // The record itself is never reached for a link that isn't an office id, so
 // the panel is stubbed; this is about the page around it.
 vi.mock('./OfficeDetailPanel', () => ({
-  default: ({ officeId, fullPage }: { officeId: number; fullPage?: boolean }) => <p>record {officeId}{fullPage ? ' (full page)' : ''}</p>,
+  default: ({ officeId, fullPage, editOnLoad, onEditingChange }: {
+    officeId: number; fullPage?: boolean; editOnLoad?: number; onEditingChange?: (editing: boolean) => void
+  }) => <>
+    <p>record {officeId}{fullPage ? ' (full page)' : ''}</p>
+    {editOnLoad === officeId && <p>form asked for</p>}
+    <button onClick={() => onEditingChange?.(false)}>closed</button>
+    <button onClick={() => onEditingChange?.(true)}>opened</button>
+  </>,
+}))
+const role = vi.hoisted(() => ({ current: 'staff' }))
+vi.mock('../auth/AuthProvider', async () => ({
+  hasRole: (await vi.importActual<typeof import('../auth/authAccess')>('../auth/authAccess')).hasRole,
+  useAuth: () => ({ profile: { role: role.current } }),
 }))
 
-afterEach(cleanup)
+afterEach(() => { cleanup(); role.current = 'staff' })
 
 const at = (path: string) => render(
   <MemoryRouter initialEntries={[path]}>
@@ -29,6 +41,22 @@ describe('OfficeDetail (the full page)', () => {
     expect(container.firstElementChild).toHaveClass('page')
     expect(screen.getByRole('link', { name: 'Back to search' })).toHaveAttribute('href', '/')
     expect(screen.getByText('record 12 (full page)')).toBeInTheDocument()
+  })
+
+  it('opens Suggest a change when the address asks for it, once', () => {
+    at('/offices/12#change')
+    // The record closes its form as it loads; that is not the person closing it.
+    fireEvent.click(screen.getByText('closed'))
+    expect(screen.getByText('form asked for')).toBeInTheDocument()
+    fireEvent.click(screen.getByText('opened'))
+    fireEvent.click(screen.getByText('closed'))
+    expect(screen.queryByText('form asked for')).toBeNull()
+  })
+
+  it('asks for no form for a person who only reads the directory', () => {
+    role.current = 'lite'
+    at('/offices/12#change')
+    expect(screen.queryByText('form asked for')).toBeNull()
   })
 
   it('tells the record it is the full page (so More actions has no "Open full page")', () => {

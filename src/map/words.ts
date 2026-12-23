@@ -24,6 +24,21 @@ export function unplacedLine(n: number): string {
   return `${n.toLocaleString()} not on the map`
 }
 
+/** The picked plans in a sentence: "Medicaid", "Medicaid or Medicare"; more than two are not named again. An office counts when it takes one of them. */
+function planNames(plans: readonly string[], many: string) {
+  return plans.length > 2 ? many : plans.join(' or ')
+}
+
+/** Beside the count above the list, with a plan picked: "12 offices, 3 confirmed for Medicaid". */
+export function confirmedLine(n: number, of: number, plans: readonly string[]): string {
+  return `${n === 0 ? 'none ' : n < of ? n.toLocaleString() + ' ' : of > 1 ? 'all ' : ''}confirmed for ${planNames(plans, n === 0 ? 'any of these plans' : 'at least one of these plans')}`
+}
+
+/** Above the offices whose answer on the picked plans is not known, after the confirmed ones. */
+export function unconfirmedLine(plans: readonly string[]): string {
+  return `Not confirmed for ${planNames(plans, 'any of these plans')}`
+}
+
 /** In the row of an office with no point yet. */
 export const NOT_ON_MAP = 'Not on the map'
 
@@ -38,6 +53,14 @@ export function cappedLine(shown: number, total: number) {
     ' matches. Add a filter to narrow them; distance rings and the map area work once every match fits.'
 }
 export const CAPPED_RINGS = 'Distance rings work once a filter brings every match onto this page.'
+/** With a distance set: offices left out because nobody can say how far they are. `elsewhere`: the picked town's own are listed. */
+export function awayLine(n: number, elsewhere: boolean) {
+  return `Not listed: ${n.toLocaleString()} ${n === 1 ? 'office' : 'offices'} ${elsewhere ? 'in other towns, ' : ''}not on the map yet.`
+}
+/** A distance is set and only the picked places are searched. */
+export function onlyLine(places: string, miles: number) {
+  return `Only offices in ${places} are listed, not every office within ${miles} mi.`
+}
 /** Where distances start when it is only the middle of the results (no
  *  town filter, no point the person set), and when that middle means little. */
 export const MIDDLE_NOTE = 'Distances are from the middle of these results. Choose a town, or drag the point, to measure from there.'

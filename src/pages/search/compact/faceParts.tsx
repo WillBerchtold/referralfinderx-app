@@ -11,7 +11,7 @@ import { checkReplaces, recordCheckOf, subscribeRecordChecks } from '../../../li
 import { TreeContext } from '../../directory/treeContext'
 import type { OfficeFaceProps } from './OfficeCard'
 import { useFromListPlans } from '../../../lib/fromListPlans'
-import { checkedWords, insuranceFact, sealKindOf, specialtyTitle } from './rowFacts'
+import { checkedWords, insuranceFact, planAnswers, sealKindOf, specialtyTitle } from './rowFacts'
 import { KIND_CLASS, kindOf, useTagKinds } from './tagKinds'
 import { useStamp } from './useStamp'
 import { specialistNotes, useSpecialistNoteLookup } from '../specialistReferred'
@@ -383,6 +383,22 @@ export function InsFact({ office, plans }: { office: CompactOffice; plans: reado
       ) : null}
     </span>
   )
+}
+
+/** A card's answer for each plan the search names, the plan's name with it: a card has no Insurance column to say it. */
+export function PlanFacts({ office, plans = [] }: { office: CompactOffice; plans?: readonly string[] }): JSX.Element | null {
+  const fromList = useFromListPlans()
+  const missing = useFactsMissing(office)
+  // Nothing while the answers are being read; with none on file, no plan is confirmed.
+  const answers = office.insurance ?? (missing ? {} : null)
+  return answers && <>
+    {planAnswers(answers, plans, fromList).map(({ plan, answer, word }) => (
+      <span key={plan} className={`cr-ins cr-${answer === 'accepted' ? 'ok' : answer === 'declined' ? 'no' : 'unk'}`}>
+        <Mark kind={answer === 'accepted' ? 'card' : 'cardq'} />
+        <span className="cr-w">{plan}: {word}</span>
+      </span>
+    ))}
+  </>
 }
 
 export function SpanishFact({ answer, office }: { answer: InsuranceStatus | null; office?: CompactOffice }): JSX.Element {

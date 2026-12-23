@@ -60,15 +60,26 @@ export function MapControls(props: ControlsProps) {
     document.addEventListener('pointerdown', close)
     return () => document.removeEventListener('pointerdown', close)
   }, [menu])
-  const done = (act: () => void) => () => { act(); setMenu(null) }
+  /** Closes the open menu and gives the focus back to its button. */
+  function shut() {
+    holder.current?.querySelector<HTMLElement>('[aria-expanded="true"]')?.focus()
+    setMenu(null)
+  }
+  const done = (act: () => void) => () => { act(); shut() }
   return <div className="mx-controls" ref={holder} onKeyDown={e => {
-    if (e.key === 'Escape' && menu) { e.stopPropagation(); setMenu(null) }
+    if (e.key === 'Escape' && menu) { e.stopPropagation(); shut() }
   }}>
     {props.scope}
     <button className="mx-float mx-from" title={props.note} aria-label={origin ? 'From ' + props.from : 'Set starting point'} aria-expanded={menu === 'origin'}
       onClick={() => setMenu(menu === 'origin' ? null : 'origin')}>
       <Icon name="origin" />{origin ? <><span>From</span>{props.from}</> : 'Set starting point'}<Icon name="down" size={14} />
     </button>
+    {/* Right after its button, so the next Tab enters it. */}
+    {menu === 'origin' && <div className="mx-menu mx-float mx-menu-origin">
+      <p>{props.note ?? 'Distances are straight-line miles.'}{origin && ' Drag the dot or use its arrow keys.'}</p>
+      <button onClick={done(props.onCenter)}>Use map center</button>
+      {props.custom && <button onClick={done(props.onReset)}>Reset starting point</button>}
+    </div>}
     <div className="mx-tools">
       <button className="mx-float mx-icon" aria-label="Map layers" aria-expanded={menu === 'layers'} onClick={() => setMenu(menu === 'layers' ? null : 'layers')}><Icon name="layers" /></button>
       {props.onExpand && <button className="mx-float mx-icon mx-expand" aria-label={props.expanded ? 'Shrink map' : 'Expand map'}
@@ -79,16 +90,10 @@ export function MapControls(props: ControlsProps) {
       </div>
       <button className="mx-float mx-icon mx-fit" aria-label="Fit results" disabled={!props.canFit} onClick={props.onFit}><Icon name="fit" /></button>
     </div>
-    {menu && <div className={'mx-menu mx-float mx-menu-' + menu}>
-      {menu === 'layers' ? <>
-        <button aria-pressed={props.names} onClick={() => props.onNames(!props.names)}>Office names {props.names && <Icon name="check" />}</button>
-        <button aria-pressed={props.rings} onClick={() => props.onRings(!props.rings)}>Distance rings {props.rings && <Icon name="check" />}</button>
-        {!props.capped && <button onClick={done(props.onArea)}>Search this map area</button>}
-      </> : <>
-        <p>{props.note ?? 'Distances are straight-line miles.'}{origin && ' Drag the dot or use its arrow keys.'}</p>
-        <button onClick={done(props.onCenter)}>Use map center</button>
-        {props.custom && <button onClick={done(props.onReset)}>Reset starting point</button>}
-      </>}
+    {menu === 'layers' && <div className="mx-menu mx-float mx-menu-layers">
+      <button aria-pressed={props.names} onClick={() => props.onNames(!props.names)}>Office names {props.names && <Icon name="check" />}</button>
+      <button aria-pressed={props.rings} onClick={() => props.onRings(!props.rings)}>Distance rings {props.rings && <Icon name="check" />}</button>
+      {!props.capped && <button onClick={done(props.onArea)}>Search this map area</button>}
     </div>}
     <Scale map={map} />
   </div>

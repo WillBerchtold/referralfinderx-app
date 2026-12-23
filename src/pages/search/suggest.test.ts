@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { readPhrase, type PhraseVocabulary } from '../../lib/phrase'
+import { NO_PHRASE, readPhrase, type PhraseVocabulary } from '../../lib/phrase'
 import { buildPlaceIndex } from '../../map/placeIndex'
 import { suggest } from './suggest'
 
@@ -15,7 +15,7 @@ describe('suggestions', () => {
   it('offers every place a name fits, the most populous first, each with the whole search', () => {
     const list = run('cardiologist in clev')
     expect(list.map(s => s.label)).toEqual(['Cleveland, OH', 'Cleveland, TN'])
-    expect(list[1].filters).toEqual({ specialty: 'Cardiology', location: 'city:4715400', plan: null, taking: false })
+    expect(list[1].filters).toEqual({ ...NO_PHRASE, specialty: 'Cardiology', location: 'city:4715400' })
   })
 
   it('puts a specialty before a town when no "in" comes first', () => {
@@ -27,5 +27,15 @@ describe('suggestions', () => {
     expect(run('cardiologist who takes north').map(s => s.label)).toEqual(['Northfield Health Plan'])
     const office = { id: 3, name: 'Clevedon Group', detail: 'Cardiology · Columbus, OH', location: 'Columbus, OH' }
     expect(suggest('cleve', readPhrase('cleve', lists), lists, idx, [office]).map(s => s.kind)).toEqual(['place', 'place', 'office'])
+  })
+
+  it('keeps the page\'s place in a specialty or a plan, and looks around a place typed after near', () => {
+    const page = { ...NO_PHRASE, location: 'city:3916000', within: 5 }
+    const from = (text: string) => suggest(text, readPhrase(text, lists), lists, idx, [], undefined, page)
+    expect(from('derm')[0].filters).toEqual({ ...page, specialty: 'Dermatology' })
+    expect(from('medic')[0].filters).toEqual({ ...page, plan: 'Medicare' })
+    expect(from('near clev')[0].filters).toEqual({ ...NO_PHRASE, location: 'city:3916000', within: 10 })
+    expect(from('within 3 miles of clev')[0].filters).toEqual({ ...NO_PHRASE, location: 'city:3916000', within: 3 })
+    expect(from('in clev')[0].filters).toEqual({ ...NO_PHRASE, location: 'city:3916000' })
   })
 })

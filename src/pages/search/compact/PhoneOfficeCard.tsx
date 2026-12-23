@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import DirGlyph from '../../directory/DirGlyph'
 import { SpecialtyLine } from '../../directory/RecordParts'
 import { reducedMotion } from '../../../ui/motion'
-import { AgesChipView, ClosingNoteLine, closingWords, FaceControl, NpFact, SealCell, SpanishWord, SpecialistNoteLine } from './faceParts'
+import { AgesChipView, ClosingNoteLine, closingWords, FaceControl, NpFact, PlanFacts, SealCell, SpanishWord, SpecialistNoteLine } from './faceParts'
 import { useStamp } from './useStamp'
 import type { OfficeFaceProps } from './OfficeCard'
 import { faceSpecialties, specialtyTitle } from './rowFacts'
@@ -15,7 +15,7 @@ import { KIND_CLASS, kindOf, useTagKinds } from './tagKinds'
  * phone design's `.pc`, value for value in compact.css `.cr-pc`): an unboxed row on a hairline,
  * not a boxed card. Its face is one link to the record -- the seal before
  * the name, the specialty before the town, then the facts (new patients,
- * the ages, Spanish) -- so the whole face is the target, 44 and more. Then
+ * the ages, Spanish, the searched plans) -- so the whole face is the target, 44 and more. Then
  * the office's tags as chips, and its two big targets side by side,
  * indented under the name: "Fax · tap to copy" (the number, one press
  * copies it, "Copied" presses onto the box) and "Call". A number not on
@@ -23,7 +23,7 @@ import { KIND_CLASS, kindOf, useTagKinds } from './tagKinds'
  * the seal says when it was checked, and the record holds the rest.
  */
 export default memo(function PhoneOfficeCard(props: OfficeFaceProps): JSX.Element {
-  const { office, onCopy, selected } = props
+  const { office, onCopy, selected, plans } = props
   const headingId = useId()
   const specList = faceSpecialties(office)
   // The specialty line keeps
@@ -73,6 +73,7 @@ export default memo(function PhoneOfficeCard(props: OfficeFaceProps): JSX.Elemen
           <span className="cr-k-np"><span className="sr-only">New patients: </span><NpFact np={office.np} /></span>
           {office.ages ? <span className="cr-k-age"><span className="sr-only">Ages: </span><AgesChipView chip={office.ages} layout="cards" /></span> : null}
           {office.spanish ? <SpanishWord /> : null}
+          <PlanFacts office={office} plans={plans} />
         </span>
       </Link>
       <PhoneTags names={office.tagNames} />

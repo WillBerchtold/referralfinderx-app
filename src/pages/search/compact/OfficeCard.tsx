@@ -6,7 +6,7 @@ import { SpecialtyLine } from '../../directory/RecordParts'
 import { isCardOpenClick } from '../../../lib/cardClick'
 import { peopleWorkHere } from '../../../lib/directory'
 import type { CompactOffice } from '../../../lib/compactResults'
-import { AgesChipView, CheckedCell, ClosingNoteLine, FaceControl, NpFact, NumberCell, SealCell, SpanishWord, SpecialistNoteLine } from './faceParts'
+import { AgesChipView, CheckedCell, ClosingNoteLine, FaceControl, NpFact, NumberCell, PlanFacts, SealCell, SpanishWord, SpecialistNoteLine } from './faceParts'
 import { faceSpecialties, specialtyTitle } from './rowFacts'
 import { specialistNotes, useSpecialistNoteLookup } from '../specialistReferred'
 import { useRevealOnOpen } from './reveal'
@@ -29,7 +29,7 @@ export interface OfficeFaceProps {
   details: ReactNode | null
   /** Every office: this office's record is the one docked beside the list. */
   selected?: boolean
-  /** The plans the search names: the row's Insurance column answers for them. */
+  /** The plans the search names: the row's Insurance column, or a card's facts, answer for them. */
   plans?: readonly string[]
 }
 
@@ -49,7 +49,7 @@ export default memo(function OfficeCard(props: OfficeFaceProps) {
 })
 
 function DeskOfficeCard(props: OfficeFaceProps) {
-  const { office, open, onToggle, onCopy, details, selected } = props
+  const { office, open, onToggle, onCopy, details, selected, plans } = props
   const headingId = `cr-o${office.id}-h`
   const detailsId = `cr-o${office.id}-d`
   const root = useRef<HTMLDivElement>(null)
@@ -120,6 +120,7 @@ function DeskOfficeCard(props: OfficeFaceProps) {
           <span className="cr-k-np"><span className="sr-only">New patients: </span><NpFact np={office.np} /></span>
           {office.ages ? <span className="cr-k-age"><span className="sr-only">Ages: </span><AgesChipView chip={office.ages} layout="cards" /></span> : null}
           {office.spanish ? <SpanishWord /> : null}
+          <PlanFacts office={office} plans={plans} />
         </p>
         <div className="cr-k-foot">
           {/* Last checked: the seal its last check earned and the day. */}

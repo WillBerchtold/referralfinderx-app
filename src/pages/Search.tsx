@@ -2,7 +2,8 @@ import { lazy, startTransition, Suspense, useCallback, useDeferredValue, useEffe
 import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { readInsurancePlans } from '../lib/fromListPlans'
+import { fromListPlans, readInsurancePlans } from '../lib/fromListPlans'
+import { readOfficeFacts } from '../lib/useOfficeFacts'
 import { api, directoryApiLoaders, type LayerMatchPage } from '../lib/api'
 import { usePaletteRegistration } from '../lib/palette'
 import type {
@@ -67,11 +68,14 @@ import { faxWords } from './search/faxWords'
 import { recordNoteLines, referralOf, specialistNoteLookup, SpecialistNotesContext, type SpecialistNoteLookup } from './search/specialistReferred'
 import HowDoI from '../components/HowDoI'
 import { useTutorial } from '../components/tutorialContext'
-import { formatMapHash, useMapHash } from '../map/hashState'
+import { NEAR_MILES, formatMapHash, useMapHash } from '../map/hashState'
 import { mapAllowed, mapDrawable } from '../map/access'
 import { outlineIds } from '../map/outlines'
 import { findPlace, isIndexId, loadPlaceIndex, loadZips, milesBetween, onPlacesLoaded, peekPlaceIndex, placeById, placeLabel, plain as plainWords, type Place } from '../map/placeIndex'
 import type { OfficeHit } from './search/suggest'
+import { usePlaceCenter } from '../map/usePlaceCenter'
+import { useListing, type Near } from '../map/useListing'
+import { taking } from '../map/directory'
 import { pinsFilters, useMapPins } from '../map/useMapPins'
 
 /* The map page and its stylesheet load only for an organization with the map
@@ -104,6 +108,7 @@ const GROUP_PAGE_SIZE = 25
  * match on one page; past the cap the rail says how many it holds.
  */
 const MAP_PAGE_SIZE = 1000
+const NO_OFFICES: Office[] = []
 /** The two ways the results read. "By group" is
  *  the default; both live in the account's existing `ui_prefs.search_group_by`:
  *  "By group" is stored as `organization`, "Every office" as `none`, and an
@@ -920,7 +925,7 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
     () => (tagsOn && tagPicks.length ? picksToWire(tagPicks) : undefined),
     [tagsOn, tagPicks],
   )
-  const filters: OfficeFilters = useMemo(
+  const everyTown: OfficeFilters = useMemo(
     () => ({
       name: debouncedName || undefined,
       // Only sent when there is something to search, so an idle selector never
@@ -928,7 +933,6 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
       search_field: debouncedName ? effectiveField : undefined,
       specialty: specialty[0] || undefined,
       insurances: insurances.length ? insurances : undefined,
-      locations: locations.length ? locations : undefined,
       subspecialties: !tagsOn && subspecialtyFilter.length ? subspecialtyFilter : undefined,
       tags: tagWires,
       // The patient's age as a range in months.
@@ -943,7 +947,25 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
       limit: pageSize,
       offset,
     }),
-    [debouncedName, effectiveField, specialty, insurances, locations, tagsOn, subspecialtyFilter, tagWires, ageFrom, ageUnder, spanish, newPatients, showUnknown, includeClosed, sortKey, sortDir, pageSize, offset],
+    [debouncedName, effectiveField, specialty, insurances, tagsOn, subspecialtyFilter, tagWires, ageFrom, ageUnder, spanish, newPatients, showUnknown, includeClosed, sortKey, sortDir, pageSize, offset],
+  )
+  /*
+   * On the map, with a distance set, the one picked place is where the
+   * distance is measured from, not a filter: an office just over the town's
+   * line counts too. The search then goes out without the place and the page
+   * keeps what lies within the distance. The server sends at most
+   * MAP_PAGE_SIZE offices, so a search it had to cut short (`cut`) cannot
+   * say what is near: the place filters it again, and the page says that
+   * only that place is listed. The same where nothing says where the place
+   * is, and where the offices' points could not be loaded.
+   */
+  const nearId = mapOn && mapHash.within !== null && locations.length === 1 && !locations[0].startsWith('state:') ? locations[0] : ''
+  const placeCenter = usePlaceCenter(nearId)
+  const [onlyPlace, setOnlyPlace] = useState<{ search: OfficeFilters; cut: boolean } | null>(null)
+  const near = nearId !== '' && placeCenter !== null && onlyPlace?.search !== everyTown
+  const filters: OfficeFilters = useMemo(
+    () => (near || !locations.length ? everyTown : { ...everyTown, locations }),
+    [near, locations, everyTown],
   )
 
   // Coordinates also drive the rail when the browser cannot draw a basemap.
@@ -953,6 +975,8 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
     [mapOn, hasActiveCriteria, listViaPerson, filters],
   )
   const mapPins = useMapPins(pinsQuery)
+  if (near && answeredFor === everyTown && serverTotal > allResults.length) setOnlyPlace({ search: everyTown, cut: true })
+  else if (near && (mapPins.status === 'error' || mapPins.status === 'nomap')) setOnlyPlace({ search: everyTown, cut: false })
 
   /**
    * The layer block's query: the same filters
@@ -1207,22 +1231,54 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
 
   const results = allResults
 
+  // What the map page lists (map/useListing.ts), for everything on this page that speaks of it.
+  const mapPending = loading || (hasActiveCriteria && !error && answeredFor !== filters) || (near && placeCenter === undefined)
+  // Every town's offices are shown only around a known center, and never a list the server cut short.
+  const partial = answeredFor === everyTown && (near ? placeCenter === undefined : onlyPlace?.search === everyTown && filters !== everyTown)
+  const mapOffices = mapOn && !partial ? results : NO_OFFICES
+  const mapTotal = partial ? 0 : serverTotal
+  const mapTown = locations.length === 1 && locations[0].startsWith('town:') ? placeName(locations[0]) : ''
+  const nearPlace = useMemo<Near | undefined>(() => near && placeCenter ? {
+    id: nearId,
+    point: placeCenter.point,
+    label: placeCenter.middle ? 'Middle of offices in ' + placeName(nearId) : placeName(nearId) + ' center',
+    town: /^(town|own|city):/.test(nearId) ? { name: placeName(nearId), state: placeRows.find((p) => p.id === nearId)?.state ?? '' } : undefined,
+  } : undefined, [near, nearId, placeCenter, placeName, placeRows])
+  // Intake, page and sort changes preserve identifiers for offices already seen.
+  const mapSession = JSON.stringify(pinsQuery && { ...pinsFilters(pinsQuery), new_patients: undefined, show_unknown: undefined, near: near ? [nearId, mapHash.within] : undefined })
+  const mapOutlines = useMemo(() => outlineIds(locations), [locations])
+  const listing = useListing({
+    on: mapOn, offices: mapOffices, pins: mapPins, total: mapTotal, active: hasActiveCriteria, pending: mapPending,
+    plans: insurances, town: mapTown, near: nearPlace, outlines: mapOutlines, session: mapSession, full,
+  })
+
   // The layer block shows on page 1 only; later pages keep one line.
   const layerBlockShown = layerRows.length > 0 && offset === 0
 
-  /** What Export writes: every view exports what the page shows, with Why
-   *  listed. */
-  const exportRows = (): ExportRow[] =>
-    orgView
-      ? treeExportRows(entries, searchedSpecialty)
-      : listExportRows(results, layerBlockShown ? layerRows : [], searchedSpecialty)
-  const exportable = orgView ? entries.length > 0 : results.length > 0 || layerBlockShown
+  /** What Export writes: every view exports what the page shows, in its order,
+   *  with Why listed and each picked plan's answer. By group reads those
+   *  answers beside its own list, so the file waits for them. */
+  const exportRows = async (): Promise<ExportRow[]> => {
+    const plans = { names: insurances, fromList: fromListPlans() }
+    if (orgView) {
+      const facts = insurances.length && entriesQuery ? await readOfficeFacts(entriesQuery, cacheScope) : null
+      return treeExportRows(entries, searchedSpecialty, plans, facts)
+    }
+    return listExportRows(mapOn ? listing.rows.map((r) => r.office) : results, layerBlockShown ? layerRows : [], searchedSpecialty, plans)
+  }
+  const exportable = orgView ? entries.length > 0
+    : mapOn ? listing.ready && listing.rows.length > 0
+    : results.length > 0 || layerBlockShown
 
   /** The Export button's steps, shared with the command palette's action. */
-  const exportCurrent = () => {
-    const rows = exportRows()
-    exportCsv(rows)
-    toast({ intent: 'positive', title: `Exported ${rows.length} ${plural(rows.length, 'office', 'offices')}` })
+  const exportCurrent = async () => {
+    try {
+      const rows = await exportRows()
+      exportCsv(rows, insurances)
+      toast({ intent: 'positive', title: `Exported ${rows.length} ${plural(rows.length, 'office', 'offices')}` })
+    } catch {
+      toast({ intent: 'negative', title: 'Couldn’t export', body: 'The insurance answers didn’t load. Try again.' })
+    }
   }
 
   /**
@@ -1236,7 +1292,7 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
       ? (o) => { setPaletteOffice(o); setEditOnLoad(o.id); selectOffice(o.id) }
       : undefined,
     actions: exportable
-      ? [{ id: 'export-csv', label: 'Export these results', icon: 'download', run: exportCurrent }]
+      ? [{ id: 'export-csv', label: 'Export these results', icon: 'download', run: () => void exportCurrent() }]
       : [],
   })
 
@@ -1583,14 +1639,24 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
    * search). The directory explains how to turn off intake. The map can
    * also offer that removal with a count. Read only once this very
    * search has answered empty, through the route the view reads.
+   *
+   * With a distance set, the map offers what its own list can count
+   * (map/useListing.ts), and one thing more: without the distance the place is
+   * a filter again, so that count is the place's own.
    */
   const dropCandidates = useMemo(() => {
-    if (!(answeredFor === filters && rowCount === 0 && !loading && !error && hasActiveCriteria && !layerBlockShown)) return []
+    if (!(answeredFor === filters && !loading && !error && hasActiveCriteria && !layerBlockShown)) return []
     // A count read, never a page: no sort, one row (as the teach read).
     const { sort: _sort, direction: _direction, ...rest } = filters
     void _sort
     void _direction
     const base: OfficeFilters = { ...rest, offset: 0, limit: 1 }
+    if (mapOn && (listing.radius !== null || listing.area)) {
+      return near && listing.ready && !listing.rows.length && !listing.wider && !listing.area
+        ? [{ key: 'within', label: `Within ${listing.radius} mi`, filters: { ...base, locations }, onDrop: () => setMapHash({ within: null, card: [] }) }]
+        : []
+    }
+    if (rowCount !== 0) return []
     const tagNames = tagsOn ? tagPicks.map((p) => p.name) : subspecialtyFilter
     const list: { key: string; label: string; filters: OfficeFilters; onDrop: () => void }[] = []
     const criteria = clauses.filter((c) => c.key !== 'taking' && c.key !== 'closed').length
@@ -1621,8 +1687,8 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
   // The clause removers are made fresh each render; the drops are keyed on
   // the search itself (`filters`) and the clauses.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [answeredFor, rowCount, loading, error, hasActiveCriteria, layerBlockShown, filters, clauses, placeName, mapOn, newPatients])
-  const dropKey = JSON.stringify([orgView, dropCandidates.map((d) => [d.key, d.filters])])
+  }, [answeredFor, rowCount, loading, error, hasActiveCriteria, layerBlockShown, filters, clauses, placeName, mapOn, newPatients, near, listing.radius, listing.area, listing.ready, listing.rows, listing.wider?.miles])
+  const dropKey = JSON.stringify([orgView, listing.onlyTaking, dropCandidates.map((d) => [d.key, d.filters])])
   const [dropCounts, setDropCounts] = useState<{ key: string; counts: Record<string, number> } | null>(null)
   useEffect(() => {
     if (dropCandidates.length === 0) return undefined
@@ -1630,6 +1696,8 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
     // Offices in both views: By group's own route counts them as siteTotal.
     const count = (f: OfficeFilters) => (orgView
       ? api.directorySearch(f).then((p) => p.siteTotal)
+      // The full map page's switch lists only the offices taking new patients: count those.
+      : listing.onlyTaking ? api.listOffices({ ...f, limit: MAP_PAGE_SIZE }).then((p) => p.rows.filter(taking).length)
       : api.listOffices(f).then((p) => p.total))
     Promise.all(dropCandidates.map((d) => count(d.filters).then((n) => [d.key, n] as const, () => [d.key, 0] as const)))
       .then((pairs) => { if (!cancelled) setDropCounts({ key: dropKey, counts: Object.fromEntries(pairs) }) })
@@ -1675,19 +1743,28 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
    * words when one did not finish; nothing of the page's own before any
    * criterion is on (the line holds the day and the time).
    */
+  const ring = mapOn && listing.radius !== null && (near || listing.origin) ? {
+    miles: listing.radius,
+    of: listing.moved ? 'the point you set' : near ? placeName(nearId) : listing.start?.middle ? 'the middle of the results' : 'its center',
+  } : null
   const searchWordsLine = faxWords({
     name: debouncedName,
     byPerson: effectiveField === 'person',
     specialty: specialty[0] ?? '',
     tags: tagsOn ? tagPicks.map((p) => p.name) : subspecialtyFilter,
     insurances,
-    places: locations.map(placeName),
+    // Around a place, the place only says where the distance starts.
+    places: near && ring ? [] : locations.map(placeName),
+    within: ring,
     age: ageQuery?.label ?? '',
     spanish,
     newPatients,
+    showUnknown,
     includeClosed,
   })
-  const faxCount = officeCount
+  const faxCount = mapOn && !listing.capped ? listing.rows.length : officeCount
+  // A distance is counted once the offices' points have arrived.
+  const faxBusy = loading || (mapOn && listing.radius !== null && !listing.ready)
   /* The result line's own form, short: "9 offices in 4 groups" where every
      office is in a group on this page, else "72 offices" -- the line under
      the form says the rest, and the header keeps to one line. */
@@ -1710,7 +1787,7 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
     ? null
     : error
       ? { words: 'The search didn’t finish', problem: true }
-      : { words: searchWordsLine, busy: loading, count: loading ? undefined : { n: faxCount, noun: faxNoun } }
+      : { words: searchWordsLine, busy: faxBusy, count: faxBusy ? undefined : { n: faxCount, noun: faxNoun } }
 
   /** What kind each tag is, for the rows' tag shapes (the Tags filter's own
    *  list). A name the list does not type reads as a subspecialty -- the kind
@@ -1773,6 +1850,14 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
       </button>
     </>
   ) : undefined
+  const officeWizard = (
+    <OfficeWizard
+      open={wizard !== null}
+      seed={wizard ?? undefined}
+      onClose={() => setWizard(null)}
+      onSubmitted={runSearch}
+    />
+  )
 
   /*
    * Recent, Saved and Save this search: in the page's title row, beside "Find an office",
@@ -1877,46 +1962,56 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
   )
 
   if (mapOn) {
-    const phraseCurrent = { specialty: specialty[0] ?? null, location: locations[0] ?? null, plan: insurances[0] ?? null, taking: mapHash.taking }
-    const applyPhrase = (next: PhraseFilters, replace = false) => {
-      const qs = searchQueryString(next.specialty ? [next.specialty] : [], next.location ? [next.location] : [],
-        next.plan ? [next.plan] : [], insurancePlans)
-      const townChanged = next.location !== phraseCurrent.location
-      navigate({ search: qs, hash: formatMapHash({ ...mapHash, card: [], taking: next.taking, within: townChanged ? null : mapHash.within }) }, { replace })
+    const phraseCurrent: PhraseFilters = {
+      specialty: specialty[0] ?? null, location: locations[0] ?? null, within: nearId ? mapHash.within : null,
+      plan: insurances[0] ?? null, taking: mapHash.taking, spanish, children: ageBand === 'child',
     }
-    const pending = loading || (hasActiveCriteria && !error && answeredFor !== filters)
-    const findOffices = (text: string) => api.listOffices({ name: text, search_field: 'provider_name', limit: 3 })
-      .then((page): OfficeHit[] => page.rows.map((o) => ({ id: o.id, name: o.provider_name, detail: `${o.specialty} · ${o.location}`, location: o.location })))
-    // An office picked by name opens on its own town's map, its card open.
+    const applyPhrase = (next: PhraseFilters, replace = false) => {
+      // The box holds one of each: what it leaves as it was keeps every value the filters hold.
+      const values = (held: string[], was: string | null, now: string | null) => now === was ? held : now ? [now] : []
+      const qs = searchQueryString(values(specialty, phraseCurrent.specialty, next.specialty),
+        values(locations, phraseCurrent.location, next.location), values(insurances, phraseCurrent.plan, next.plan), insurancePlans)
+      const sameRing = next.location === phraseCurrent.location && next.within === phraseCurrent.within
+      if (next.spanish !== spanish) setSpanish(next.spanish)
+      if (next.children !== phraseCurrent.children) chooseBand('child')
+      navigate({ search: qs, hash: formatMapHash({ ...mapHash, card: [], taking: next.taking, within: sameRing ? mapHash.within : next.within }) }, { replace })
+    }
+    const findOffices = (text: string) => api.listOffices({ name: text, search_field: 'provider_name', limit: 10 })
+      .then((page): OfficeHit[] => page.rows.map((o) => ({ id: o.id, name: o.provider_name, detail: `${o.specialty} · ${o.location}`, location: o.town ?? o.location })))
+    // An office picked by name opens on its own town's map, its card open: no other filter is left to hide it.
     const openOffice = (office: OfficeHit) => {
-      const [city, st] = office.location.split(/,\s*/)
-      const town = sampleTown.get(plainWords(city ?? '') + '|' + (st ?? ''))
-      navigate({ search: searchQueryString([], town ? [town] : [], [], insurancePlans), hash: formatMapHash({ ...mapHash, card: [office.id], taking: false, within: null }) })
+      setName(''); setSubspecialtyFilter([]); setTagPicks([]); clearAge(); setSpanish(false)
+      // Without a town's id, the office's own text ("Milwaukee, WI") names it. A comma would make two places of it in the address.
+      const [city, state = ''] = office.location.split(/,\s*/)
+      const town = sampleTown.get(plainWords(city) + '|' + state) ?? city
+      navigate({ search: searchQueryString([], [town], [], insurancePlans), hash: formatMapHash({ ...mapHash, card: [office.id], taking: false, within: null }) })
     }
     // A place with no sample offices: the map still goes there, and one line points to the nearest sample city.
     const here = locations.length === 1 && isIndexId(locations[0]) ? placeById(locations[0]) : null
-    const nearest = here && results.length === 0 && !pending ? [...sampleTown.entries()]
+    const nearest = here && (near || results.length === 0) && !mapPending ? [...sampleTown.entries()]
       .filter(([key]) => key.startsWith('city:'))
       .map(([key, town]) => ({ town, place: placeById(key) }))
       .filter((t): t is { town: string; place: Place } => t.place !== null)
-      .map((t) => ({ ...t, miles: milesBetween(here, t.place) }))
+      .map((t) => ({ ...t, miles: milesBetween(listing.moved && listing.origin || here, t.place) }))
       .sort((a, b) => a.miles - b.miles)[0] : undefined
-    const emptyPlace = here && results.length === 0 && !pending ? <div className="empty">
-      No sample offices in {placeLabel(here)}.
-      {nearest && <button onClick={() => applyPhrase({ ...phraseCurrent, location: nearest.town })}>
+    // Anything else the search asks for: the place may well have offices that do not match it.
+    const narrowed = newPatients || listing.onlyTaking || clauses.some((c) => !['location', 'taking', 'closed'].includes(c.key))
+    const emptyPlace = here && (near || results.length === 0) && !mapPending ? <div className="empty">
+      No sample offices {near ? `match within ${mapHash.within} mi of` : narrowed ? 'match in' : 'in'} {listing.moved && near ? 'the point you set' : placeLabel(here)}.
+      {!near && <button onClick={() => applyPhrase({ ...phraseCurrent, within: NEAR_MILES })}>Look within {NEAR_MILES} mi</button>}
+      {nearest && <button onClick={() => applyPhrase({ ...phraseCurrent, location: nearest.town, within: null })}>
         Nearest sample city: {nearest.place.name}, {nearest.place.state} · {Math.round(nearest.miles).toLocaleString('en-US')} mi
       </button>}
     </div> : undefined
-    // Intake, page and sort changes preserve identifiers for offices already seen.
-    const session = pinsQuery && { ...pinsFilters(pinsQuery), new_patients: undefined, show_unknown: undefined }
-    return <Suspense fallback={null}><MapDirectory
+    return <>{officeWizard}<Suspense fallback={null}><MapDirectory
       theme={theme}
       onExit={() => switchTo(true)}
-      offices={results}
+      offices={mapOffices}
+      listing={listing}
       active={hasActiveCriteria}
-      pending={pending}
+      pending={mapPending}
       pins={mapPins}
-      total={serverTotal}
+      total={mapTotal}
       chips={full ? foldChips.filter(c => c.key !== 'taking').map(c => {
         // On the full page a removed chip is a step Back can undo, like a typed search.
         const [kind, value] = [c.key.slice(0, c.key.indexOf(':')), c.key.slice(c.key.indexOf(':') + 1)]
@@ -1927,21 +2022,26 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
         if (kind === 'insurance') return { ...c, onRemove: step(specialty, locations, without(insurances, value)) }
         return c
       }) : foldChips.filter(c => c.key !== 'taking')}
-      town={locations.length === 1 && locations[0].startsWith('town:') ? placeName(locations[0]) : ''}
-      outlines={outlineIds(locations)}
-      session={JSON.stringify(session)}
+      town={mapTown}
+      plans={insurances}
+      near={nearPlace}
+      only={near || !locations.length ? undefined : { places: locations.length > 2 ? 'the places you picked' : locations.map(placeName).join(' and '), cut: onlyPlace?.search === everyTown && onlyPlace.cut }}
+      outlines={mapOutlines}
+      session={mapSession}
       intakeToggle={intakeToggle}
       summary={faxSay}
       onBrowse={() => setBrowseAll(true)}
       onClear={clearAll}
       drop={dropFilters[0]}
       notice={<>
-        {viaPerson && !pending && <p>No office or practice is named “{viaPerson}”. These are the offices where someone by that name works.</p>}
+        {viaPerson && !mapPending && <p>No office or practice is named “{viaPerson}”. These are the offices where someone by that name works.</p>}
         {(error || optionsError) && <button onClick={error ? runSearch : loadOptions}>{error || optionsError} Try again</button>}
       </>}
       full={full}
       empty={emptyPlace}
-      search={full ? <PhraseBox ref={nameBox} vocabulary={phraseVocabulary} current={phraseCurrent} onApply={applyPhrase}
+      add={addBeforeSearch}
+      maySuggest={canSubmitChanges}
+      search={full ? <PhraseBox ref={nameBox} vocabulary={phraseVocabulary} current={phraseCurrent} moved={listing.moved} onApply={applyPhrase}
         findOffices={findOffices} onOffice={openOffice} placeId={locationOf} />
         : <NameBox ref={nameBox} value={name} onChange={setName} field={searchField} onField={setSearchField} />}
       filters={<section ref={pageRef} aria-label="Search the directory" data-tour="finder">
@@ -1955,7 +2055,7 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
           </FilterChips>}
         />
       </section>}
-    /></Suspense>
+    /></Suspense></>
   }
 
   return (
@@ -2247,7 +2347,7 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
               <Button variant="ghost" icon="copy" onClick={() => void copySearch()}>Copy this search</Button>
               {/* Offices, never groups, in both views. */}
               {exportable && (
-                <Button icon="download" onClick={exportCurrent}>Export these results</Button>
+                <Button icon="download" onClick={() => void exportCurrent()}>Export these results</Button>
               )}
             </div>
           </div>
@@ -2280,12 +2380,7 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
         onSubmitted={runSearch}
       />
 
-      <OfficeWizard
-        open={wizard !== null}
-        seed={wizard ?? undefined}
-        onClose={() => setWizard(null)}
-        onSubmitted={runSearch}
-      />
+      {officeWizard}
 
       {/* The record: beside the results, behind one hairline, no scrim -- the
           list stays readable and its cards stay clickable. Closing it leaves

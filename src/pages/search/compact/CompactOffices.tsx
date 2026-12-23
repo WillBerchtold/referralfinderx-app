@@ -148,7 +148,7 @@ export default function CompactOffices({
       </div>
     ) : (
       <div className="panel cr-a cr-res">
-        <div className="cr-tbl">
+        <div className="cr-tbl" data-plans={activeInsurances.length ? '' : undefined}>
           <ColumnHeader people={false} />
           <div className="cr-rows shadow-none" role="list" aria-label="Offices matching the search">{faces}</div>
         </div>

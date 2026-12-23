@@ -3,7 +3,7 @@ import { faxWords, type FaxSearch } from './faxWords'
 
 const none: FaxSearch = {
   name: '', byPerson: false, specialty: '', tags: [], insurances: [], places: [], age: '',
-  spanish: false, newPatients: true, includeClosed: false,
+  spanish: false, newPatients: true, showUnknown: false, includeClosed: false,
 }
 
 describe('faxWords (the search in words, for the fax header line)', () => {
@@ -17,6 +17,19 @@ describe('faxWords (the search in words, for the fax header line)', () => {
       .toBe('Cardiology in Twin Lakes, Spanish spoken')
     expect(faxWords({ ...none, specialty: 'Cardiology', insurances: ['Northfield Health Plan'] }))
       .toBe('Cardiology, taking new patients, accepts Northfield Health Plan')
+  })
+
+  it('says how far and from where, when a distance is set', () => {
+    expect(faxWords({ ...none, specialty: 'Cardiology', within: { miles: 10, of: 'Milwaukee' }, newPatients: false })).toBe('Cardiology within 10 miles of Milwaukee')
+    expect(faxWords({ ...none, within: { miles: 1, of: 'the point you set' }, newPatients: false })).toBe('Offices within 1 mile of the point you set')
+    expect(faxWords({ ...none, places: ['Milwaukee'], within: { miles: 5, of: 'its center' }, newPatients: false })).toBe('Offices in Milwaukee, within 5 miles of its center')
+  })
+
+  it('does not say an office takes a plan or new patients where the list also holds the ones with no answer', () => {
+    const open = { ...none, showUnknown: true, insurances: ['Medicare'] }
+    expect(faxWords(open)).toBe('Taking new patients or not recorded, Medicare accepted or not sure')
+    expect(faxWords({ ...open, newPatients: false, insurances: ['Medicare', 'Medicaid'] })).toBe('Medicare or Medicaid accepted or not sure')
+    expect(faxWords({ ...open, newPatients: false, insurances: ['A', 'B', 'C'] })).toBe('Any of 3 plans accepted or not sure')
   })
 
   it('names, tags, ages, many plans and places in plain words', () => {

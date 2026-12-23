@@ -94,7 +94,8 @@ export function groupsOf(rows: readonly Candidate[], selected?: number): Group[]
   for (const g of groups) {
     const open = g.rows.find(r => r.office.id === selected)
     if (open) { g.key = open.office.id; g.point = open.point! }
-    g.letter = g.rows.find(lettered)?.letter ?? ''
+    // The open office's own letter, when it has one: the map and its card then say the same.
+    g.letter = (open && lettered(open) ? open : g.rows.find(lettered))?.letter ?? ''
   }
   return groups
 }

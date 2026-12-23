@@ -34,7 +34,7 @@ export function taking(o: Office) {
 export function intake(o: Office) {
   if (o.is_closed) return 'Closed'
   if (taking(o)) return 'Taking new patients'
-  return o.new_patients === 'declined' ? 'Existing patients only' : 'Intake unknown'
+  return o.new_patients === 'declined' ? 'Existing patients only' : 'New patients: not sure'
 }
 
 export function inArea(p: Position | undefined, area: ViewBounds | null) {
@@ -43,24 +43,33 @@ export function inArea(p: Position | undefined, area: ViewBounds | null) {
   return !!p && p.lon >= w && p.lon <= e && p.lat >= s && p.lat <= n
 }
 
-export function order(rows: Candidate[], sort: Sort) {
+/** Whether an office is confirmed for the picked plans: it accepts at least one of them, as the search itself matches. */
+export function confirmed(office: Office, plans: readonly string[]) {
+  return plans.some(plan => office.insurance[plan] === 'accepted')
+}
+
+/** The list's order. With plans picked, the offices confirmed for them come first, then the rest, each in the chosen order. */
+export function order(rows: Candidate[], sort: Sort, plans: readonly string[] = []) {
   return [...rows].sort((a, b) => {
+    const known = Number(confirmed(b.office, plans)) - Number(confirmed(a.office, plans))
+    if (known) return known
     if (sort === 'name') return a.office.provider_name.localeCompare(b.office.provider_name) || a.office.id - b.office.id
     const priority = sort === 'taking' ? Number(taking(b.office)) - Number(taking(a.office)) : 0
     return priority || a.distance - b.distance || a.office.id - b.office.id
   })
 }
 
-export function candidates(offices: Office[], points: OfficePoint[], origin: Position | null, letters: Map<number, string>) {
+/** The list's rows, each with its distance and letter. `within`: the letters are for the offices no farther than this. */
+export function candidates(offices: Office[], points: OfficePoint[], origin: Position | null, letters: Map<number, string>, plans: readonly string[] = [], within: number | null = null) {
   const lookup = new Map(points.map(p => [p.id, p]))
   const rows = offices.map(office => {
     const point = lookup.get(office.id)
     return { office, point, distance: origin && point ? miles(origin, point) : Infinity, letter: letters.get(office.id) ?? '' }
   })
   const next = new Map(letters)
-  for (const row of order(rows, 'distance')) {
+  for (const row of order(rows, 'distance', plans)) {
     // An office not on the map gets no letter: there is nothing to point at.
-    if (!next.has(row.office.id) && row.point) {
+    if (!next.has(row.office.id) && row.point && (within === null || row.distance <= within)) {
       row.letter = letterAt(next.size)
       next.set(row.office.id, row.letter)
     }

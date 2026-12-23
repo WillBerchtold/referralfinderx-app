@@ -26,6 +26,12 @@ describe('the offices on the map', () => {
     expect(groupsOf(rows, 2)[0].key).toBe(2)
   })
 
+  it('gives a shared marker the open office\'s own letter, as its card does', () => {
+    const rows = [office(0, 43, -87.9, '1 Main Street'), office(1, 43, -87.9, '1 Main Street')]
+    expect(groupsOf(rows)[0].letter).toBe('A')
+    expect(groupsOf(rows, 2)[0].letter).toBe('B')
+  })
+
   it('leaves an office with no point off the map', () => {
     const rows = [office(0, 43, -87.9), { ...office(1, 0, 0), point: undefined } as Candidate]
     expect(groupsOf(rows).flatMap(g => g.rows.map(r => r.office.id))).toEqual([1])

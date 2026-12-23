@@ -14,12 +14,15 @@ export interface FaxSearch {
   insurances: string[]
   /** As the picker shows them ("Waukesha County", "Twin Lakes"). */
   places: string[]
+  /** On the map with a distance set: the miles, and what they are measured from. */
+  within?: { miles: number; of: string } | null
   /** The age as its section heads it ("Ages 7 years", "Adults"), or ''. */
   age: string
   spanish: boolean
-  /** The Taking new patients chip is on. Its menu's "or not recorded" is not
-   *  said: the line says each filter the way its chip says it, and the chip reads "Taking new patients" either way. */
+  /** The Taking new patients chip is on. */
   newPatients: boolean
+  /** The search also finds the offices with no answer on the plans or on new patients: the line says so for both. */
+  showUnknown: boolean
   includeClosed: boolean
 }
 
@@ -41,17 +44,18 @@ export function faxWords(s: FaxSearch): string {
   let head = s.specialty.trim()
   if (!head && name) head = s.byPerson ? `Someone named “${name}”` : `Named “${name}”`
   else if (head && name) head = `${head} named “${name}”`
-  if (s.places.length > 0) {
-    const where = s.places.length <= 2 ? orList(s.places) : `${s.places.length} towns or counties`
-    head = head ? `${head} in ${where}` : `Offices in ${where}`
-  }
+  const where: string[] = []
+  if (s.places.length > 0) where.push(`in ${s.places.length <= 2 ? orList(s.places) : `${s.places.length} towns or counties`}`)
+  if (s.within) where.push(`within ${s.within.miles} ${s.within.miles === 1 ? 'mile' : 'miles'} of ${s.within.of}`)
+  if (where.length > 0) head = `${head || 'Offices'} ${where.join(', ')}`
   const parts: string[] = []
   if (head) parts.push(head)
   if (s.tags.length > 0) parts.push(s.tags.length <= 2 ? `with ${andList(s.tags)}` : `with ${s.tags.length} tags`)
   if (s.age) parts.push(s.age.charAt(0).toLowerCase() + s.age.slice(1))
-  if (s.newPatients) parts.push('taking new patients')
+  if (s.newPatients) parts.push(s.showUnknown ? 'taking new patients or not recorded' : 'taking new patients')
   if (s.insurances.length > 0) {
-    parts.push(s.insurances.length <= 2 ? `accepts ${orList(s.insurances)}` : `accepts any of ${s.insurances.length} plans`)
+    const plans = s.insurances.length <= 2 ? orList(s.insurances) : `any of ${s.insurances.length} plans`
+    parts.push(s.showUnknown ? `${plans} accepted or not sure` : `accepts ${plans}`)
   }
   if (s.spanish) parts.push('Spanish spoken')
   if (s.includeClosed) parts.push('closed offices included')

@@ -11,11 +11,11 @@ import { TEAMS, USERS } from './teamsFixtures'
  * usernames holds a made-up one). Left empty, the address is kept.
  */
 
-const h = vi.hoisted(() => ({ listUsers: vi.fn(), resetUserPassword: vi.fn(), listTeams: vi.fn(), toast: vi.fn() }))
+const h = vi.hoisted(() => ({ listUsers: vi.fn(), resetUserPassword: vi.fn(), updateUser: vi.fn(), listTeams: vi.fn(), toast: vi.fn() }))
 vi.mock('../../auth/signInKind', () => ({ USES_SETUP_LINKS: true }))
 vi.mock('../../lib/api', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../lib/api')>()
-  return { ...real, api: { listUsers: h.listUsers, resetUserPassword: h.resetUserPassword } }
+  return { ...real, api: { listUsers: h.listUsers, resetUserPassword: h.resetUserPassword, updateUser: h.updateUser } }
 })
 vi.mock('../../lib/teamsApi', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../lib/teamsApi')>()
@@ -34,6 +34,7 @@ const base: AuthState = {
 beforeEach(() => {
   h.listUsers.mockResolvedValue(USERS)
   h.listTeams.mockResolvedValue(TEAMS)
+  h.updateUser.mockResolvedValue({ ...USERS[0], username: 'devon' })
   h.resetUserPassword.mockResolvedValue({ temporary_password: null, setup_link: 'https://app.example.test/sign-in/link#code=x', email_sent: null })
 })
 afterEach(() => {
@@ -46,13 +47,17 @@ function rowOf(name: string) {
   return cell.closest('[data-user-row]')! as HTMLElement
 }
 
-async function newLink(address: string | null) {
+async function open() {
   render(
     <AuthContext.Provider value={base}>
       <MemoryRouter><UsersTab /></MemoryRouter>
     </AuthContext.Provider>,
   )
   await screen.findByRole('list', { name: 'Users' })
+}
+
+async function newLink(address: string | null) {
+  await open()
   const row = rowOf('Dev')
   if (address !== null) {
     fireEvent.change(within(row).getByRole('textbox', { name: /New work address for dev/ }), { target: { value: address } })
@@ -71,5 +76,18 @@ describe('Users tab: a new setup link with a work address', () => {
   it('left empty, keeps the address the account has', async () => {
     await newLink(null)
     expect(h.resetUserPassword).toHaveBeenCalledWith('u-dev', 'link', undefined)
+  })
+})
+
+describe('Users tab: the words on a username', () => {
+  it('speak of no password and no sign-in name, which are the organization’s', async () => {
+    await open()
+    expect(screen.getByText(/^Changing a username changes/)).toHaveTextContent(
+      'Changing a username changes the name this app shows for that person. How they sign in, their access level and history stay as they are.')
+    const row = rowOf('Dev')
+    fireEvent.click(within(row).getByRole('button', { name: 'Change username for dev' }))
+    fireEvent.change(within(row).getByRole('textbox', { name: 'Username for dev' }), { target: { value: 'devon' } })
+    fireEvent.click(within(row).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(h.updateUser).toHaveBeenCalledWith('u-dev', { username: 'devon' }))
   })
 })

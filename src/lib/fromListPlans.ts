@@ -79,6 +79,8 @@ function subscribe(listener: () => void): () => void {
 }
 
 const snapshot = () => fromList
+/** The same names as they stand now, for a file written once. */
+export const fromListPlans = snapshot
 
 /** The plan names from the standard list shown to this clinic. */
 export function useFromListPlans(): ReadonlySet<string> {

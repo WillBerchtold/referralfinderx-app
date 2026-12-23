@@ -1,14 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { useState } from 'react'
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
 import { offices } from '../dev/fixtureData'
+import type { Office } from '../lib/types'
 import type { MapPanelProps } from './MapPanel'
-import MapDirectory from './MapDirectory'
+import Page from './MapDirectory'
+import { useListing } from './useListing'
 import { CAPPED_RINGS, MIDDLE_NOTE, WIDE_NOTE, cappedLine } from './words'
 import { candidates } from './directory'
 import { boundsOf, frame } from './view'
 
 vi.mock('./webgl', () => ({ webglSupported: () => true }))
+vi.mock('../lib/SettingsProvider', () => ({ useSettings: () => ({ theme: 'light', update: vi.fn() }) }))
 vi.mock('./engine', () => ({ loadMapEngine: async () => ({}) }))
 vi.mock('./MapPanel', () => ({
   default: ({ scene }: MapPanelProps) => scene && <>
@@ -37,6 +41,11 @@ const model = {
   offices: list, total: 3, pins: { points, unplaced: 0, total: 3, key: 'one', status: 'ready' as const },
 }
 
+/** The map page with its list, joined as the results page joins them. */
+function MapDirectory(props: Omit<Parameters<typeof Page>[0], 'listing'>) {
+  return <Page {...props} listing={useListing({ ...props, on: true })} />
+}
+
 beforeEach(() => vi.stubEnv('VITE_MAP_TILES_URL', '/map/sample.pmtiles'))
 afterEach(() => { cleanup(); vi.unstubAllEnvs() })
 
@@ -58,6 +67,40 @@ function Where() {
   const location = useLocation()
   return <output data-testid="where">{location.hash}</output>
 }
+
+describe('the open card', () => {
+  const card = () => screen.getByRole('region', { name: 'Office details' })
+  async function openCard(change: Partial<typeof list[0]>, props = {}) {
+    const office = { ...list[0], ...change }
+    render(<MemoryRouter><MapDirectory {...model} {...props} offices={[office]} /></MemoryRouter>)
+    fireEvent.click(await screen.findByRole('button', { name: new RegExp(office.provider_name) }))
+  }
+
+  it('adds the ages and Spanish the directory knows, and a way to suggest a change', async () => {
+    await openCard({ ages_text: 'Adults 18 and over', spanish: 'accepted' }, { maySuggest: true })
+    expect(within(card()).getByText('Ages').parentElement).toHaveTextContent('AgesAdults 18 and over')
+    expect(within(card()).getByText('Spanish').parentElement).toHaveTextContent('SpanishSpoken')
+    expect(within(card()).getByRole('link', { name: 'Suggest a change' })).toHaveAttribute('href', '/offices/' + list[0].id + '#change')
+  })
+
+  it('gives an answer it does not have no line, and a reader no link', async () => {
+    await openCard({ ages_text: 'Ages not recorded', spanish: 'unknown' })
+    expect(within(card()).queryByText('Ages')).toBeNull()
+    expect(within(card()).queryByText('Spanish')).toBeNull()
+    expect(within(card()).queryByRole('link', { name: 'Suggest a change' })).toBeNull()
+  })
+
+  it('copies the fax number as it is shown', async () => {
+    const writeText = vi.fn(() => Promise.resolve())
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+    await openCard({ fax: '(414) 555-0106' })
+    expect(card()).toHaveTextContent('414-555-0106')
+    fireEvent.click(within(card()).getByRole('button', { name: 'Copy fax' }))
+    expect(writeText).toHaveBeenCalledWith('414-555-0106')
+    await screen.findByText('Copied')
+    vi.unstubAllGlobals()
+  })
+})
 
 describe('the keyboard (rule 17)', () => {
   it('reaches the results in one stop; arrows move through the rows, light the marker, and Enter opens the card', async () => {
@@ -81,6 +124,32 @@ describe('the keyboard (rule 17)', () => {
     // Enter on a focused button is a click: it opens the card.
     fireEvent.click(document.activeElement!)
     expect(screen.getByRole('heading', { name: list[0].provider_name })).toBeVisible()
+  })
+
+  it('reads an office out whole, and says how the list is moved through', async () => {
+    const office = { ...list[0], specialty: 'Cardiology', new_patients: 'accepted' as const, insurance: { Medicaid: 'unknown' as const } }
+    render(<MemoryRouter><MapDirectory {...model} offices={[office, list[1]]} plans={['Medicaid']} /></MemoryRouter>)
+    await screen.findByText('Origin')
+    expect(rows()[0].querySelector('.mx-name button')).toHaveAccessibleName(
+      `A, ${office.provider_name}, Cardiology, 0.3 miles, Taking new patients, Medicaid: Not sure`)
+    expect(screen.getByRole('group', { name: 'Offices' })).toHaveAccessibleDescription('Up and down arrows move through the list.')
+  })
+
+  it('keeps focus when a filter is removed: on the next one, else in the search box', async () => {
+    function Page() {
+      const [keys, setKeys] = useState(['specialty:Cardiology', 'location:town', 'insurance:Medicaid'])
+      return <MapDirectory {...model} search={<input aria-label="Search" />}
+        chips={keys.map(key => ({ key, label: key, onRemove: () => setKeys(keys.filter(k => k !== key)) }))} />
+    }
+    render(<MemoryRouter><Page /></MemoryRouter>)
+    await screen.findByText('Origin')
+    const remove = (name: string) => { const chip = screen.getByRole('button', { name: 'Remove ' + name }); chip.focus(); fireEvent.click(chip) }
+    remove('location:town')
+    expect(screen.getByRole('button', { name: 'Remove insurance:Medicaid' })).toHaveFocus()
+    remove('insurance:Medicaid')
+    expect(screen.getByRole('button', { name: 'Remove specialty:Cardiology' })).toHaveFocus()
+    remove('specialty:Cardiology')
+    expect(screen.getByRole('textbox', { name: 'Search' })).toHaveFocus()
   })
 
   it('puts the map\'s controls next after the results, with the skip button kept', async () => {
@@ -455,5 +524,181 @@ describe('past the cap, and offices with no point', () => {
     fireEvent.click(screen.getByText('Map area'))
     expect(ids()).toContain(list[2].id)
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('1 not on the map')
+  })
+})
+
+describe('with a plan picked', () => {
+  /* The nearest office has not been asked, the next said yes, the third was asked and nobody knows. */
+  const held: Office[] = [
+    { ...list[0], insurance: {} },
+    { ...list[1], insurance: { Medicaid: 'accepted' } },
+    { ...list[2], insurance: { Medicaid: 'unknown' } },
+  ]
+  const page = (over: object = {}) => <MemoryRouter><MapDirectory {...model} offices={held} plans={['Medicaid']} {...over} /></MemoryRouter>
+  const divider = () => document.querySelector('.mx-divider')
+
+  it('says where every office stands on it, the confirmed ones first, and loses none', async () => {
+    render(page())
+    await screen.findByText('Origin')
+    expect(ids()).toEqual([list[1].id, list[0].id, list[2].id])
+    expect(rows().map(row => row.querySelector('.mx-plans')!.textContent)).toEqual(['Medicaid: Accepts', 'Medicaid: Not sure', 'Medicaid: Not sure'])
+    expect(rows().map(row => row.querySelector('.mx-letter')!.textContent)).toEqual(['A', 'B', 'C'])
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('3 offices, 1 confirmed for Medicaid')
+    expect(divider()).toHaveTextContent('Not confirmed for Medicaid')
+    expect(divider()!.nextElementSibling).toBe(rows()[1])
+  })
+
+  it('keeps each group in the chosen order', async () => {
+    render(page())
+    await screen.findByText('Origin')
+    fireEvent.change(screen.getByLabelText('Sort by'), { target: { value: 'name' } })
+    expect(ids()).toEqual([list[1].id, list[2].id, list[0].id])
+  })
+
+  it('says none is confirmed when none is, and draws no line when all are', async () => {
+    const { rerender } = render(page({ offices: held.slice(0, 1) }))
+    await screen.findByText('Origin')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('1 office, none confirmed for Medicaid')
+    expect(divider()!.nextElementSibling).toBe(rows()[0])
+    rerender(page({ offices: held.slice(1, 2) }))
+    expect(divider()).toBeNull()
+  })
+
+  it('answers for each plan when several are picked, and counts an office that takes one of them', async () => {
+    render(page({ plans: ['Medicaid', 'Medicare'] }))
+    await screen.findByText('Origin')
+    expect(rows()[0].querySelector('.mx-plans')).toHaveTextContent('Medicaid: AcceptsMedicare: Not sure')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('1 confirmed for Medicaid or Medicare')
+  })
+
+  it('says that one of several plans is enough to be confirmed', async () => {
+    render(page({ plans: ['Medicaid', 'Medicare', 'Tricare'] }))
+    await screen.findByText('Origin')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('1 confirmed for at least one of these plans')
+    expect(divider()).toHaveTextContent('Not confirmed for any of these plans')
+  })
+
+  it('says what is not sure, and "Also takes" only under a plan the office takes', async () => {
+    const insurance = { Medicaid: 'accepted', Medicare: 'unknown', Tricare: 'accepted' } as const
+    const card = async (plans: string[]) => {
+      cleanup()
+      render(page({ plans, offices: [{ ...list[0], new_patients: 'unknown', insurance }] }))
+      await screen.findByText('Origin')
+      expect(rows()[0].querySelector('.mx-line .mx-status .mx-long')).toHaveTextContent('New patients: not sure')
+      expect(rows()[0].querySelector('.mx-line .mx-status .mx-short')).toHaveTextContent('New patients: not sure')
+      fireEvent.click(screen.getByText('Two suites'))
+      return [...document.querySelectorAll('.mx-fact')].map(f => f.textContent)
+    }
+    expect(await card(['Medicaid'])).toEqual(expect.arrayContaining(['New patientsNot sure', 'Also takesTricare']))
+    expect(await card(['Medicaid', 'Medicare'])).toContain('Other plansTricare')
+    expect(await card([])).toContain('PlansMedicaid · Tricare')
+  })
+
+  it('says it on the card and in the list of one building', async () => {
+    render(page())
+    await screen.findByText('Origin')
+    fireEvent.click(screen.getByText('Two suites'))
+    expect([...document.querySelectorAll('.mx-sibling')].map(s => s.querySelector('.mx-plans')!.textContent)).toEqual(['Medicaid: Accepts', 'Medicaid: Not sure'])
+    fireEvent.click(document.querySelectorAll('.mx-sibling button')[1])
+    expect([...document.querySelectorAll('.mx-fact')].map(f => f.textContent)).toContain('MedicaidNot sure')
+  })
+
+  it('adds nothing without a plan', async () => {
+    await mount()
+    expect(document.querySelector('.mx-plans')).toBeNull()
+    expect(divider()).toBeNull()
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('3 offices')
+  })
+})
+
+describe('a distance around a picked town', () => {
+  const near = { id: 'town:1', point: center, label: 'Town center', town: { name: 'Town', state: 'WI' } }
+  /* The town's own office, one just over its line, one farther, and two not on the map: in the next town and far off. */
+  const [own, over, far] = list
+  const held: Office[] = [
+    { ...own, town: 'town:1' }, { ...over, town: 'town:2', location: 'Next Town' }, { ...far, town: 'town:3', location: 'Far Town' },
+    { ...own, id: 901, provider_name: 'Next Town, no point', town: 'town:2' }, { ...own, id: 902, provider_name: 'Far, no point', town: 'town:3' },
+  ]
+  const at = (hash: string, over: object = {}) => <MemoryRouter initialEntries={['/' + hash]}>
+    <MapDirectory {...model} offices={held} total={5} near={near} {...over} /><Where /></MemoryRouter>
+  const note = () => document.querySelector('.mx-note')!
+
+  it('lists every town\'s offices inside it, each with its town, and counts the ones it cannot place', async () => {
+    render(at('#within=2'))
+    await screen.findByText('Origin')
+    expect(ids()).toEqual([own.id, over.id, 901])
+    expect(rows()[1].querySelector('.mx-town')).toHaveTextContent('Next Town')
+    expect(document.querySelector('.mx-distance')).toHaveTextContent('Straight-line miles from Town center')
+    expect(note()).toHaveTextContent('Not listed: 1 office in other towns, not on the map yet.')
+  })
+
+  it('keeps the town\'s own offices with no point, by the town\'s id or by its name', async () => {
+    const unplaced = (id: number, over: Partial<Office>): Office => ({ ...own, id, provider_name: 'No point ' + id, ...over })
+    const offices = [held[0], unplaced(911, { town: 'town:1' }), unplaced(912, { town: null }), unplaced(913, { town: null, location: 'town, WI' }),
+      unplaced(914, { town: 'own:7' }), unplaced(915, { town: null, location: 'Town, MN' }), unplaced(916, { town: 'town:9' }), unplaced(917, { town: null, location: 'Far Town' })]
+    render(at('#within=2', { offices, total: 8 }))
+    await screen.findByText('Origin')
+    expect(ids()).toEqual([own.id, 911, 912, 913, 914])
+    expect(note()).toHaveTextContent('Not listed: 3 offices in other towns, not on the map yet.')
+  })
+
+  it('measures only from the point the person set once it is moved: the town\'s unplaced offices are not near it', async () => {
+    render(at('#within=2', { offices: [...held, { ...own, id: 903, town: 'town:1' }], total: 6 }))
+    await screen.findByText('Origin')
+    expect(ids()).toContain(903)
+    fireEvent.pointerUp(screen.getByText('Origin'))
+    expect(ids()).toEqual([far.id, over.id])
+    expect(note()).toHaveTextContent('Not listed: 3 offices not on the map yet.')
+  })
+
+  it('letters only the offices inside it', async () => {
+    render(at('#within=1'))
+    await screen.findByText('Origin')
+    expect(letters()).toEqual({ [own.id]: 'A' })
+  })
+
+  it('offers the next distance that has an office when this one has none', async () => {
+    render(at('#within=0.1'))
+    await screen.findByText('Origin')
+    expect(ids()).toEqual([])
+    fireEvent.click(screen.getByRole('button', { name: 'Within 0.5 mi · 1 office' }))
+    expect(screen.getByTestId('where')).toHaveTextContent('#within=0.5')
+    expect(ids()).toEqual([own.id])
+  })
+
+  describe('with only the offices taking new patients listed', () => {
+    const offices = [{ ...held[0], new_patients: 'declined' as const }, { ...held[1], new_patients: 'accepted' as const }, held[2], { ...held[4], new_patients: 'accepted' as const }]
+    const page = () => at('#within=0.1&taking=1', { offices, total: 4, full: true })
+
+    it('offers the next distance that lists one of them', async () => {
+      render(page())
+      await screen.findByText('Origin')
+      fireEvent.click(screen.getByRole('button', { name: /^Within .* · 1 office$/ }))
+      expect(ids()).toEqual([over.id])
+    })
+
+    it('counts those of them it cannot place', async () => {
+      render(page())
+      await screen.findByText('Origin')
+      expect(note()).toHaveTextContent('Not listed: 1 office in other towns, not on the map yet.')
+    })
+  })
+
+  it('never counts the whole country\'s offices for taking the distance away', async () => {
+    render(at('#within=0.1', { offices: [held[2], held[4]], total: 2, drop: undefined, pins: { ...model.pins, points: [{ ...points[2], lat: 5 }] } }))
+    await screen.findByText('Origin')
+    expect(ids()).toEqual([])
+    expect(screen.queryByRole('button', { name: /^Remove Within .*office/ })).toBeNull()
+  })
+
+  it('says when only the town is listed, and why when too many offices match', async () => {
+    const only = { places: 'Town', cut: false }
+    const { rerender } = render(at('#within=2', { near: undefined, only }))
+    await screen.findByText('Origin')
+    expect(note()).toHaveTextContent('Only offices in Town are listed, not every office within 2 mi.')
+    rerender(at('#within=2', { near: undefined, only: { ...only, cut: true } }))
+    expect(note()).toHaveTextContent('Too many offices match to list every town, so only those in Town are here. Add a filter to see nearby towns too.')
+    fireEvent.click(screen.getByRole('button', { name: 'Add a filter' }))
+    expect(screen.getByRole('region', { name: 'Search filters' })).toBeInTheDocument()
   })
 })

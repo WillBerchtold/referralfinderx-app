@@ -2,14 +2,13 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import PhraseBox, { ARRIVE_MS, SETTLE_MS } from './PhraseBox'
 import { findPlace, placeById, placeLabel, resetPlacesForTests, setZipsForTests } from '../../map/placeIndex'
-import type { PhraseVocabulary } from '../../lib/phrase'
+import { NO_PHRASE as none, type PhraseVocabulary } from '../../lib/phrase'
 
 const lists: PhraseVocabulary = {
   specialties: ['Cardiology', 'Pediatrics'],
   places: [{ id: 'town:5507953000', label: 'Milwaukee' }],
   plans: ['Medicare'],
 }
-const none = { specialty: null, location: null, plan: null, taking: false }
 
 afterEach(() => { cleanup(); vi.useRealTimers(); resetPlacesForTests() })
 
@@ -18,7 +17,7 @@ describe('the phrase box', () => {
     const onApply = vi.fn()
     render(<PhraseBox vocabulary={lists} current={none} onApply={onApply} />)
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'cardiologist in Milwaukee' } })
-    expect(onApply.mock.lastCall?.[0]).toEqual({ specialty: 'Cardiology', location: 'town:5507953000', plan: null, taking: false })
+    expect(onApply.mock.lastCall?.[0]).toEqual({ ...none, specialty: 'Cardiology', location: 'town:5507953000' })
   })
 
   it('selects the old search on the click that enters the box, and leaves the caret alone after that', () => {
@@ -41,7 +40,40 @@ describe('the phrase box', () => {
     expect(onApply).not.toHaveBeenCalled()
     act(() => { vi.advanceTimersByTime(SETTLE_MS) })
     expect(onApply.mock.lastCall?.[0]).toEqual({ ...none, specialty: 'Pediatrics' })
-    expect(screen.getByRole('status').textContent).toBe('Not used: tomorrow')
+    expect(screen.getByRole('status').textContent).toBe('Not used: tomorrow. Filters has more choices.')
+  })
+
+  it('keeps the page\'s town for words that name none, and says so; a new place or an empty box lets it go', () => {
+    const onApply = vi.fn()
+    const page = { ...none, location: 'town:5507953000' }
+    const { rerender } = render(<PhraseBox vocabulary={lists} current={page} onApply={onApply} />)
+    const box = screen.getByRole<HTMLInputElement>('combobox')
+    fireEvent.change(box, { target: { value: 'cardiologist' } })
+    expect(onApply.mock.lastCall?.[0]).toEqual({ ...page, specialty: 'Cardiology' })
+    rerender(<PhraseBox vocabulary={lists} current={{ ...page, specialty: 'Cardiology' }} onApply={onApply} />)
+    expect(box.value).toBe('cardiologist')
+    expect(screen.getByRole('status').textContent).toBe('Still in Milwaukee.')
+    // The town's own chip taken away: nothing is kept any more.
+    rerender(<PhraseBox vocabulary={lists} current={{ ...none, specialty: 'Cardiology' }} onApply={onApply} />)
+    expect(screen.getByRole('status').textContent).toBe('')
+    rerender(<PhraseBox vocabulary={lists} current={{ ...page, specialty: 'Cardiology' }} onApply={onApply} />)
+    expect(box.value).toBe('cardiologist in Milwaukee')
+    fireEvent.change(box, { target: { value: '' } })
+    expect(onApply.mock.lastCall?.[0]).toEqual(none)
+  })
+
+  it('says which words it left out while the list is open, but not the one a suggestion would finish', () => {
+    vi.useFakeTimers()
+    render(<PhraseBox vocabulary={lists} current={none} onApply={() => {}} />)
+    const box = screen.getByRole('combobox')
+    fireEvent.focus(box)
+    fireEvent.change(box, { target: { value: 'pedi tomorrow in Milwaukee' } })
+    act(() => { vi.advanceTimersByTime(SETTLE_MS) })
+    expect(screen.getByRole('status').textContent).toBe('Not used: pedi tomorrow. Filters has more choices.')
+    fireEvent.change(box, { target: { value: 'pedi in Milwaukee' } })
+    act(() => { vi.advanceTimersByTime(SETTLE_MS) })
+    expect(screen.getByRole('option')).toHaveTextContent('Pediatrics')
+    expect(screen.getByRole('status').textContent).toBe('')
   })
 
   it('pauses on what looks like a patient’s details and never reads it', () => {
@@ -97,6 +129,26 @@ describe('the phrase box', () => {
     expect(onOffice).toHaveBeenCalledTimes(2)
   })
 
+  it('opens the one office whose whole name is typed, though the name holds a specialty, and waits for the names', async () => {
+    const office = (id: number, name: string) => ({ id, name, detail: '', location: 'town:1' })
+    const known = [office(1, 'Everholt Cardiology'), office(2, 'Everholt Cardiology North'), office(3, 'Hallow Cardiology'), office(4, 'Hallow Cardiology')]
+    const findOffices = async (text: string) => known.filter(o => o.name.toLowerCase().includes(text.toLowerCase()))
+    const onOffice = vi.fn(), onApply = vi.fn()
+    render(<PhraseBox vocabulary={lists} current={none} onApply={onApply} findOffices={findOffices} onOffice={onOffice} />)
+    const box = screen.getByRole('combobox')
+    fireEvent.focus(box)
+    // Enter before the names have come.
+    await act(async () => { fireEvent.change(box, { target: { value: 'everholt cardiology' } }); fireEvent.keyDown(box, { key: 'Enter' }) })
+    expect(onOffice.mock.calls).toEqual([[known[0]]])
+    // A specialty stays a specialty, and two offices of one name are not one office.
+    for (const words of ['cardiology', 'hallow cardiology']) {
+      await act(async () => { fireEvent.change(box, { target: { value: words } }) })
+      fireEvent.keyDown(box, { key: 'Enter' })
+    }
+    expect(onOffice).toHaveBeenCalledTimes(1)
+    expect(onApply.mock.lastCall?.[0]).toEqual({ ...none, specialty: 'Cardiology' })
+  })
+
   it('reads a bare ZIP code as a place, never as a patient’s number', () => {
     setZipsForTests('0', { '02903': [-71.41, 41.819] })
     const onApply = vi.fn()
@@ -110,7 +162,7 @@ describe('the phrase box', () => {
     }
     render(<PhraseBox vocabulary={zips} current={none} onApply={onApply} />)
     fireEvent.change(screen.getByRole('combobox'), { target: { value: '02903' } })
-    expect(onApply.mock.lastCall?.[0]).toEqual({ ...none, location: 'zip:02903' })
+    expect(onApply.mock.lastCall?.[0]).toEqual({ ...none, location: 'zip:02903', within: 10 })
     expect(screen.getByRole('status').textContent).toBe('')
   })
 
@@ -137,7 +189,7 @@ describe('the phrase box', () => {
     fireEvent.change(box, { target: { value: 'pediatrics' } })
     rerender(<PhraseBox vocabulary={lists} current={{ ...was, taking: false }} onApply={() => {}} />)
     expect(box.value).toBe('pediatrics')
-    rerender(<PhraseBox vocabulary={lists} current={{ ...none, specialty: 'Pediatrics' }} onApply={() => {}} />)
+    rerender(<PhraseBox vocabulary={lists} current={{ ...none, specialty: 'Pediatrics', location: 'town:5507953000' }} onApply={() => {}} />)
     expect(box.value).toBe('pediatrics')
     // Once there, the box follows the page again.
     rerender(<PhraseBox vocabulary={lists} current={was} onApply={() => {}} />)
@@ -181,7 +233,7 @@ describe('the phrase box', () => {
 
   it('follows the page forward again to the last search it sent, after Back', () => {
     const before = { ...none, location: 'town:5507953000' }
-    const sent = { ...none, specialty: 'Pediatrics' }
+    const sent = { ...before, specialty: 'Pediatrics' }
     const { rerender } = render(<PhraseBox vocabulary={lists} current={before} onApply={() => {}} />)
     const box = screen.getByRole('combobox') as HTMLInputElement
     fireEvent.change(box, { target: { value: 'pediatrics' } })
@@ -192,7 +244,7 @@ describe('the phrase box', () => {
     expect(box.value).toBe('in Milwaukee')
     // Forward.
     rerender(<PhraseBox vocabulary={lists} current={sent} onApply={() => {}} />)
-    expect(box.value).toBe('pediatrician')
+    expect(box.value).toBe('pediatrician in Milwaukee')
     // Words typed after that still stay when the lists arrive late.
     fireEvent.change(box, { target: { value: 'pedi' } })
     rerender(<PhraseBox vocabulary={{ ...lists }} current={sent} onApply={() => {}} />)

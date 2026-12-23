@@ -15,7 +15,10 @@ describe('the map page fragment', () => {
   })
 
   it('drops anything it does not know: rings not offered, ids that are not ids', () => {
-    expect(parseMapHash('#within=7&card=abc,-1,1.5,9,9')).toEqual({ list: false, within: null, card: [9], taking: false })
+    expect(parseMapHash('#within=101&card=abc,-1,1.5,9,9')).toEqual({ list: false, within: null, card: [9], taking: false })
+    for (const bad of ['0', '-2', 'near']) expect(parseMapHash('#within=' + bad).within).toBeNull()
+    // A distance someone typed need not be one the page offers.
+    expect(parseMapHash('#within=15').within).toBe(15)
     expect(parseMapHash('#access_token=x')).toEqual({ list: false, within: null, card: [], taking: false })
   })
 

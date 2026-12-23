@@ -5,7 +5,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
  * address's fragment beside the search's query:
  *
  *  - `view=list`: the ordinary directory instead of the map page;
- *  - `within=2`: the distance ring that filters the list;
+ *  - `within=2`: the distance ring that filters the list, in miles;
  *  - `card=12` (or `card=12,13` for the suites of one building): the open card;
  *  - `taking=1`: only offices taking new patients (the map's All offices /
  *    Taking new patients switch).
@@ -20,7 +20,11 @@ import { useLocation, useNavigate } from 'react-router-dom'
  * After a reload, distances start again from the town.
  */
 
+/** The distances the page offers. A phrase may name another, up to MAX_MILES. */
 export const RADII = [0.5, 1, 2, 3, 4, 5, 10, 25] as const
+export const MAX_MILES = 100
+/** How far "near a place" reaches when no distance is said. */
+export const NEAR_MILES = 10
 
 export interface MapHash {
   list: boolean
@@ -35,7 +39,7 @@ export function parseMapHash(hash: string): MapHash {
   const card = (params.get('card') ?? '').split(',').map(Number).filter(id => Number.isSafeInteger(id) && id > 0)
   return {
     list: params.get('view') === 'list',
-    within: (RADII as readonly number[]).includes(within) ? within : null,
+    within: within > 0 && within <= MAX_MILES ? within : null,
     card: [...new Set(card)].slice(0, 50),
     taking: params.get('taking') === '1',
   }

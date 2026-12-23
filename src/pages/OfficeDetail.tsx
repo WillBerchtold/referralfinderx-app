@@ -1,8 +1,11 @@
-import { Link, useParams } from 'react-router-dom'
+import { useCallback, useRef, useState } from 'react'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import Icon from '../ui/Icon'
 import EmptyState from '../ui/EmptyState'
 import OfficeDetailPanel from './OfficeDetailPanel'
 import { useBackToSearch } from '../lib/backToSearch'
+import { CHANGE_HASH } from '../lib/deepLinks'
+import { hasRole, useAuth } from '../auth/AuthProvider'
 
 /**
  * An office on its own page (`/offices/:id`): the shipped `.page` column, a
@@ -21,6 +24,16 @@ export default function OfficeDetail() {
   // `Number(id)` is NaN for a non-numeric param, which used to be passed
   // straight to the panel and became a request for /offices/NaN.
   const valid = Number.isInteger(officeId) && officeId > 0
+  // The address can ask for the Suggest a change form (`#change`), for those who may use it.
+  // It opens once: closing it, or going to another office, leaves the record.
+  const { hash } = useLocation()
+  const mayChange = hasRole(useAuth().profile, 'staff')
+  const [change, setChange] = useState(hash === CHANGE_HASH)
+  const opened = useRef(false)
+  const onEditingChange = useCallback((editing: boolean) => {
+    if (editing) opened.current = true
+    else if (opened.current) setChange(false)
+  }, [])
 
   return (
     <div className="page">
@@ -39,7 +52,7 @@ export default function OfficeDetail() {
           columns when the screen is wide enough, and in one when it is not. */}
       <div className="min-w-0" data-record-page>
         {valid ? (
-          <OfficeDetailPanel officeId={officeId} fullPage />
+          <OfficeDetailPanel officeId={officeId} fullPage editOnLoad={change && mayChange ? officeId : undefined} onEditingChange={onEditingChange} />
         ) : (
           <EmptyState icon="alert-triangle" title="We couldn't find that office.">
             Try searching for it by name instead.
