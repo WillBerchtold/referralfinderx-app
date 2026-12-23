@@ -5,6 +5,8 @@ import {
   answerWord, columnDef, columnsForUser, columnWidth, officeSpecialty, optionalColumnsFor,
   pickerColumns, tableNeedRem, visibleColumnDefs,
 } from './columns'
+import { fieldLabel } from './history'
+import { FORMAT_LABEL } from './listColumns'
 import type { Office, OfficeGroup } from './types'
 
 // The directory's column vocabulary: six defaults with Phone in and Spanish out,
@@ -189,6 +191,19 @@ describe('the column names (one name each)', () => {
     expect(columnDef('provider_name').label).toBe('Office')
     expect(columnDef('new_patients').label).toBe('New patients')
     expect(columnDef('insurance:Ashcombe Health').label).toBe('Ashcombe Health')
+  })
+
+  it('calls the wait "Wait time" in the results, the forms, the history and the spreadsheet load', () => {
+    expect(columnDef('booking_delay').label).toBe('Wait time')
+    expect(fieldLabel('booking_delay')).toBe('Wait time')
+    expect(FORMAT_LABEL.waitTime).toBe('Wait time')
+  })
+
+  it('shows the wait for a column choice saved before it had this name: the choice keeps the key', () => {
+    const saved = columnsForUser({ ui_prefs: { search_columns: ['provider_name', 'booking_delay'] } })
+    const defs = visibleColumnDefs(saved, [])
+    expect(defs.map((c) => [c.key, c.label])).toEqual([['provider_name', 'Office'], ['booking_delay', 'Wait time']])
+    expect(defs[1].render({ booking_delay: '2 to 3 weeks' } as Office)).toBe('2 to 3 weeks')
   })
 })
 

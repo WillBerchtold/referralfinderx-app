@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { api, ApiError } from '../lib/api'
-import { spellCount } from '../lib/history'
+import { spellCount, WAIT_TIME_HINT } from '../lib/history'
 import type { InsuranceStatus, InsurancePlan, NewValue, Office, PlaceOption, SimilarOffice, ValueCount } from '../lib/types'
 import { ageRangesPayload } from '../lib/types'
 import { formatRanges } from '../lib/ages'
@@ -930,7 +930,7 @@ export default function OfficeWizard({
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="Phone">{(f) => <Input value={draft.phone} onChange={(e) => set('phone', e.target.value)} inputMode="tel" {...f} />}</Field>
             <Field label="Fax">{(f) => <Input value={draft.fax} onChange={(e) => set('fax', e.target.value)} inputMode="tel" {...f} />}</Field>
-            <Field label="Booking delay" hint="For example: 4 months">
+            <Field label="Wait time" hint={WAIT_TIME_HINT}>
               {(f) => <Input value={draft.booking_delay} onChange={(e) => set('booking_delay', e.target.value)} {...f} />}
             </Field>
           </div>
@@ -1065,7 +1065,7 @@ export default function OfficeWizard({
               ['Tags', draft.subspecialty.join(', ')],
               ['Phone', draft.phone],
               ['Fax', draft.fax],
-              ['Booking delay', draft.booking_delay],
+              ['Wait time', draft.booking_delay],
             ] as const).map(([k, v]) => (
               <div key={k} className={REVIEW_CELL}>
                 <dt className="text-[length:var(--fs-13)] font-semibold text-[var(--ds-color-muted)]">{k}</dt>

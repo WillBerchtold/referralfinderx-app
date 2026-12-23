@@ -1,5 +1,5 @@
 import { startTransition, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { fieldLabel } from '../lib/history'
+import { fieldLabel, WAIT_TIME_HINT } from '../lib/history'
 import { api, ApiError } from '../lib/api'
 import type {
   ChangeRequestPayload, InsuranceStatus, Office, OfficeFilters, PlaceOption, ValueCount,
@@ -43,7 +43,7 @@ const TEXT_FIELDS = [
   { key: 'phone', label: 'Phone', mode: 'tel' },
   { key: 'fax', label: 'Fax', mode: 'tel' },
   { key: 'website', label: 'Website', mode: 'url' },
-  { key: 'booking_delay', label: 'Booking delay', mode: 'text' },
+  { key: 'booking_delay', label: 'Wait time', mode: 'text' },
 ] as const
 
 /* There is no Pediatric select: the ages editor below replaces it, and no
@@ -70,7 +70,7 @@ const insuranceOptions = [
 /** Every field this form can send, named the way the office record names it.
  *  A plan's key is the plan's own name. */
 const LABEL: Record<string, string> = {
-  phone: 'Phone', fax: 'Fax', website: 'Website', booking_delay: 'Booking delay',
+  phone: 'Phone', fax: 'Fax', website: 'Website', booking_delay: 'Wait time',
   address_line: 'Street address', specialty: 'Specialty', subspecialty: 'Tags',
   location: 'Town', region: 'Region', new_patients: 'New patients', spanish: 'Spanish spoken',
   notes: 'Notes', age_ranges: 'Ages seen',
@@ -669,7 +669,7 @@ export default function BulkEditDrawer({
           <Section title="Contact" hint="Leave a field empty to keep what each office has." callout="contact">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {TEXT_FIELDS.map((f) => (
-                <Field key={f.key} label={f.label}>
+                <Field key={f.key} label={f.label} hint={f.key === 'booking_delay' ? WAIT_TIME_HINT : undefined}>
                   {(a) => (
                     <Input
                       value={text[f.key] ?? ''}

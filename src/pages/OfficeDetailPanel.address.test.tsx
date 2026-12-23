@@ -42,7 +42,7 @@ beforeEach(() => { office = { ...base } })
 afterEach(cleanup)
 
 const facts = async () => {
-  const dt = await screen.findByText('Booking')
+  const dt = await screen.findByText('Wait time')
   return dt.closest('dl') as HTMLElement
 }
 
@@ -57,8 +57,8 @@ describe('the record\'s Address cell', () => {
     expect(last.querySelector('dd')).toHaveTextContent('125 Wrenmarrow Street, Suite 300')
     // across both columns, under a hairline: the desk's col-span-2 from 30rem, the phone grid's own
     expect(last.className).toMatch(/min-\[30rem\]:col-span-2/)
-    // after Booking, never before
-    expect(cells.map((c) => c.querySelector('dt')?.textContent).slice(-2)).toEqual(['Booking', 'Address'])
+    // after Wait time, never before
+    expect(cells.map((c) => c.querySelector('dt')?.textContent).slice(-2)).toEqual(['Wait time', 'Address'])
   })
 
   it('a blank or missing address says Not recorded, muted and regular', async () => {

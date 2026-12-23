@@ -177,15 +177,16 @@ describe('the "Part of a group" block', () => {
     expect(screen.getByText('Nothing changed yet.')).toBeInTheDocument()
   })
 
-  it('keyboard order and names: Group name, Group website, then Another site of…, after Booking and before "What they told us"', async () => {
+  it('keyboard order and names: Group name, Group website, then Another site of…, after Wait time and before "What they told us"', async () => {
     const { name, site, same } = await openForm()
     const tabbable = Array.from(document.querySelectorAll<HTMLElement>(
       'input:not([disabled]):not([type="hidden"]), button:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex="0"]',
     )).filter((el) => el.getAttribute('tabindex') !== '-1')
     const at = (el: HTMLElement) => tabbable.indexOf(el)
-    const booking = screen.getByLabelText('Booking')
-    expect(at(booking)).toBeGreaterThan(-1)
-    expect(at(name)).toBeGreaterThan(at(booking))
+    const wait = screen.getByLabelText('Wait time')
+    expect(at(wait)).toBeGreaterThan(-1)
+    expect(wait).toHaveAccessibleDescription('How long a new patient waits for a visit, such as 2 to 3 weeks.')
+    expect(at(name)).toBeGreaterThan(at(wait))
     expect(at(site)).toBe(at(name) + 1)
     expect(at(same)).toBe(at(site) + 1)
     const taking = within(screen.getByRole('radiogroup', { name: 'New patients' })).getAllByRole('radio').find((r) => r.getAttribute('tabindex') === '0') as HTMLElement

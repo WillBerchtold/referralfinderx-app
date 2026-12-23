@@ -430,7 +430,7 @@ const STATIC_REGISTRY: Record<Exclude<ColumnKey, `insurance:${string}`>, ColumnD
     },
   },
   booking_delay: {
-    key: 'booking_delay', label: 'Booking delay', render: (o) => dash(o.booking_delay),
+    key: 'booking_delay', label: 'Wait time', render: (o) => dash(o.booking_delay),
     renderGroup: (g) => groupText(g, 'booking_delay', g.booking_delay),
   },
   pedi: {

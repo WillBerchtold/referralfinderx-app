@@ -112,7 +112,7 @@ export const FIELD_LABELS: Record<string, string> = {
   address_line: 'Address',
   phone: 'Phone',
   fax: 'Fax',
-  booking_delay: 'Booking delay',
+  booking_delay: 'Wait time',
   website: 'Website',
   new_patients: 'New patients',
   // Kept for requests and history filed before the Pedi mark left the forms:
@@ -128,6 +128,9 @@ export const FIELD_LABELS: Record<string, string> = {
   referral_notes: 'Referral notes',
   closure_reason: 'Reason for closing',
 }
+
+/** What the wait is, under the box that asks for it: the words alone could mean minutes in the waiting room. */
+export const WAIT_TIME_HINT = 'How long a new patient waits for a visit, such as 2 to 3 weeks.'
 
 /** First letter up, the rest as written -- for a key we have no name for. */
 const sentenceCase = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
@@ -393,6 +396,9 @@ export function engineSummary(summary: string, engineNamedAbove = false): string
  */
 export const ENGINE_HIDDEN: RegExp = hiddenPattern(ENGINE_NAME, resolveHiddenWords(import.meta.env.VITE_ENGINE_HIDDEN_WORDS))
 
+/** One name in a list of changed fields: "Phone, Booking" or "Booking delay across 3 offices". */
+const OLD_WAIT_NAMES = /(?<=^|, )Booking(?: delay)?(?=$|, | across \d+ offices?$)/g
+
 /**
  * A fill's summary as the reader sees it. The server now writes "Applied by
  * the ReferralFinderX data hygiene engine. Not a user-submitted request."
@@ -400,10 +406,13 @@ export const ENGINE_HIDDEN: RegExp = hiddenPattern(ENGINE_NAME, resolveHiddenWor
  * say "from the harvest pipeline" -- read as the new words -- and may carry a
  * bracket naming who collected, checked and applied it, which is dropped. A
  * summary that still credits anyone else or names a page after that is
- * replaced by the engine sentence. Every other change type's summary prints
- * as sent. `hidden` is the rule (`ENGINE_HIDDEN` unless a test passes its own).
+ * replaced by the engine sentence. A suggested change's summary lists the
+ * fields by the names they had that day, so a wait stored under an old name
+ * reads as "Wait time", as its row does. Every other change type's summary
+ * prints as sent. `hidden` is the rule (`ENGINE_HIDDEN` unless a test passes its own).
  */
 export function shownSummary(changeType: string, summary: string, hidden: RegExp = ENGINE_HIDDEN): string {
+  if (changeType === 'update' || changeType === 'bulk_update') return summary.replace(OLD_WAIT_NAMES, fieldLabel('booking_delay'))
   if (changeType !== 'harvest_apply') return summary
   const shown = summary
     .replace(/\bfrom the harvest pipeline\b/gi, ENGINE_PHRASE)

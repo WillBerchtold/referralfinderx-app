@@ -553,7 +553,7 @@
             " or ",
             {
               "kind": "ui",
-              "text": "Booking delay"
+              "text": "Wait time"
             },
             " and each office you open shows that line too."
           ],
@@ -962,7 +962,7 @@
             " and ",
             {
               "kind": "ui",
-              "text": "Booking"
+              "text": "Wait time"
             },
             "."
           ],
@@ -3350,7 +3350,7 @@
             ", ",
             {
               "kind": "ui",
-              "text": "Booking delay"
+              "text": "Wait time"
             },
             ", the answers ",
             {
@@ -3544,7 +3544,7 @@
             "kind": "em",
             "text": "New location for"
           },
-          " followed by the office's name. It copies the specialties, tags, booking delay, notes, both answers, the office-wide ages and the plans. Ages kept for one program are left behind. The name, street, town, website, phone and fax start blank."
+          " followed by the office's name. It copies the specialties, tags, wait time, notes, both answers, the office-wide ages and the plans. Ages kept for one program are left behind. The name, street, town, website, phone and fax start blank."
         ]
       },
       {

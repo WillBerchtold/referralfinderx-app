@@ -316,7 +316,7 @@ describe('tour steps', () => {
 
   it('says picked columns show in each office’s open view, not on the card', () => {
     const step = all.find((s) => s.key === 'columns')!
-    expect(step.body).toBe('Open Columns: it adds details such as booking delay to each office’s open view, and hides the ones you don’t need. Sort sits beside it.')
+    expect(step.body).toBe('Open Columns: it adds details such as wait time to each office’s open view, and hides the ones you don’t need. Sort sits beside it.')
     expect(step.body).not.toMatch(/\bcard\b/)
     expect(step.target).toEqual([tour('columns')])
     // Hands-on: done once its list is open, which closes again as the tour moves on.

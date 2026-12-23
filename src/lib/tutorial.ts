@@ -652,7 +652,7 @@ export const CHAPTERS: TourChapter[] = [
       {
         key: 'columns',
         title: 'Choose what each office shows',
-        body: 'Open Columns: it adds details such as booking delay to each office’s open view, and hides the ones you don’t need. Sort sits beside it.',
+        body: 'Open Columns: it adds details such as wait time to each office’s open view, and hides the ones you don’t need. Sort sits beside it.',
         target: t('columns'),
         // Its list, open, in the same light.
         also: [COLUMNS_LIST],
