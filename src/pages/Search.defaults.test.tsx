@@ -770,7 +770,7 @@ describe('Export these results', () => {
     expect(byId(3)).toContain(`"Labelled ${PT}"`)
     expect(byId(4)).toContain('"Listed as PT"')
     expect(byId(5)).toContain('"Through Dr. Sample"')
-    expect(byId(6)).toBe(`"Sample Office 6","${PT}","","Mill Town","Racine","262-555-0106","accepted","Ages not recorded","unknown","Main specialty"`)
+    expect(byId(6)).toBe(`"Sample Office 6","${PT}","","Mill Town","Racine","262-555-0106","Taking","Ages not recorded","unknown","Main specialty"`)
     expect(byId(1)).toContain('"Children under 18 · Adults 65 and over"')
     const layerLine = lines.find((l) => l.startsWith('"Sample Coast Office"'))!
     expect(layerLine).toContain('"Offered by Sample Rehab Partners; no specific office listed."')

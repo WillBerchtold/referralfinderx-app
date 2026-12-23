@@ -4,6 +4,7 @@ import {
 } from './exportRows'
 import type { DirectoryEntry, OfficeNode } from '../../lib/directory'
 import type { Office } from '../../lib/types'
+import { plainAnswer } from '../../lib/plainAnswers'
 
 const office = (over: Partial<Office> = {}): Office => ({
   id: 11,
@@ -95,6 +96,23 @@ describe('exportRows specialties', () => {
       'Office Name,Specialty,Subspecialty,Location,Region,Phone,New Patients,Ages seen,Spanish,Why listed',
     )
     expect(line).toContain('"Hematology; Oncology"')
+  })
+})
+
+describe('new patients', () => {
+  it('says the word the list says, in every view', () => {
+    const word = (over: Partial<Office>) => officeExportRow(office(over), '').newPatients
+    expect(word({ new_patients: 'accepted' })).toBe('Taking')
+    expect(word({ new_patients: 'declined' })).toBe('Not taking')
+    expect(word({ new_patients: 'unknown' })).toBe('Not sure')
+    expect(word({ new_patients: 'accepted', is_closed: true })).toBe('Closed')
+    expect(nodeExportRow(node({ new_patients: 'declined' }), '').newPatients).toBe('Not taking')
+    expect(nodeExportRow(node({ new_patients: '' }), '').newPatients).toBe('Not sure')
+  })
+
+  it('is read back as the same answer when the file is loaded as a list', () => {
+    const answers = ['accepted', 'declined', 'unknown'].map((a) => plainAnswer(officeExportRow(office({ new_patients: a as Office['new_patients'] }), '').newPatients, 'new_patients'))
+    expect(answers).toEqual(['Y', 'N', 'U'])
   })
 })
 
