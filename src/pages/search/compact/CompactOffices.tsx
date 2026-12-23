@@ -6,7 +6,7 @@ import type { Office } from '../../../lib/types'
 import { useToast } from '../../../ui/Toast'
 import type { OfficeSelection } from '../EveryOfficeList'
 import SectionHeader from '../SectionHeader'
-import { agesRepeatSection, sectionRuns, type AgeSection } from '../sections'
+import { agesRepeatSection, sectionRuns, type AgeSection, type SectionPlace } from '../sections'
 import OfficeCard from './OfficeCard'
 import OfficeDetails from './OfficeDetails'
 import OfficeRow from './OfficeRow'
@@ -28,6 +28,8 @@ export interface CompactOfficesProps {
   /** Search's selection store: the docked record's office gets `selected`. */
   selection: OfficeSelection
   sectionOf?: (o: Office) => AgeSection | null
+  /** The whole list's sections, where these offices are one page of it: a heading then says its place and count there. */
+  sections?: ReadonlyMap<string, SectionPlace>
   recordLoaders?: RecordLoaders
 }
 
@@ -67,18 +69,18 @@ const Face = memo(function Face({
 
 /**
  * Every office, compact: one row (List) or card (Cards)
- * per office of this page, in the server's order -- no bands; each says
+ * per office of this page, in the order it is given -- no bands; each says
  * its town then its group. An office opens in place like By group's: its
  * record is read on the first open, and its building's after that when it has
  * one, both kept for the page. The office name is a link to its record, which
  * Search's link capture docks beside the list. Sort and Columns stay in
- * `EveryOfficeTools`; with an age searched each age section keeps its header
- * and its own container.
+ * `EveryOfficeTools`; with an age searched, or a plan picked, each section
+ * keeps its header and its own container.
  */
 const officeIds = (list: Office[]) => list.map((o) => o.id)
 
 export default function CompactOffices({
-  offices: page, layout, selectedColumns, activeInsurances, searched, selection, sectionOf,
+  offices: page, layout, selectedColumns, activeInsurances, searched, selection, sectionOf, sections,
   recordLoaders = defaultRecordLoaders,
 }: CompactOfficesProps) {
   const baseId = useId()
@@ -172,14 +174,16 @@ export default function CompactOffices({
               )
             }
             const id = `${baseId}-s${r}`
+            const whole = sections?.get(run.section.key)
             return (
               <section key={`${run.section.key}-${r}`} aria-labelledby={id} className="grid gap-3.5">
                 <SectionHeader
                   section={run.section}
-                  count={run.rows.length}
+                  count={whole?.count ?? run.rows.length}
                   noun={['office', 'offices']}
-                  index={r + 1}
-                  total={runs.length}
+                  index={whole?.index ?? r + 1}
+                  total={whole ? sections!.size : runs.length}
+                  first={r === 0}
                   id={id}
                 />
                 {list(run.rows, starts[r])}

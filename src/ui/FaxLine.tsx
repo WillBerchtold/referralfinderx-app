@@ -78,7 +78,7 @@ export default function FaxLine({ say, fromPage }: {
   const day = `${formatWeekday(now).slice(0, 3)} ${formatDay(now)}`
   return (
     <>
-      <p ref={lineRef} className={'faxline ticking' + (printing ? ' printing' : '')} data-faxline="">
+      <p ref={lineRef} className={'faxline ticking' + (printing ? ' printing' : '')} title={wordsCut ? say.words : undefined} data-faxline="">
         <span className="fd">
           <b>{day}</b>
           <span className="tm">
@@ -96,7 +96,7 @@ export default function FaxLine({ say, fromPage }: {
           <span
             key={say.words}
             ref={wordsRef}
-            className={'fw' + (retyped ? ' retype' : '') + (say.problem ? ' problem' : '') + (wordsCut ? ' hidden' : '')}
+            className={'fw' + (retyped ? ' retype' : '') + (say.problem ? ' problem' : '') + (wordsCut ? ' sr-only' : '')}
             title={say.words}
           >
             {say.words}
@@ -117,7 +117,8 @@ export default function FaxLine({ say, fromPage }: {
  * The line is one row: the day and the time, the search in words, then the
  * count. Words cut to "Ev…" or "Pick a specialty to start, …" say nothing
  * so they show only when they fit whole;
- * otherwise they give way and the day, the time and the count keep the row.
+ * otherwise they give way and the day, the time and the count keep the row:
+ * a screen reader still reads them, and the line's title holds them.
  * The same rule at a desk and on a phone (at 1024 the bar's room is short
  * of the start page's words). The page's title still
  * says what the page is. Measured after layout and again whenever the row
@@ -136,12 +137,12 @@ function useWordsCut(
     const row = line.current
     if (!say.words || !row || typeof ResizeObserver === 'undefined') return undefined
     const text = say.words
-    // The words' own width, read while they are drawn (never while hidden).
+    // The words' own width, read while they are drawn (never while they give way).
     let need = 0
     const check = () => {
       const w = words.current
       if (!w) return
-      if (!w.classList.contains('hidden')) need = w.scrollWidth + (w.offsetWidth - w.clientWidth)
+      if (!w.classList.contains('sr-only')) need = w.scrollWidth + (w.offsetWidth - w.clientWidth)
       let others = 0
       for (const child of row.children) if (child !== w) others += (child as HTMLElement).offsetWidth
       const cs = getComputedStyle(row)

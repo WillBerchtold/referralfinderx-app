@@ -1,5 +1,6 @@
 import { forwardRef, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import { NO_PHRASE, keepPlace, namesAny, readPhrase, samePhraseFilters, writePhrase, writePlace, type PhraseFilters, type PhraseVocabulary } from '../../lib/phrase'
+import { NO_PHRASE, filtersOf, keepPlace, namesAny, readPhrase, samePhraseFilters, writePhrase, writePlace, type PhraseFilters, type PhraseVocabulary } from '../../lib/phrase'
+import { isSure, sayMeaning, type Meaning } from '../../lib/everydayWords'
 import { detectSensitive } from '../../lib/sensitiveData'
 import { Icon, type IconName } from '../../map/Icon'
 import { isIndexId, loadPlaceIndex, loadZips, onPlacesLoaded, peekPlaceIndex, plain, type Place } from '../../map/placeIndex'
@@ -30,13 +31,19 @@ const touchScreen = () => typeof window.matchMedia === 'function' && window.matc
 
 const KIND_ICON: Record<Suggestion['kind'], IconName> = { place: 'pin', specialty: 'heart', plan: 'shield', office: 'group' }
 const KIND_WORD: Record<Suggestion['kind'], string> = { place: 'Place', specialty: 'Specialty', plan: 'Plan', office: 'Office' }
+/** The offices whose whole name these words are. */
+const whole = (offices: readonly OfficeHit[], words: string) => offices.filter(o => plain(o.name) === plain(words))
+/** A specialty offered for another word: why is said under its name ("Treats back pain"), so both read whole on a phone. */
+const leads = (item: Suggestion) => item.kind === 'specialty' && !!item.detail && item.detail !== KIND_WORD.specialty
 
 /**
  * The map page's one search box: "Search by specialty, place or plan". A typed
  * phrase becomes the page's filters as it is typed (lib/phrase.ts), and the
  * filters show as chips under it. Words the lists do not know never stop the
  * rest: the box waits a moment, then applies what it read and says which
- * words it left out. Words that name no place keep the page's place, and the
+ * words it left out. An everyday word ("diabetes", "blue cross") says what it
+ * shows, asks which one is meant, or says the directory has none
+ * (lib/everydayWords.ts). Words that name no place keep the page's place, and the
  * box says so; an empty box clears it. A list under the box suggests places, specialties,
  * plans and offices as the words come; arrow keys, Enter and Escape work it.
  * Text that looks like a patient's details is never read: the search pauses
@@ -46,6 +53,7 @@ const PhraseBox = forwardRef<HTMLInputElement, Props>(function PhraseBox({ vocab
   const [text, setText] = useState(() => writePhrase(current, vocabulary))
   const [note, setNote] = useState('')
   const [unused, setUnused] = useState<string[]>([])
+  const [said, setSaid] = useState<Meaning[]>([])
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(-1)
   const [offices, setOffices] = useState<{ text: string; hits: OfficeHit[] }>({ text: '', hits: [] })
@@ -82,6 +90,7 @@ const PhraseBox = forwardRef<HTMLInputElement, Props>(function PhraseBox({ vocab
       // A place the page has moved to, or whose name has just arrived, is written out in the box.
       if (!samePhraseFilters(listsOnly ? reading : keepPlace(reading, seen.current), current)) {
         if (follow.typed) setFollow(f => ({ ...f, typed: false }))
+        setSaid([])
         setText(writePhrase(current, vocabulary))
       }
     }
@@ -98,7 +107,7 @@ const PhraseBox = forwardRef<HTMLInputElement, Props>(function PhraseBox({ vocab
   const settle = () => { typing.current = false }
   useEffect(() => () => { window.clearTimeout(timer.current); window.clearTimeout(awaitTimer.current) }, [])
   // The place names arrive after the box is first used: read the words again then.
-  const latest = useRef({ text, read: (_value: string, _now: boolean) => {}, finish: (_found: OfficeHit[]) => {} })
+  const latest = useRef({ text, hits: [] as OfficeHit[], read: (_value: string, _now: boolean) => {}, finish: (_found: OfficeHit[]) => {} })
   useEffect(() => onPlacesLoaded(() => {
     setLoaded(n => n + 1)
     if (input.current && document.activeElement === input.current && latest.current.text.trim()) latest.current.read(latest.current.text, false)
@@ -124,7 +133,8 @@ const PhraseBox = forwardRef<HTMLInputElement, Props>(function PhraseBox({ vocab
   const shown = active < items.length ? active : -1
 
   // The words whose offices are being looked up, and whether Enter was pressed on them meanwhile.
-  const asked = useRef({ text: '', enter: false })
+  // `apply`: a search an everyday word makes, held until the names say the words are not an office's own.
+  const asked = useRef<{ text: string; enter: boolean; apply?: (found: OfficeHit[]) => void }>({ text: '', enter: false })
   function lookUp(value: string) {
     asked.current = { text: '', enter: false }
     // Five digits (or the start of them) load their ZIP file.
@@ -135,9 +145,10 @@ const PhraseBox = forwardRef<HTMLInputElement, Props>(function PhraseBox({ vocab
     void findOffices(words).catch((): OfficeHit[] => []).then(found => {
       setOffices({ text: value, hits: found })
       if (asked.current.text !== value) return
-      const { enter } = asked.current
+      const { enter, apply } = asked.current
       asked.current = { text: '', enter: false }
       if (enter) latest.current.finish(found)
+      else apply?.(found)
     })
   }
 
@@ -146,36 +157,45 @@ const PhraseBox = forwardRef<HTMLInputElement, Props>(function PhraseBox({ vocab
     const findings = detectSensitive(value)
     if (findings.length) {
       setUnused([])
+      setSaid([])
       setNote('Search paused: this looks like ' + findings.map(f => f.label.replace(/^Looks like /, '')).join(' and ') + '. Search by specialty, place or plan only.')
       return
     }
     setNote('')
     if (!value.trim()) {
       setUnused([])
+      setSaid([])
       send(NO_PHRASE, now)
       return
     }
     const reading = readPhrase(value, vocabulary)
-    const apply = () => {
+    const apply = (found = latest.current.hits) => {
+      // An office's whole name is that office, whatever its words mean elsewhere: the list offers it.
+      if (!now && reading.said && whole(found, value).length) return
+      setSaid(reading.said ?? [])
       if (!namesAny(reading)) {
-        setUnused([])
-        setNote('Try a specialty, a town, county, state or ZIP code, a plan, or an office’s name.')
+        setUnused(reading.rest)
+        if (!reading.said) setNote('Try a specialty, a town, county, state or ZIP code, a plan, or an office’s name.')
         return
       }
-      const { rest, ...filters } = keepPlace(reading, current)
-      setUnused(rest)
+      const kept = keepPlace(reading, current), filters = filtersOf(kept)
+      setUnused(kept.rest)
       if (!samePhraseFilters(filters, current)) send(filters, now)
       else if (now) settle()
     }
     // A place from the national list may be the start of a longer word ("de" is Delaware, and "dermatologist"): wait.
     const moving = reading.location !== null && reading.location !== current.location && isIndexId(reading.location) && !reading.location.startsWith('zip:')
-    if (now || (!reading.rest.length && !moving)) apply()
+    if (now || (!reading.rest.length && !reading.said && !moving)) apply()
     else {
       setUnused([])
-      timer.current = window.setTimeout(apply, SETTLE_MS)
+      setSaid([])
+      timer.current = window.setTimeout(() => {
+        if (reading.said && asked.current.text === value) asked.current.apply = apply
+        else apply()
+      }, SETTLE_MS)
     }
   }
-  useLayoutEffect(() => { latest.current = { text, read, finish } })
+  useLayoutEffect(() => { latest.current = { text, hits, read, finish } })
 
   function pick(item: Suggestion) {
     window.clearTimeout(timer.current)
@@ -183,6 +203,7 @@ const PhraseBox = forwardRef<HTMLInputElement, Props>(function PhraseBox({ vocab
     setActive(-1)
     setNote('')
     setUnused([])
+    setSaid([])
     if (item.office) {
       setText(item.office.name)
       settle()
@@ -203,21 +224,28 @@ const PhraseBox = forwardRef<HTMLInputElement, Props>(function PhraseBox({ vocab
   }
 
   function finish(found: OfficeHit[]) {
-    setOpen(false)
-    const named = namesAny(reading)
+    // A word that may mean several keeps the list open, to choose from.
+    const asks = reading.said?.some(m => m.here.length && !isSure(m)) ?? false
+    setOpen(asks)
+    const named = namesAny(reading) || Boolean(reading.said)
     // One office's whole name and Enter: that office, though its name holds a specialty or a town. The start of a name that says nothing else: the first.
-    const exact = found.filter(o => plain(o.name) === plain(text))
-    const office = exact.length === 1 ? exact[0] : !named && found[0]
+    // An everyday word beside others an office's name holds ("Quarrywyn Heart") is that name.
+    const exact = whole(found, text)
+    const inName = !named || Boolean(reading.said && reading.rest.length)
+    const office = exact.length === 1 ? exact[0] : inName && found[0]
     if (office) return pick({ key: 'office', kind: 'office', label: office.name, office })
     read(text, true)
     // A search the box could not read keeps the keyboard, to fix the words.
-    if (named && !sensitive) putAway()
+    if (named && !asks && !sensitive) putAway()
   }
 
-  // While the list is open, a word it offers to finish is not left out yet.
-  const left = unused.filter(word => !items.some(i => plain(i.label).split(' ').some(w => w.startsWith(word))))
+  // While the list is open, a word it offers to finish is not left out yet, and neither is a condition waiting for it ("diabetes in mil").
+  const unfinished = unused.filter(word => items.some(i => plain(i.label).split(' ').some(w => w.startsWith(word))))
+  const left = unfinished.length ? readPhrase(plain(text).split(' ').filter(w => !unfinished.includes(w)).join(' '), vocabulary).rest : unused
   const still = namesAny(reading) && !reading.location ? writePlace(current, vocabulary, moved ? 'the point you set' : undefined) : ''
-  const say = note || [still && `Still ${still}.`, left.length && `Not used: ${left.join(' ')}. Filters has more choices.`].filter(Boolean).join(' ')
+  const every = said.some(m => m.of === 'specialty' && !m.here.length) && namesAny(reading) && !reading.specialty
+  const notUsed = left.length > 0 && `Not used: ${left.join(' ')}.`
+  const say = (note ? [notUsed, note] : [...said.map(sayMeaning), every && 'Every specialty is shown.', still && `Still ${still}.`, notUsed && notUsed + ' Filters has more choices.']).filter(Boolean).join(' ')
 
   const option = (i: number) => `${list}-${i}`
   return <div className="mx-phrase-wrap" ref={wrap}>
@@ -259,8 +287,8 @@ const PhraseBox = forwardRef<HTMLInputElement, Props>(function PhraseBox({ vocab
         className={i === shown ? 'mx-on' : undefined}
         onMouseDown={e => e.preventDefault()} onMouseMove={() => { if (i !== shown) setActive(i) }} onClick={() => pick(item)}>
         <Icon name={KIND_ICON[item.kind]} size={16} />
-        <span className="mx-what"><b>{item.label}</b>{item.office && <small>{item.detail}</small>}</span>
-        <span className="mx-kind">{item.office ? KIND_WORD.office : item.detail ?? KIND_WORD[item.kind]}</span>
+        <span className="mx-what"><b>{item.label}</b>{(item.office || leads(item)) && <small>{item.detail}</small>}</span>
+        {!leads(item) && <span className="mx-kind">{item.office ? KIND_WORD.office : item.detail ?? KIND_WORD[item.kind]}</span>}
       </li>)}
     </ul>
     <p id="mx-phrase-note" className="mx-phrase-note" role="status">{say}</p>

@@ -10,6 +10,7 @@ import { telHref } from '../lib/site'
 import { agesFact } from '../lib/directory'
 import { officeChangeLink } from '../lib/deepLinks'
 import { FROM_SEARCH } from '../lib/backToSearch'
+import { NOT_ON_MAP } from './words'
 
 export function Telephone({ number, tabIndex }: { number: string; tabIndex?: number }) {
   if (!number.replace(/\D/g, '')) return <>Unknown</>
@@ -23,7 +24,7 @@ export function Status({ row: { office }, compact }: { row: Candidate; compact?:
   const known = office.is_closed || office.new_patients === 'accepted' || office.new_patients === 'declined'
   // The card's line is already headed "New patients"; in a row the words stand alone.
   const label = known || compact ? intake(office) : 'Not sure'
-  const short = office.is_closed ? 'Closed' : taking(office) ? 'Taking' : known ? 'Not taking' : label
+  const short = office.is_closed ? 'Closed' : taking(office) ? 'Taking' : known ? 'Not taking' : 'Taking: not sure'
   return <span className={taking(office) ? 'mx-status mx-yes' : 'mx-status'} title={label}>
     {compact && <span className="mx-short" aria-hidden="true">{short}</span>}
     <span className="mx-long">{label}</span>
@@ -38,8 +39,10 @@ export function PlanAnswers({ office, plans }: { office: Office; plans: readonly
   </span>
 }
 
-export function OfficeCard({ row, plans: picked, from, onStreet, zoomed, maySuggest }: {
+export function OfficeCard({ row, plans: picked, from, onStreet, zoomed, maySuggest, mapped = false }: {
   row: Candidate
+  /** The map holds places, so an office without one is said to be off it. */
+  mapped?: boolean
   /** The plans the search is filtered by. */
   plans: readonly string[]
   from: string
@@ -65,9 +68,9 @@ export function OfficeCard({ row, plans: picked, from, onStreet, zoomed, maySugg
   }
   return <div className="mx-cardbody">
     <div className="mx-title">
-      <span className="mx-letter">{letter}</span>
+      {letter && <span className="mx-letter">{letter}</span>}
       <div><h2>{office.provider_name}</h2>
-        <p>{office.specialty}{Number.isFinite(distance) && <> · {distance.toFixed(1)} mi from {from}</>}</p>
+        <p>{office.specialty}{Number.isFinite(distance) ? <> · {distance.toFixed(1)} mi from {from}</> : mapped && !row.point && <> · {NOT_ON_MAP}</>}</p>
       </div>
     </div>
     <div className="mx-location">

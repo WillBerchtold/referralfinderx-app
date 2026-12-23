@@ -524,6 +524,20 @@ describe('past the cap, and offices with no point', () => {
     fireEvent.click(screen.getByText('Map area'))
     expect(ids()).toContain(list[2].id)
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('1 not on the map')
+    // Its card says so too, and has no empty circle where a letter would be.
+    fireEvent.click(row.querySelector('button') ?? row)
+    const title = document.querySelector('.mx-card .mx-title')!
+    expect(title).toHaveTextContent('Not on the map')
+    expect(title.querySelector('.mx-letter')).toBeNull()
+  })
+
+  it('says nothing of the map while the places on it are still loading', async () => {
+    const loading = { ...model, pins: { ...model.pins, status: 'loading' as const, points: points.slice(0, 2), unplaced: 1 } }
+    render(<MemoryRouter><MapDirectory {...loading} /></MemoryRouter>)
+    await screen.findByText('Origin')
+    fireEvent.click(document.querySelector('[data-row] button')!)
+    expect(document.querySelector('.mx-card')).not.toBeNull()
+    expect(document.body.textContent).not.toMatch(/not on the map/i)
   })
 })
 
@@ -585,7 +599,7 @@ describe('with a plan picked', () => {
       render(page({ plans, offices: [{ ...list[0], new_patients: 'unknown', insurance }] }))
       await screen.findByText('Origin')
       expect(rows()[0].querySelector('.mx-line .mx-status .mx-long')).toHaveTextContent('New patients: not sure')
-      expect(rows()[0].querySelector('.mx-line .mx-status .mx-short')).toHaveTextContent('New patients: not sure')
+      expect(rows()[0].querySelector('.mx-line .mx-status .mx-short')).toHaveTextContent('Taking: not sure')
       fireEvent.click(screen.getByText('Two suites'))
       return [...document.querySelectorAll('.mx-fact')].map(f => f.textContent)
     }

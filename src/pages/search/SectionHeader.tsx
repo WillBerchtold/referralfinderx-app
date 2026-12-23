@@ -25,19 +25,21 @@ export function SectionDot({ tone, className = '' }: { tone: SectionTone; classN
 
 export interface SectionHeaderProps {
   section: AgeSection
-  /** What the section holds -- offices in Every office, groups and offices
-   *  on their own in By group. */
+  /** What the section holds, on this page and the others -- offices in Every
+   *  office, groups and offices on their own in By group. */
   count: number
   /** The count's noun for screen readers, singular and plural. */
   noun: readonly [string, string]
-  /** 1-based place of this section among the page's sections. */
+  /** 1-based place of this section among the list's sections. */
   index: number
   total: number
+  /** The first on this page, which sits close to the results line: the list's first unless said. */
+  first?: boolean
   id: string
 }
 
 /**
- * One age section's heading, shared by By group and Every office:
+ * One section's heading, for a patient's age or the picked plans, shared by By group and Every office:
  * the design's kicker ("Section 2 of 4" on its glyph tile), then the status dot,
  * the tier's divider words and the count at the 19 size, then a rule in the
  * section's tone that fades into the line color. Generous space above, so a
@@ -45,10 +47,10 @@ export interface SectionHeaderProps {
  * the one scroller, and a pinned heading over the cards would need a solid
  * band across the page's glass background.
  */
-export default function SectionHeader({ section, count, noun, index, total, id }: SectionHeaderProps) {
+export default function SectionHeader({ section, count, noun, index, total, first = index === 1, id }: SectionHeaderProps) {
   return (
     <div
-      className={index > 1 ? 'pt-8 max-[47.5rem]:pt-6' : 'pt-1'}
+      className={first ? 'pt-1' : 'pt-8 max-[47.5rem]:pt-6'}
       data-age-tier={section.key}
       data-tone={section.tone}
       style={{ '--s': TONE_VAR[section.tone] } as CSSProperties}
@@ -56,7 +58,7 @@ export default function SectionHeader({ section, count, noun, index, total, id }
       {/* The spec's kicker on its glyph tile, as the tree's "Place 1 of 2". */}
       <span className="kicker">
         <span className="k-ico">
-          <DirGlyph name="person" />
+          <DirGlyph name={section.about === 'plan' ? 'check' : 'person'} />
         </span>
         Section <span className="num">{index}</span> of <span className="num">{total}</span>
       </span>

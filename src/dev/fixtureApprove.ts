@@ -1,6 +1,6 @@
 import { easternTodayISO } from '../lib/dates'
 import type { ChangeRequest, ChangeRequestPayload, ChangeRequestSiteIn, HistoryChange, InsuranceStatus, Office, OfficeAgesPatch } from '../lib/types'
-import { fixtureProfile, historyEvents, offices, ref } from './fixtureData'
+import { fixtureProfile, fixtureTownText, historyEvents, offices, ref } from './fixtureData'
 
 /**
  * What the API's approval writes (`approve_change_request`), done to the
@@ -46,7 +46,10 @@ function written(office: Office, payload: ChangeRequestPayload, setAges: (office
     changes.push({ field, kind, after, current: after, still_applies: true })
     if (after !== before) changed++
   }
-  for (const [key, value] of Object.entries(payload)) {
+  // A town picked from the list is stored in the list's own words ("Milwaukee, WI"), whatever text came with it.
+  const town = fixtureTownText(payload.place) ?? fixtureTownText(payload.town)
+  if (town) next.region = town.region
+  for (const [key, value] of Object.entries(town ? { ...payload, location: town.location } : payload)) {
     if (OTHER_KEYS.has(key) || typeof value !== 'string') continue
     if (STATUS_FIELDS.has(key) || TEXT_FIELDS.has(key)) {
       Object.assign(next, { [key]: value })

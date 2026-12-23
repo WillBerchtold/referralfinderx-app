@@ -366,7 +366,9 @@ export default function MapDirectory(props: Props) {
   const projected = rows.flatMap(r => r.point ? [r.point] : [])
   // Past the cap a row can miss its pin only because the pins are a
   // different thousand: the capped line says what the page holds instead.
-  const unplaced = ready && !capped && pins.status !== 'nomap' && pins.status !== 'error' ? rows.length - projected.length : 0
+  // While the pins load, no row's place is known yet.
+  const mapped = ready && !capped && pins.status !== 'nomap' && pins.status !== 'error'
+  const unplaced = mapped ? rows.length - projected.length : 0
   // Another place around the same offices is a new view of the map.
   const visiblePins = { ...pins, key: near ? near.id + ' ' + lastKey : lastKey, points: projected }
   const known = plans.length ? rows.filter(r => confirmed(r.office, plans)).length : 0
@@ -467,7 +469,7 @@ export default function MapDirectory(props: Props) {
             </div> : rows.map((row, i) => <Fragment key={row.office.id}>
               {plans.length > 0 && i === known && <h2 className="mx-divider">{unconfirmedLine(plans)}</h2>}
               <Result row={row} town={near ? '' : town} plans={plans} hot={hot === row.office.id} hover={setHot} open={show}
-                current={row.office.id === current} mapped={pins.status !== 'nomap' && pins.status !== 'error'}
+                current={row.office.id === current} mapped={mapped}
                 badged={!badged || badged.has(row.office.id)} full={props.full} />
             </Fragment>)}
           {props.add && !(pending && !rows.length) && <p className="mx-add">{props.add}</p>}
@@ -483,7 +485,7 @@ export default function MapDirectory(props: Props) {
             <button className="mx-icon" aria-label="Next office" disabled={index + 1 === rows.length} onClick={() => step(index + 1)}><Icon name="right" /></button>
           </>}
         </div>
-        {selected ? <OfficeCard key={selected.office.id} row={selected} plans={plans} from={from} zoomed={zoomed} onStreet={() => setZoomed(!zoomed)} maySuggest={props.maySuggest} /> :
+        {selected ? <OfficeCard key={selected.office.id} row={selected} plans={plans} from={from} zoomed={zoomed} onStreet={() => setZoomed(!zoomed)} maySuggest={props.maySuggest} mapped={mapped} /> :
           <SuitePicker rows={chosen} plans={plans} choose={id => { setSelection([id]); setZoomed(true) }} />}
       </section>}
     </MapStage>

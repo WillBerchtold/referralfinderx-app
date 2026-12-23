@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { DirectoryEntry, OfficeNode } from '../../lib/directory'
 import type { AgeMatch, Office } from '../../lib/types'
 import {
-  AGE_TIER_ORDER, CONFIRMED_LABEL, UNREAD_LABEL, ageSectionOf, entryOffices, groupSections, sectionRuns,
+  AGE_TIER_ORDER, CONFIRMED_LABEL, UNREAD_LABEL, ageSectionOf, confirmedFirst, entryOffices, groupSections, planSectionOf, sectionPlaces, sectionRuns,
 } from './sections'
 
 // Lane AG: the age sections Every office and By group share. Synthetic ids only.
@@ -110,5 +110,37 @@ describe('groupSections (By group)', () => {
     expect(entryOffices(entry).map((o) => o.id)).toEqual([10])
     const out = groupSections([entry], facts([row(10, 'partial'), row(11, 'match')]), sectionOf)
     expect(out[0].section!.label).toBe('Sees part of this age group')
+  })
+})
+
+describe('plans picked in Every office', () => {
+  const row = (id: number, answer: 'accepted' | 'unknown', extra: Partial<Office> = {}) =>
+    ({ id, insurance: { Medicare: answer }, ...extra }) as unknown as Office
+
+  it('puts the offices confirmed for a plan first and keeps the order inside each part', () => {
+    const list = [row(1, 'unknown'), row(2, 'accepted'), row(3, 'unknown'), row(4, 'accepted')]
+    expect(confirmedFirst(list, ['Medicare']).map((o) => o.id)).toEqual([2, 4, 1, 3])
+    expect(confirmedFirst(list, []).map((o) => o.id)).toEqual([1, 2, 3, 4])
+  })
+
+  it('lets a searched age lead', () => {
+    const list = [row(1, 'unknown', { age_match: 'match' }), row(2, 'accepted', { age_match: 'match' }), row(3, 'accepted', { age_match: 'not_recorded' })]
+    expect(confirmedFirst(list, ['Medicare']).map((o) => o.id)).toEqual([2, 1, 3])
+  })
+
+  it('keeps each age heading in one piece, where one tier has two', () => {
+    const sees = 'Sees children · ages not confirmed', not = 'Does not see children · ages not confirmed'
+    const list = [[sees, 'unknown'], [not, 'accepted'], [sees, 'accepted'], [not, 'unknown']].map(([age_match_text, answer], i) =>
+      row(i + 1, answer as 'accepted', { age_match: 'likely', age_match_text }))
+    const ordered = confirmedFirst(list, ['Medicare'])
+    expect(ordered.map((o) => o.id)).toEqual([3, 1, 2, 4])
+    const sections = sectionPlaces(ordered, (o) => ageSectionOf(o, child))
+    expect([...sections]).toEqual([['Sees children, ages not confirmed', { index: 1, count: 2 }], ['Does not see children, ages not confirmed', { index: 2, count: 2 }]])
+  })
+
+  it('names the two parts as the map does', () => {
+    expect(planSectionOf(row(1, 'accepted'), ['Medicare'])).toMatchObject({ label: 'Confirmed for Medicare', tone: 'ok' })
+    expect(planSectionOf(row(1, 'unknown'), ['Medicare'])).toMatchObject({ label: 'Not confirmed for Medicare', tone: 'unknown' })
+    expect(planSectionOf(row(1, 'unknown'), ['Medicare', 'Medicaid', 'Tarnwell']).label).toBe('Not confirmed for any of these plans')
   })
 })

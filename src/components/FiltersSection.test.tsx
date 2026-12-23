@@ -360,6 +360,19 @@ describe('FiltersSection', () => {
     expect([...seg.querySelectorAll('[data-w]')].map((w) => w.textContent)).toEqual(['Physical', 'Medicine', 'and', 'Rehabilitation'])
   })
 
+  it('finds a choice by another name for it, after the names that match, with the reason where there is one', () => {
+    const onChange = vi.fn()
+    const meant = (typed: string) => typed === 'diab' ? [{ value: 'Dermatology', why: 'Treats diabetes' }, { value: 'Not on this list' }] : []
+    render(<FiltersSection fields={[makeField({ meant, onChange })]} />)
+    fireEvent.click(segment(/^Specialty, Any$/))
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'diab' } })
+    const rows = within(screen.getByRole('group', { name: 'Specialty' })).getAllByRole('button')
+    expect(rows.map((r) => r.textContent)).toEqual([expect.stringContaining('Dermatology')])
+    expect(rows[0]).toHaveTextContent('Treats diabetes')
+    fireEvent.click(rows[0])
+    expect(onChange).toHaveBeenCalledWith(['Dermatology'])
+  })
+
   it('without wholeWord a value stays one plain text node', () => {
     render(<FiltersSection fields={[makeField({ values: ['Cardiology'] })]} />)
     expect(segment(/^Specialty, Cardiology$/).querySelector('[data-w]')).toBeNull()

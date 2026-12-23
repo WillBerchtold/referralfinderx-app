@@ -5,7 +5,7 @@ import { DecompressionStream, ReadableStream } from 'node:stream/web'
 import { readWorkbook } from './spreadsheet'
 import {
   MAX_LISTED_PLANS, MAX_ROWS, NOTES_REASON, buildList, csvCell, findHeader, guessField, insuranceNames, insurerMark, insurerWords, leftOutCsv, phoneNumbers,
-  readColumns, rowWords, sampleCsv, splitAddress, splitTownState, zipText, type Column,
+  readColumns, rowWords, sampleCsv, splitAddress, splitPlace, splitTownState, zipText, type Column,
 } from './listColumns'
 import { readCsv } from './spreadsheet'
 
@@ -184,6 +184,56 @@ describe('Cells written another way', () => {
     expect(list.formats.state).toEqual({ count: 2, from: 'Ohio', to: 'OH' })
     expect(list.formats.phone).toEqual({ count: 2, from: '(614) 555-0100', to: '614-555-0100' })
     expect(list.formats.postal).toEqual({ count: 1, from: '432151234', to: '43215-1234' })
+  })
+})
+
+describe('A ZIP code that lost its first zero', () => {
+  const load = (rows: string[][], given = {}) => {
+    const built = buildList(rows, 0, readColumns(rows, 0), undefined, given)
+    return { ...built, zips: built.rows.map((r) => r[built.columns.indexOf('postal code')] ?? '') }
+  }
+  const sheet = [['Name', 'Town', 'State', 'ZIP'], ['A', 'Warwick', 'RI', '2886'], ['B', 'Boston', 'Massachusetts', '21081234'],
+    ['C', 'Bangor', 'ME', '04401'], ['D', 'Columbus', 'OH', '4321'], ['E', 'Akron', 'OH', '4321'], ['F', 'Dover', 'NH', '2886']]
+
+  it('gets it back where the state has that ZIP, and is counted', () => {
+    const got = load(sheet)
+    expect(got.zips.slice(0, 3)).toEqual(['02886', '02108-1234', '04401'])
+    expect(got.zeros).toEqual({ count: 2, from: '2886', to: '02886' })
+    expect(got.formats.postal).toBeUndefined()
+  })
+
+  it('is left blank and asked where the state has no such ZIP, once per value and state', () => {
+    const got = load(sheet)
+    expect(got.zips.slice(3)).toEqual(['', '', ''])
+    expect(got.shortZips.map((z) => [z.text, z.zip, z.state, z.count])).toEqual([['4321', '04321', 'OH', 2], ['2886', '02886', 'NH', 1]])
+    const answered = load(sheet, { decided: new Map([[got.shortZips[1].key, 'Y']]) })
+    expect(answered.zips.slice(3)).toEqual(['', '', '02886'])
+    expect(answered.shortZips).toHaveLength(2)
+  })
+
+  it('knows the ZIP codes of Fishers Island, Puerto Rico, the Virgin Islands and military mail', () => {
+    const got = load([['Name', 'Town', 'State', 'ZIP'], ['A', 'Fishers Island', 'NY', '6390'], ['B', 'San Juan', 'Puerto Rico', '969'],
+      ['C', 'Christiansted', 'U.S. Virgin Islands', '820'], ['D', 'APO', 'AE', '9012'], ['E', 'Yonkers', 'NY', '6391']])
+    expect(got.zips).toEqual(['06390', '00969', '00820', '09012', ''])
+    expect(got.shortZips.map((z) => z.text)).toEqual(['6391'])
+    expect(splitTownState('San Juan, PR 00901')).toEqual({ town: 'San Juan', state: 'PR', postal: '00901' })
+    expect(splitTownState('St. Thomas, Virgin Islands 00802')).toEqual({ town: 'St. Thomas', state: 'VI', postal: '00802' })
+  })
+
+  it('goes by the state given for the rows that have none', () => {
+    const rows = [['Name', 'Town', 'ZIP'], ['A', 'Warwick', '2886']]
+    expect(load(rows).shortZips[0]).toMatchObject({ text: '2886', state: '' })
+    expect(load(rows, { stateFor: () => 'RI' })).toMatchObject({ zips: ['02886'], shortZips: [] })
+  })
+
+  it('is read in a cell that holds the whole place, only after a state that has it', () => {
+    expect(splitTownState('Providence, RI 2903')).toEqual({ town: 'Providence', state: 'RI', postal: '02903' })
+    expect(splitAddress('12 Main St, Suite 4, Newark, New Jersey 7102-1234')).toEqual(
+      { street: '12 Main St, Suite 4', town: 'Newark', state: 'NJ', postal: '07102-1234' })
+    expect(splitTownState('Columbus, OH 4321')).toBeNull()
+    expect(splitPlace('12 Main St, Suite 2903')).toMatchObject({ street: '12 Main St, Suite 2903', postal: '' })
+    expect(load([['Name', 'Location'], ['A', 'Providence, RI 2903'], ['B', 'Warwick, RI 02886']])).toMatchObject(
+      { zips: ['02903', '02886'], zeros: { count: 1, from: '2903', to: '02903' } })
   })
 })
 

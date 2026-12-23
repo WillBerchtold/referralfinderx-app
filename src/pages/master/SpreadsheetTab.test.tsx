@@ -504,13 +504,44 @@ describe('Load a spreadsheet', () => {
     const choice = await screen.findByRole('region', { name: 'Your choice' })
     const toCheck = within(choice).getByRole('list', { name: 'Answers to check' })
     expect(within(toCheck).getAllByRole('listitem').map((li) => li.querySelector('p')?.textContent))
-      .toEqual(['Spanish: ‘N/A’, 2 offices', 'Spanish: ‘Not sure’, 1 office'])
+      .toEqual(['Spanish: ‘N/A’, 2 offices'])
     const na = within(toCheck).getByRole('combobox', { name: 'Spanish: N/A' })
     expect(shown(na)).toBe('Leave unknown')
     pick(na, 'Yes')
     await waitFor(() => expect(h.previewList).toHaveBeenCalledTimes(2))
     const again: ListLoadBody = h.previewList.mock.calls[1][0]
     expect(again.rows.map((r) => r[again.columns.indexOf('Spanish')])).toEqual(['Yes', '', 'Yes'])
+  })
+
+  it('says which ZIP codes got their first zero back, and asks about one the state does not have', async () => {
+    await chooseFile(`Name,Specialty,Town,State,ZIP\nHarbor Example,Cardiology,Warwick,RI,2886\nBay Example,Cardiology,Cranston,RI,2910\n`
+      + `Cove Example,Cardiology,Columbus,OH,4321\n`, 'offices.csv')
+    await review()
+    expect(await screen.findByText('2 ZIP codes were missing zeros at the front, now put back: 2886 is 02886.')).toBeInTheDocument()
+    const zips = (n: number) => {
+      const sent: ListLoadBody = h.previewList.mock.calls[n][0]
+      return sent.rows.map((r) => r[sent.columns.indexOf('postal code')])
+    }
+    expect(zips(0)).toEqual(['02886', '02910', ''])
+    const asked = screen.getByRole('list', { name: 'ZIP codes to check' })
+    expect(within(asked).getByRole('listitem')).toHaveTextContent('ZIP: ‘4321’, OH, 1 office04321 is not a ZIP code in Ohio')
+    const choice = within(asked).getByRole('combobox', { name: 'ZIP: 4321, OH' })
+    expect(shown(choice)).toBe('Leave it blank')
+    pick(choice, 'Use 04321')
+    await waitFor(() => expect(h.previewList).toHaveBeenCalledTimes(2))
+    expect(zips(1)).toEqual(['02886', '02910', '04321'])
+  })
+
+  it('reads a short ZIP code again when the state of the rows without one is chosen', async () => {
+    h.listImportState.mockResolvedValue({ offices: 0, can_load: true, towns_loaded: true, states: ['RI', 'CT'], tags: [] })
+    await chooseFile(`Name,Specialty,Town,ZIP\nHarbor Example,Cardiology,Warwick,2886\n`, 'offices.csv')
+    await review()
+    expect(await screen.findByText('These offices give no state to check it by')).toBeInTheDocument()
+    pick(screen.getByRole('combobox', { name: /no state/ }), 'Use Rhode Island for 1 row with no state')
+    await waitFor(() => expect(h.previewList).toHaveBeenCalledTimes(2))
+    const sent: ListLoadBody = h.previewList.mock.calls[1][0]
+    expect(sent.rows[0][sent.columns.indexOf('postal code')]).toBe('02886')
+    expect(screen.queryByText('These offices give no state to check it by')).toBeNull()
   })
 
   it('shows the first 8 values to check, most offices first, and the rest on request', async () => {

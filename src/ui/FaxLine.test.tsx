@@ -37,22 +37,26 @@ const words = () => document.querySelector('.faxline .fw') as HTMLElement
 describe('the fax line\'s words on a phone', () => {
   it('give way whole where they would be cut, and the count stays', () => {
     render(<FaxLine say={{ words: 'Every request', count: { n: 700, noun: 'requests' } }} fromPage phone />)
-    expect(words()).toHaveClass('hidden')
+    expect(words()).toHaveClass('sr-only')
     expect(document.querySelector('.faxline .fc')).toHaveTextContent('700 requests')
+    // From the eye only: a screen reader reads them, and pointing at the line shows them.
+    expect(words()).toHaveTextContent('Every request')
+    expect(document.querySelector('.faxline')).toHaveAttribute('title', 'Every request')
   })
 
   it('show where they fit whole', () => {
     render(<FaxLine say={{ words: 'Cardiology', count: { n: 71, noun: 'offices' } }} fromPage phone />)
-    expect(words()).not.toHaveClass('hidden')
+    expect(words()).not.toHaveClass('sr-only')
+    expect(document.querySelector('.faxline')).not.toHaveAttribute('title')
   })
 
   it('follow the same rule at a desk: whole or not at all', () => {
     render(<FaxLine say={{ words: 'Every request', count: { n: 700, noun: 'requests' } }} fromPage phone={false} />)
-    expect(words()).toHaveClass('hidden')
+    expect(words()).toHaveClass('sr-only')
     expect(document.querySelector('.faxline .fc')).toHaveTextContent('700 requests')
     cleanup()
     render(<FaxLine say={{ words: 'Cardiology', count: { n: 71, noun: 'offices' } }} fromPage phone={false} />)
-    expect(words()).not.toHaveClass('hidden')
+    expect(words()).not.toHaveClass('sr-only')
   })
 })
 

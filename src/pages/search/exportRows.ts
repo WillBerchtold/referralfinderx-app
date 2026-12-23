@@ -1,4 +1,5 @@
 import type { Office } from '../../lib/types'
+import { newPatientsWord } from '../../lib/compactResults'
 import { officeRegion, officeSpecialty, officeSpecialtyList, officeTown } from '../../lib/columns'
 import { placeName, whyListed, type DirectoryEntry, type LayerMatch, type OfficeNode } from '../../lib/directory'
 import { csvCell, specialtyList } from '../../lib/specialtyNames'
@@ -29,6 +30,7 @@ export interface ExportRow {
   location: string
   region: string
   phone: string
+  /** The list's own word: Taking, Not taking, Not sure or Closed. */
   newPatients: string
   /** "Ages seen": the cell text. */
   ages: string
@@ -54,7 +56,7 @@ export function officeExportRow(o: Office, searched: string, plans?: PickedPlans
     location: officeTown(o),
     region: officeRegion(o),
     phone: o.phone,
-    newPatients: o.new_patients,
+    newPatients: newPatientsWord(o.new_patients, o.is_closed).word,
     ages: o.ages_text || 'Ages not recorded',
     spanish: o.spanish,
     why: whyListed(o.specialty_match ?? null, searched),
@@ -77,7 +79,7 @@ export function nodeExportRow(node: OfficeNode, why: string, town = ''): ExportR
     location: node.location || town,
     region: '',
     phone: node.phone,
-    newPatients: node.new_patients,
+    newPatients: newPatientsWord(node.new_patients, node.is_closed).word,
     ages: '',
     spanish: '',
     why,

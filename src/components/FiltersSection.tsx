@@ -252,11 +252,19 @@ function FieldPicker({ field, close }: PickerProps) {
     () => field.options.map((o) => (typeof o === 'string' ? { value: o } : o)),
     [field.options],
   )
+  const meantBy = field.meant
   const { shown, hidden } = useMemo(() => {
     const q = query.trim().toLowerCase()
     const pool = q ? all.filter((o) => (o.label ?? o.value).toLowerCase().includes(q)) : all
-    return { shown: pool.slice(0, VISIBLE_LIMIT), hidden: Math.max(0, pool.length - VISIBLE_LIMIT) }
-  }, [all, query])
+    // What the words mean under another name follows: "counselor", "diabetes", "BCBS".
+    const meant = q && meantBy ? meantBy(q).flatMap(({ value, why }) => {
+      const option = all.find((o) => o.value === value)
+      if (!option || pool.includes(option)) return []
+      return [why ? { ...option, hint: option.hint ? `${why}. ${option.hint}` : why } : option]
+    }) : []
+    const found = [...pool, ...meant]
+    return { shown: found.slice(0, VISIBLE_LIMIT), hidden: Math.max(0, found.length - VISIBLE_LIMIT) }
+  }, [all, query, meantBy])
   /* Settled once every shown row is drawn: a short list (the 16 of By group)
      stops after its second frame instead of redrawing the picker three more
      times on the way to 50. */

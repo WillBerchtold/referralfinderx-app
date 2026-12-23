@@ -51,9 +51,9 @@ const PLUS_AGE = /^\s*(\d{1,2})\s*\+\s*$/
 const PLAIN_TEXT = /^[a-z0-9' -]+$/
 
 /** Cells that say plainly the answer is not known: unknown, and not counted as a cell that was not plain. */
-const SAID_UNKNOWN = set('u', 'unknown')
+const SAID_UNKNOWN = set('u', 'unknown', 'not sure')
 /** Whole cells that are no answer, read before any note is looked for ("N/A" is not an N with a note). */
-const NOT_ANSWERS = new Set([...SAID_UNKNOWN, 'n a', 'na', 'not applicable', 'not sure', 'unsure', 'tbd', 'idk', 'maybe',
+const NOT_ANSWERS = new Set([...SAID_UNKNOWN, 'n a', 'na', 'not applicable', 'unsure', 'tbd', 'idk', 'maybe',
   'varies', 'pending', 'call', 'ask', 'y n', 'yes no', 'yes or no', 'y or n'])
 
 /** A cell's words, lower case, accents and punctuation set aside: "Sí." is "si", "N/A" is "n a". */

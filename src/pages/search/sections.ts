@@ -1,4 +1,6 @@
 import { matchedOffices, type DirectoryEntry, type OfficeNode } from '../../lib/directory'
+import { confirmed } from '../../map/directory'
+import { confirmedHeading, unconfirmedLine } from '../../map/words'
 import type { AgeMatch, Office } from '../../lib/types'
 import { tierDivider, type AgeQuery } from './age'
 
@@ -28,6 +30,8 @@ export interface AgeSection {
   tone: SectionTone
   /** Place in `AGE_TIER_ORDER`; lower reads first. */
   rank: number
+  /** What the section is about, for its mark: a patient's age unless it says a plan. */
+  about?: 'plan'
 }
 
 /** The first section's heading: the one tier the divider list leaves blank. */
@@ -77,6 +81,26 @@ export function ageSectionOf(o: Pick<Office, 'age_match' | 'age_match_text'>, ag
   return { key: label, label, tone: TONE[tier], rank: AGE_TIER_ORDER.indexOf(tier) }
 }
 
+const tierOf = (o: Office) => (o.age_match ? AGE_TIER_ORDER.indexOf(o.age_match) : -1)
+
+/** Every office with plans picked: the offices confirmed for one of them first, then the rest, as the map's
+ *  list has them. Each part keeps the order it came in, and an age searched (`adults`: 18 and over) still leads,
+ *  heading by heading: one tier can hold two, and each stays in one piece. */
+export function confirmedFirst(offices: readonly Office[], plans: readonly string[], adults = false): Office[] {
+  if (!plans.length) return [...offices]
+  const heading = (o: Office) => tierDivider(o.age_match, o.age_match_text, adults)
+  const headings = [...new Set(offices.map(heading))]
+  const place = new Map(offices.map((o) => [o, headings.indexOf(heading(o))]))
+  return [...offices].sort((a, b) => tierOf(a) - tierOf(b) || place.get(a)! - place.get(b)! || Number(confirmed(b, plans)) - Number(confirmed(a, plans)))
+}
+
+/** The section an office sits in while plans are picked and no age is. */
+export function planSectionOf(o: Office, plans: readonly string[]): AgeSection {
+  const known = confirmed(o, plans)
+  const label = known ? confirmedHeading(plans) : unconfirmedLine(plans)
+  return { key: label, label, tone: known ? 'ok' : 'unknown', rank: known ? 0 : 1, about: 'plan' }
+}
+
 export interface Section<T> {
   /** Null: the rows read with no heading (no age searched). */
   section: AgeSection | null
@@ -97,6 +121,18 @@ export function sectionRuns<T>(rows: readonly T[], sectionOf: (row: T) => AgeSec
     else runs.push({ section, rows: [row] })
   }
   return runs
+}
+
+/** Where a section stands in the whole list, and how many it holds there. */
+export interface SectionPlace {
+  /** 1-based. */
+  index: number
+  count: number
+}
+
+/** The sections of a whole list, by their key: what a page of it says about the ones it shows. */
+export function sectionPlaces<T>(rows: readonly T[], sectionOf: (row: T) => AgeSection | null): Map<string, SectionPlace> {
+  return new Map(sectionRuns(rows, sectionOf).flatMap(({ section, rows: held }, i) => (section ? [[section.key, { index: i + 1, count: held.length }]] : [])))
 }
 
 /** Every matched office in a By group entry (places, then the group's

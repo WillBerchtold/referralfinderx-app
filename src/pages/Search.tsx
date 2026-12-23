@@ -28,12 +28,13 @@ import CompactOffices from './search/compact/CompactOffices'
 import { SuggestOfficeContext } from './search/compact/suggestOffice'
 import NameBox from './search/NameBox'
 import PhraseBox from './search/PhraseBox'
+import { choicesFor, meaningsIn } from '../lib/everydayWords'
 import type { PhraseFilters, PhraseVocabulary } from '../lib/phrase'
 import RecentMenu from './search/RecentMenu'
 import AgePicker from './search/AgePicker'
 import Glyph from './search/glyphs'
 import { BAND_RANGE, parsePatientAge, type AgeQuery, type AgeUnit } from './search/age'
-import { ageSectionOf } from './search/sections'
+import { ageSectionOf, confirmedFirst, planSectionOf, sectionPlaces } from './search/sections'
 import { exportCsv, listExportRows, treeExportRows, type ExportRow } from './search/exportRows'
 import { BOTH_AGES_NOTE } from './search/summary'
 import { useToast } from '../ui/Toast'
@@ -505,10 +506,12 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
   const [sortKey, setSortKey] = useState<OfficeSortKey>('provider_name')
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
   const [offset, setOffset] = useState(0)
-  /** After a switch between map and directory, the name box of the page that opens takes focus. */
-  const focusOnSwitch = useRef(false)
+  /** After a switch between map and directory, the name box of the page that opens takes focus: any box but the one
+   *  held here, the box of the page being left, which can be drawn again before the other page opens. */
+  const leaving = useRef<{ box: HTMLInputElement | null } | null>(null)
+  const nameRef = useRef<HTMLInputElement | null>(null)
   const switchTo = (list: boolean) => {
-    focusOnSwitch.current = true
+    leaving.current = { box: nameRef.current }
     setMapHash({ list, within: null, card: [] }, 'push')
     setOffset(0)
   }
@@ -518,12 +521,11 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
   const [savedFilters, setSavedFilters] = useState<SavedFilter[]>([])
   const [appliedId, setAppliedId] = useState<number | null>(null)
 
-  const nameRef = useRef<HTMLInputElement | null>(null)
   // The name box, as each page mounts it; after a switch it takes focus.
   const nameBox = (el: HTMLInputElement | null) => {
     nameRef.current = el
-    if (el && focusOnSwitch.current) {
-      focusOnSwitch.current = false
+    if (el && leaving.current && el !== leaving.current.box) {
+      leaving.current = null
       el.focus()
     }
   }
@@ -919,6 +921,11 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
     searchField === 'provider_name' && /^\d{10}$/.test(debouncedName) ? 'person' : searchField
 
   const pageSize = orgView ? GROUP_PAGE_SIZE : mapOn ? MAP_PAGE_SIZE : PAGE_SIZE
+  /* Every office with a plan picked puts the confirmed offices first (`results`, below). Only the whole list can be put
+     in that order, so it is asked for as the map asks, and its pages are cut here. */
+  const wholeList = !orgView && !mapOn && insurances.length > 0
+  const readSize = wholeList ? MAP_PAGE_SIZE : pageSize
+  const readFrom = wholeList ? Math.floor(offset / MAP_PAGE_SIZE) * MAP_PAGE_SIZE : offset
   // Tags on sends `tags` (`type:name`); held sends `subspecialties`. Never both. Memoized: a fresh array each
   // render would re-fire the search effect below on every render.
   const tagWires = useMemo(
@@ -944,10 +951,10 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
       include_closed: includeClosed || undefined,
       sort: sortKey,
       direction: sortDir,
-      limit: pageSize,
-      offset,
+      limit: readSize,
+      offset: readFrom,
     }),
-    [debouncedName, effectiveField, specialty, insurances, tagsOn, subspecialtyFilter, tagWires, ageFrom, ageUnder, spanish, newPatients, showUnknown, includeClosed, sortKey, sortDir, pageSize, offset],
+    [debouncedName, effectiveField, specialty, insurances, tagsOn, subspecialtyFilter, tagWires, ageFrom, ageUnder, spanish, newPatients, showUnknown, includeClosed, sortKey, sortDir, readSize, readFrom],
   )
   /*
    * On the map, with a distance set, the one picked place is where the
@@ -1229,7 +1236,20 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
     ageFrom, ageUnder, spanish, newPatients, showUnknown, includeClosed, view,
   ])
 
-  const results = allResults
+  /* The offices this page shows. The search that brought them says which plans they were matched on, not the picks of
+     this moment. A list the server cut short keeps the server's order: "confirmed first" would not be true of it. */
+  const cutHere = !mapOn && answeredFor !== null && (answeredFor.limit ?? 0) > PAGE_SIZE
+  const partOnly = cutHere && serverTotal > allResults.length
+  const ordered = useMemo(() => cutHere && !partOnly
+    ? confirmedFirst(allResults, answeredFor?.insurances ?? [], (answeredFor?.age_from_months ?? 0) >= BAND_RANGE.adult.from) : allResults,
+  [cutHere, partOnly, answeredFor, allResults])
+  // Past the offices at hand, the page that was there stays until the next ones arrive.
+  const [lastFrom, setLastFrom] = useState(0)
+  const pageFrom = offset - (answeredFor?.offset ?? 0), atHand = pageFrom >= 0 && pageFrom < ordered.length
+  if (cutHere && atHand && pageFrom !== lastFrom) setLastFrom(pageFrom)
+  const from = atHand ? pageFrom : lastFrom
+  const results = useMemo(() => (cutHere ? ordered.slice(from, from + PAGE_SIZE) : ordered), [cutHere, ordered, from])
+  const plansFirst = cutHere && !partOnly ? answeredFor?.insurances : undefined
 
   // What the map page lists (map/useListing.ts), for everything on this page that speaks of it.
   const mapPending = loading || (hasActiveCriteria && !error && answeredFor !== filters) || (near && placeCenter === undefined)
@@ -1383,6 +1403,10 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
     }),
     [specialties, counts],
   )
+  /* What a word typed in the Specialty or Insurance picker means under another name: "counselor", "diabetes", "BCBS". */
+  const meanings = useMemo(() => meaningsIn(specialties.map((v) => v.value), insurancePlans.map((p) => p.name)), [specialties, insurancePlans])
+  const meantSpecialty = useCallback((typed: string) => choicesFor(typed, meanings.filter((m) => m.of === 'specialty')), [meanings])
+  const meantPlan = useCallback((typed: string) => choicesFor(typed, meanings.filter((m) => m.of === 'plan')), [meanings])
   /* The referral note again, for the rows: the same catalog rows, looked up by id or name
      wherever a result row draws a specialty (SpecPlace). */
   const specialistLookup = useMemo(() => specialistNoteLookup(specialties, subspecialties), [specialties, subspecialties])
@@ -1418,7 +1442,7 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
       options: specialtyOptions,
       placeholder: 'Type a specialty', hint: 'Pick one',
       values: specialty, onChange: setSpecialty,
-      wholeWord: true,
+      wholeWord: true, meant: meantSpecialty,
     },
     // Tags on renames the box to Tags ("Any tag" when empty) with the tag
     // picker's own content and segment value. The field key stays
@@ -1452,6 +1476,7 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
       options: insuranceOptions,
       placeholder: 'Type a plan', hint: 'Pick one or more',
       values: insurances, onChange: setInsurances,
+      meant: meantPlan,
     },
     {
       key: 'location', label: 'Town or county', icon: <Glyph name="pin" />,
@@ -1499,11 +1524,17 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
      row itself (`group_name`): no second read. */
 
   /* The age section an office sits in (both views read the same sections), stable per age query so the cards keep their memo.
-     Undefined with no age: no sections at all. */
+     With no age, Every office has a section for the offices confirmed for a picked plan and one for the rest;
+     with neither, no sections at all. */
   const sectionOf = useMemo(
-    () => (ageQuery ? (o: Office) => ageSectionOf(o, ageQuery) : undefined),
-    [ageQuery],
+    () => (ageQuery ? (o: Office) => ageSectionOf(o, ageQuery)
+      : plansFirst?.length ? (o: Office) => planSectionOf(o, plansFirst)
+      : undefined),
+    [ageQuery, plansFirst],
   )
+
+  // A heading counts its offices in the whole list, not on this page.
+  const sections = useMemo(() => (plansFirst?.length && sectionOf ? sectionPlaces(ordered, sectionOf) : undefined), [plansFirst, sectionOf, ordered])
 
   // The open record, whichever list holds it; the palette can open one the
   // current search never returned.
@@ -2316,6 +2347,11 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
             {/* The layer block: above the office cards on
                 page 1; one muted line on later pages. */}
             <LayerResults results={layerRows} searched={searchedSpecialty} firstPage={offset === 0} />
+            {partOnly && Boolean(answeredFor?.insurances?.length) && (
+              <p className="px-1 text-[length:var(--fs-14)] text-[var(--muted)]">
+                More than {MAP_PAGE_SIZE.toLocaleString()} offices match, so the confirmed ones are not listed first. {locations.length ? 'Narrow the search' : 'Add a town'} to see them first.
+              </p>
+            )}
             {/* An office opens in place; its name is
                 a link the page's capture docks as its record. */}
             {rowCount > 0 && (
@@ -2328,6 +2364,7 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
                   searched={searchedSpecialty}
                   selection={selection}
                   sectionOf={sectionOf}
+                  sections={sections}
                 />
               </SuggestOfficeContext.Provider>
             )}
