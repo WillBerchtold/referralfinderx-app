@@ -59,6 +59,8 @@ interface Props {
   notice: ReactNode
   /** In place of "No offices match these filters" (the full page, a place with no sample offices). */
   empty?: ReactNode
+  /** With nothing listed: what the words in the name box say besides a name, to show instead. */
+  offer?: ReactNode
   /** The person may suggest a change: the open card links to the form. */
   maySuggest?: boolean
   /** Where to go when the office is not in the list, for those who may add one. */
@@ -465,6 +467,7 @@ export default function MapDirectory(props: Props) {
             rows.length === 0 && !pending ? wider ? <div className="mx-empty">No offices match within {radius} mi.
               <button onClick={() => setRadius(wider.miles)}>Within {wider.miles} mi · {wider.count} {wider.count === 1 ? 'office' : 'offices'}</button>
             </div> : props.empty ?? <div className="mx-empty">No offices match these filters.
+              {props.offer && <p>{props.offer}</p>}
               {drop && <button onClick={drop.onDrop}>Remove {drop.label} · {drop.count} {drop.count === 1 ? 'office' : 'offices'}</button>}
             </div> : rows.map((row, i) => <Fragment key={row.office.id}>
               {plans.length > 0 && i === known && <h2 className="mx-divider">{unconfirmedLine(plans)}</h2>}

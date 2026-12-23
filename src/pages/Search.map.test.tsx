@@ -589,6 +589,109 @@ describe('the full map page', () => {
   })
 })
 
+describe.each([['the directory', false], ['the map', true]])('everyday words in the name box, on %s', (_view, map_view) => {
+  const nameBox = () => document.querySelector<HTMLInputElement>('.ff-name-in')!
+  const line = () => document.querySelector('.ff-offer')!
+  const type = (value: string) => fireEvent.change(nameBox(), { target: { value } })
+  const enter = () => fireEvent.keyDown(nameBox(), { key: 'Enter' })
+  /** Offices by the name typed: none for these words, unless `named` says how many the first one finds. */
+  const names = (named = 0) => api.listOffices.mockImplementation(async (f: OfficeFilters) => {
+    const page = await fixtureApi.listOffices!({ ...f, name: undefined, search_field: undefined, specialty: 'Cardiology' })
+    return !f.name ? page : f.search_field === 'person' || !named ? { rows: [], total: 0 } : { rows: page.rows.slice(0, named), total: named }
+  })
+  beforeEach(() => {
+    profileRef.current = { ...PERSON, map_view }
+    api.listSpecialties.mockResolvedValue([{ value: 'Cardiology', count: 12 }, { value: 'Nephrology', count: 3 }])
+    names()
+  })
+  afterEach(() => { api.listSpecialties.mockResolvedValue([{ value: 'Cardiology', count: 12 }]) })
+
+  it('offers the filters under the box and where nothing matched, and a press fills them', async () => {
+    renderSearch('/?insurances=3')
+    await waitFor(() => expect(countLine()).toMatch(/^[1-9]/))
+    type('kidney doctor')
+    await waitFor(() => expect(line()).toHaveTextContent('Show Nephrology offices'))
+    expect(line()).toHaveAttribute('role', 'status')
+    expect(nameBox()).toHaveAccessibleDescription('Show Nephrology offices')
+    // The names are searched as typed, and the message that finds none has the same offer.
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Show Nephrology offices' })).toHaveLength(2))
+    expect(api.listOffices.mock.calls.some(([f]) => f.name === 'kidney doctor' && !f.specialty)).toBe(true)
+    const [, inMessage] = screen.getAllByRole('button', { name: 'Show Nephrology offices' })
+    expect(inMessage.closest('.cr-empty, .mx-empty')).not.toBeNull()
+    api.listOffices.mockClear()
+    fireEvent.click(inMessage)
+    await waitFor(() => expect(countLine()).toMatch(/^[1-9]/))
+    expect(nameBox()).toHaveValue('')
+    expect(nameBox()).toHaveFocus()
+    expect(line()).toBeEmptyDOMElement()
+    // The page's own filters hold it, beside the plan already picked; the old words are never searched with it.
+    expect(api.listOffices.mock.calls.some(([f]) => f.name)).toBe(false)
+    expect(listCall()).toMatchObject({ specialty: 'Nephrology', insurances: ['Northfield Health Plan'] })
+    await waitFor(() => expect(screen.getByTestId('address')).toHaveTextContent('specialty=Nephrology&insurances=3'))
+  })
+
+  it('keeps the offices a name finds: the line is only an offer, and Enter changes nothing', async () => {
+    names(2)
+    renderSearch('/')
+    type('kidney')
+    await waitFor(() => expect(countLine()).toMatch(/^2 offices/))
+    expect(line()).toHaveTextContent('Show Nephrology offices')
+    expect(screen.getAllByRole('button', { name: 'Show Nephrology offices' })).toHaveLength(1)
+    enter()
+    await act(() => new Promise((r) => setTimeout(r, 400)))
+    expect(nameBox()).toHaveValue('kidney')
+    expect(countLine()).toMatch(/^2 offices/)
+    expect(listCall().specialty).toBeUndefined()
+  })
+
+  it('Enter fills the filters where no office has the name, also when it is pressed before the answer', async () => {
+    renderSearch('/')
+    type('kidney doctor')
+    enter()
+    expect(nameBox()).toHaveValue('kidney doctor')
+    await waitFor(() => expect(nameBox()).toHaveValue(''))
+    await waitFor(() => expect(listCall()).toMatchObject({ specialty: 'Nephrology', name: undefined }))
+    type('heart doctor')
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Show Cardiology offices' })).toHaveLength(2))
+    enter()
+    await waitFor(() => expect(listCall()).toMatchObject({ specialty: 'Cardiology', name: undefined }))
+  })
+
+  it('forgets an Enter once the typing goes on', async () => {
+    renderSearch('/')
+    type('kidney')
+    enter()
+    type('kidney doctor')
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Show Nephrology offices' })).toHaveLength(2))
+    await act(() => new Promise((r) => setTimeout(r, 100)))
+    expect(nameBox()).toHaveValue('kidney doctor')
+  })
+
+  it('reads only names: not the shared notes, and never a patient’s details', async () => {
+    renderSearch('/')
+    type('kidney doctor')
+    await waitFor(() => expect(line()).toHaveTextContent('Show Nephrology offices'))
+    type('kidney doctor DOB 01/02/1980')
+    await waitFor(() => expect(line()).toBeEmptyDOMElement())
+    type('kidney doctor')
+    await waitFor(() => expect(line()).toHaveTextContent('Show Nephrology offices'))
+    fireEvent.click(screen.getByRole('button', { name: 'Search by: Name' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Shared notes' }))
+    expect(line()).toBeEmptyDOMElement()
+  })
+
+  it('offers “taking new patients” alone only where that lists offices', async () => {
+    renderSearch('/')
+    type('taking new patients')
+    await waitFor(() => expect(listCall().name).toBe('taking new patients'))
+    await waitFor(() => expect(countLine()).toMatch(/^0 offices/))
+    if (!map_view) return expect(line()).toBeEmptyDOMElement()
+    enter()
+    await waitFor(() => expect(countLine()).toMatch(/^[1-9]/))
+    expect(listCall()).toMatchObject({ name: undefined, new_patients: true, show_unknown: false })
+  })
+})
+
 describe('the map’s code loads beside the first list request', () => {
   it('asks for the panel and the map engine together while the list request is still out', async () => {
     api.listOffices.mockImplementation(() => new Promise(() => {}))
