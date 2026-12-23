@@ -128,7 +128,7 @@ describe('the Office name box in Suggest a change', () => {
       api.getOffice.mockResolvedValue({ ...office, name_editable: true })
       await openForm()
       type(nameBox()!, typed)
-      type(screen.getByLabelText('Booking') as HTMLInputElement, '2 weeks')
+      type(screen.getByLabelText('Wait time') as HTMLInputElement, '2 weeks')
       review()
       const { payload } = await submit()
       expect(payload).not.toHaveProperty('provider_name')

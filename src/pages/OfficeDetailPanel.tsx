@@ -51,7 +51,7 @@ import { useFaxLine } from '../components/faxLine'
 import OfficeDirectorySection from './directory/OfficeDirectorySection'
 import { isHttpUrl, phoneText, regionUnlessTown, TAG_TYPE_LABEL, type OfficeDirectoryData } from '../lib/directory'
 import { KIND_CLASS, kindOf, useTagKinds } from './search/compact/tagKinds'
-import { dayMonthYear, fieldLabel as labelFor } from '../lib/history'
+import { dayMonthYear, fieldLabel as labelFor, WAIT_TIME_HINT } from '../lib/history'
 import { BAD_WEB_ADDRESS, isGroupName, isUnprocessable, isWebAddress, normaliseWebAddress, refusedLeadKeys } from '../lib/webAddress'
 import { addDaysISO, easternTodayISO, formatDay } from '../lib/dates'
 import { noteRecordChecked } from '../lib/recordChecks'
@@ -120,7 +120,6 @@ const FORM_LABELS: Record<string, string> = {
   address_line: 'Street address',
   location: 'Town',
   region: 'Region',
-  booking_delay: 'Booking',
   spanish: 'Spanish spoken',
   group_name: 'Group name',
   group_website: 'Group website',
@@ -2032,9 +2031,9 @@ const OfficeDetailBody = memo(function OfficeDetailBody({
   const faxTile = office.fax && <ContactTile kind="Fax" value={office.fax} copied={copiedN('Fax')} onCopy={copyValue} closed={office.is_closed} phone={phoneLayout} />
 
   /* The facts box. A desk and a tablet keep the box of labeled answers (New
-     patients | Spanish, then Ages seen and Booking across). A phone draws a
+     patients | Spanish, then Ages seen and Wait time across). A phone draws a
      grid: New patients | Ages seen,
-     Spanish | Booking, two to a line. */
+     Spanish | Wait time, two to a line. */
   const phoneCell = (col: PhoneCell['col'], ruled: boolean): PhoneCell | undefined => (
     phoneLayout ? { col, ruled } : undefined)
   const newPatientsRow = (
@@ -2068,7 +2067,7 @@ const OfficeDetailBody = memo(function OfficeDetailBody({
         bare dash: the data keeps "—" for a blank it was given. */
   const bookingRow = (
     <PhoneCellContext.Provider value={phoneCell('right', true)}>
-      <Row label="Booking">
+      <Row label={formLabel('booking_delay')}>
         {/^[\s\u2014\u2013-]*$/.test(office.booking_delay ?? '')
           ? <span className="font-normal text-[var(--ds-color-muted)]">Not recorded</span>
           : office.booking_delay}
@@ -2834,14 +2833,13 @@ const OfficeDetailBody = memo(function OfficeDetailBody({
             <Section title="How to reach them">
               <div className={`grid grid-cols-[minmax(0,1fr)] gap-3 ${WIDE_FIELDS}`}>
                 {(['phone', 'fax', 'website', 'booking_delay'] as const).map((f) => (
-                  <FormField key={f} field={f} error={f === 'website' && websiteRefused ? BAD_WEB_ADDRESS : undefined}>
+                  <FormField key={f} field={f} hint={f === 'booking_delay' ? WAIT_TIME_HINT : undefined} error={f === 'website' && websiteRefused ? BAD_WEB_ADDRESS : undefined}>
                     {(a) => (
                       <Input
                         id={f === 'website' ? 'office-website' : undefined}
                         value={form[f] ?? ''}
                         inputMode={f === 'phone' || f === 'fax' ? 'tel' : f === 'website' ? 'url' : undefined}
                         className={f === 'phone' || f === 'fax' ? 'tabular-nums' : undefined}
-                        placeholder={f === 'booking_delay' ? 'For example, 1–2 weeks' : undefined}
                         onChange={(e) => {
                           setForm((s) => ({ ...s, [f]: e.target.value }))
                           if (f === 'website') setWebsiteRefusedByServer(false)

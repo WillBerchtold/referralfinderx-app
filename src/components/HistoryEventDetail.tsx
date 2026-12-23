@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import type { HistoryChange, HistoryEvent } from '../lib/types'
 import {
   clinicListMarkLabel, clinicListMarkWord, closedDayRow, engineSummary, fieldLabel, isClinicListEvent, isEngineEvent,
-  keepsOwnSummary, spellCount,
+  keepsOwnSummary, shownSummary, spellCount,
 } from '../lib/history'
 import { regionUnlessTown } from '../lib/directory'
 import Icon from '../ui/Icon'
@@ -120,7 +120,7 @@ export default function HistoryEventDetail({
     ? ''
     : isEngineEvent(event) && !keepsOwnSummary(event)
       ? engineSummary(event.summary, engineNamedAbove)
-      : event.summary
+      : shownSummary(event.change_type, event.summary)
 
   return (
     <div className={`space-y-2.5 ${className}`}>

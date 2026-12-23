@@ -950,7 +950,7 @@ function DrawersPanel() {
           <Field label="Fax" changed={faxNew !== '920-555-0133'} was="Was 920-555-0133">
             {(f) => <Input value={faxNew} onChange={(e) => setFaxNew(e.target.value)} inputMode="tel" className="num" {...f} />}
           </Field>
-          <Field label="Booking" changed={booking !== 'About 2 weeks'} was="Was About 2 weeks">
+          <Field label="Wait time" changed={booking !== 'About 2 weeks'} was="Was About 2 weeks">
             {(f) => (
               <Select value={booking} onChange={(e) => setBooking(e.target.value)} {...f}>
                 <option>About 2 weeks</option>

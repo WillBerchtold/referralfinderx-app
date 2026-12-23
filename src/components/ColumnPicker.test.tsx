@@ -48,6 +48,14 @@ describe('ColumnPicker pop-over', () => {
     expect(onToggle.mock.calls).toEqual([['fax'], ['phone']])
   })
 
+  it('lists the wait as Wait time, pressed for a choice saved under its key, and saves the same key', () => {
+    const { panel, onToggle } = open({ selected: [...DEFAULTS, 'booking_delay'] })
+    const wait = within(panel).getByRole('button', { name: 'Wait time' })
+    expect(wait).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(wait)
+    expect(onToggle).toHaveBeenCalledWith('booking_delay')
+  })
+
   it('offers each filtered plan apart, and explains the plans while there are none', () => {
     const { panel } = open()
     expect(within(panel).getByText(/Pick an insurance plan in the search/)).toHaveClass('pop-foot')

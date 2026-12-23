@@ -566,10 +566,10 @@ describe('OfficeDetails: what it says', () => {
     const a = dl(region('Cardiology'))
     expect(a.Specialty).toBe('Cardiology')
     expect(a.Subspecialty).toBe('Heart failure')
-    expect(a['Booking delay']).toBe('About 3 weeks')
+    expect(a['Wait time']).toBe('About 3 weeks')
     // A plan has its own line once, never again as a column.
     expect(Object.keys(a).filter((k) => k === 'Sample Plan')).toHaveLength(1)
-    expect(Object.keys(a).slice(-3)).toEqual(['Specialty', 'Subspecialty', 'Booking delay'])
+    expect(Object.keys(a).slice(-3)).toEqual(['Specialty', 'Subspecialty', 'Wait time'])
   })
 
   it('the foot: Full details links to /offices/{id}; Suggest a change for this office; Report a problem opens the drawer about this office', async () => {

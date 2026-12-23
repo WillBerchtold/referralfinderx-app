@@ -193,6 +193,15 @@ describe('shownSummary', () => {
   it('leaves every other change type\'s summary alone', () => {
     expect(shownSummary('update', 'Field update, approved by Dana Whitmore.')).toBe('Field update, approved by Dana Whitmore.')
   })
+  it('names the wait as its row does in a request stored under an older name', () => {
+    expect(shownSummary('update', 'Booking')).toBe('Wait time')
+    expect(shownSummary('update', 'Phone, Booking, Notes')).toBe('Phone, Wait time, Notes')
+    expect(shownSummary('bulk_update', 'Fax, Booking delay across 3 offices')).toBe('Fax, Wait time across 3 offices')
+    expect(shownSummary('bulk_update', 'Booking delay across 1 office')).toBe('Wait time across 1 office')
+    // A person's own words stay as typed.
+    expect(shownSummary('update', 'Booking line changed')).toBe('Booking line changed')
+    expect(shownSummary('close_office', 'Close office: Moved, Booking')).toBe('Close office: Moved, Booking')
+  })
 })
 
 describe('changeSentence', () => {

@@ -1516,13 +1516,13 @@ export const changeRequests: ChangeRequest[] = [
     change_type: 'update',
     office_id: corvaneDermatology.id,
     payload: { booking_delay: '6+ months' },
-    changes_summary: 'Booking delay',
+    changes_summary: 'Wait time',
     status: 'Rejected',
     submitted_by: 'Dana Whitmore',
     processed_by: 'Morgan Ellery',
     processed_at: '2026-09-12T10:00:00Z',
     rejection_reason:
-      'Booking delay was checked directly with the front desk this week and is still 2-3 weeks; the submitted value looks like a mismatched note.',
+      '2-3 weeks is still the wait time: the front desk said so this week. The submitted value looks like a mismatched note.',
     created_at: '2026-09-11T13:20:00Z',
     changed_count: null,
   },
@@ -1868,7 +1868,7 @@ export const historyEvents: HistoryEvent[] = [
     sites: [],
     closure: null,
     rejection_reason:
-      'Booking delay was checked directly with the front desk this week and is still 2-3 weeks; the submitted value looks like a mismatched note.',
+      '2-3 weeks is still the wait time: the front desk said so this week. The submitted value looks like a mismatched note.',
   },
   // A direct edit by the signed-in login: the plain
   // "Edited directly" summary, which the event

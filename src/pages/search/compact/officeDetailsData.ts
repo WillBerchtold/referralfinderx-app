@@ -224,7 +224,7 @@ const SHOWN_ELSEWHERE: ReadonlySet<ColumnKey> = new Set<ColumnKey>([
 ])
 
 /** Every office: the account's picked columns not shown elsewhere, in
- *  the account's order -- currently specialty, subspecialty and booking delay;
+ *  the account's order -- currently specialty, subspecialty and wait time;
  *  never a plan (each searched plan has its own line). */
 export function extraColumnsOf(selected: readonly ColumnKey[], activeInsurances: string[]): ColumnDef[] {
   return visibleColumnDefs(selected, activeInsurances).filter(

@@ -187,7 +187,7 @@ describe('the phone record bar', () => {
 
 /*
  * The facts box: on a phone the facts are a grid (New patients | Ages seen, Spanish |
- * Booking), each cell's words from its top so two cells of one line start at
+ * Wait time), each cell's words from its top so two cells of one line start at
  * the same height; the ages hint "Sees children · ages not confirmed" is two
  * parts with the dot hung on the second, so a line can never end on it.
  */
@@ -201,24 +201,24 @@ describe('the phone facts grid', () => {
     api.getOffice.mockResolvedValue(hint)
     render(<OfficeDetailPanel officeId={7} />)
     await drawn()
-    expect(labels()).toEqual(['New patients', 'Ages seen', 'Spanish spoken', 'Booking', 'Address'])
+    expect(labels()).toEqual(['New patients', 'Ages seen', 'Spanish spoken', 'Wait time', 'Address'])
     for (const c of cells()) {
       expect(c).toHaveClass('content-start')
       expect(c).not.toHaveClass('content-center')
     }
     expect(cells()[0]).toHaveClass('border-r')
     expect(cells()[2]).toHaveClass('border-t', 'border-r')
-    // The Address cell runs across both columns under a rule, after Booking
+    // The Address cell runs across both columns under a rule, after Wait time
     expect(cells()[4]).toHaveClass('col-span-2', 'border-t')
     expect(cells()[4]).not.toHaveClass('border-r')
   })
 
-  it('keeps the desk box as it was: New patients | Spanish, then Ages seen and Booking across', async () => {
+  it('keeps the desk box as it was: New patients | Spanish, then Ages seen and Wait time across', async () => {
     asPhone(false)
     api.getOffice.mockResolvedValue(hint)
     render(<OfficeDetailPanel officeId={7} />)
     await drawn()
-    expect(labels()).toEqual(['New patients', 'Spanish spoken', 'Ages seen', 'Booking', 'Address'])
+    expect(labels()).toEqual(['New patients', 'Spanish spoken', 'Ages seen', 'Wait time', 'Address'])
     for (const c of cells()) expect(c).toHaveClass('content-center')
   })
 
