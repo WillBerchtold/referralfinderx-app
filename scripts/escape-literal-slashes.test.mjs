@@ -82,6 +82,10 @@ describe('escapeLiterals', () => {
     expect(escapeLiterals(src)).toEqual({ code: src, changed: 0 })
   })
 
+  it('stops on a file that does not parse', () => {
+    expect(() => escapeLiterals('const = "http://a.test"')).toThrow(/does not parse/)
+  })
+
   it('clears the hits ZAP\'s patterns found in a bundle-like line', () => {
     const src = 'const s="http://www.w3.org/2000/svg";switch(t){case`select`:x()};const r=[{path:"/*"}];const re=/^\\/*/;const h=/^https?:\\/\\//.test(u)?`user`:`from`'
     expect(scriptHits(src).length).toBeGreaterThan(0)

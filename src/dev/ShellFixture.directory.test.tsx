@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { SettingsProvider } from '../lib/SettingsProvider'
 import { IconSprite } from '../ui/Icon'
@@ -55,5 +55,14 @@ describe('ShellFixture, directory wiring', () => {
     window.location.hash = '#/directory/group/10'
     renderShell()
     expect((await screen.findAllByText(group.name, undefined, { timeout: 3000 })).length).toBeGreaterThan(0)
+  })
+
+  it('an opened office with nobody linked to it says so, and shows no failed read', async () => {
+    window.location.hash = '#/?specialty=Dermatology'
+    renderShell()
+    const [open] = await screen.findAllByRole('button', { name: /^Details/ }, { timeout: 5000 })
+    fireEvent.click(open)
+    expect(await screen.findByText('No people are linked to this office yet.', undefined, { timeout: 5000 })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 })

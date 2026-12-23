@@ -16,7 +16,7 @@ import { tick, useFakeClock, useRealClock } from '../test/fakeTimers'
  */
 
 /*
- * A 1366 desk: jsdom has no matchMedia, which reads every breakpoint as a
+ * A 1366 desk: the tests have no matchMedia, which reads every breakpoint as a
  * phone; the desk is where the top bar's own link and the desk Search link
  * live. Width queries are answered for 1366 px at a 16 px rem; every other
  * media feature (reduced motion, dark scheme) is off.

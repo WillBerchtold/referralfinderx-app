@@ -271,7 +271,8 @@ describe('the tour engine between steps', () => {
     expect(ring().style.opacity).toBe('0')
     expect(blocker().style.opacity).toBe('0')
     const dim = document.querySelector<HTMLElement>('[data-tour-overlay] > div')!
-    expect(dim.style.transform).toBe(`translate(0px, 0px) scale(${window.innerWidth}, ${window.innerHeight})`)
+    // At the corner: jsdom writes `translate(0px, 0px)` back as `translate(0px)`.
+    expect(dim.style.transform).toBe(`translate(0px) scale(${window.innerWidth}, ${window.innerHeight})`)
     // The note is out of sight while the target is looked for...
     await frames(12)
     expect(note().style.opacity).toBe('0')
@@ -601,7 +602,8 @@ describe('a phone’s sheet', () => {
       dispatchEvent: () => false,
     })) as unknown as typeof window.matchMedia
     renderTour([{ id: 'a', title: 'A', guide: [], steps: [step('1'), step('2')] }])
-    expect(note().style.width).toBe('calc(100vw - 32px)')
+    // 100vw less 32px, in the order jsdom writes a sum back.
+    expect(note().style.width).toBe('calc(-32px + 100vw)')
     expect(note().className).not.toMatch(/rem\)/)
   })
 })
