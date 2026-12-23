@@ -79,7 +79,9 @@ describe('the closed yes or no rule', () => {
     expect(notPlain('U', 'insurer')).toBe(false)
     expect(notPlain('Unknown', 'new_patients')).toBe(false)
     expect(notPlain('N/A', 'new_patients')).toBe(true)
-    expect(notPlain('Not sure', 'pedi')).toBe(true)
+    // The words the downloaded list writes for it.
+    expect(notPlain('Not sure', 'pedi')).toBe(false)
+    expect(notPlain('Unsure', 'pedi')).toBe(true)
     expect(notPlain('Yes', 'pedi')).toBe(false)
   })
 })

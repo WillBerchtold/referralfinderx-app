@@ -95,7 +95,7 @@ describe('cells by the closed rule', () => {
     // Each value once per column, most offices first, to be asked in the review.
     expect(b.doubtful.map((d) => [d.column, d.text, d.count])).toEqual([['Spanish', 'N/A', 2], ['Children', '0+', 1],
       ['Children', 'Ages 0+', 1], ['New patients', 'Closed Saturdays', 1], ['New patients', 'N - full until Feb', 1],
-      ['New patients', 'Y - 3 month wait', 1], ['Spanish', 'not sure', 1]])
+      ['New patients', 'Y - 3 month wait', 1]])
   })
 
   it('an entry naming a known plan beside self-pay is asked as that plan, never left out as self-pay', () => {

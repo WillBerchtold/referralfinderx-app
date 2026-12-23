@@ -504,7 +504,7 @@ describe('Load a spreadsheet', () => {
     const choice = await screen.findByRole('region', { name: 'Your choice' })
     const toCheck = within(choice).getByRole('list', { name: 'Answers to check' })
     expect(within(toCheck).getAllByRole('listitem').map((li) => li.querySelector('p')?.textContent))
-      .toEqual(['Spanish: ‘N/A’, 2 offices', 'Spanish: ‘Not sure’, 1 office'])
+      .toEqual(['Spanish: ‘N/A’, 2 offices'])
     const na = within(toCheck).getByRole('combobox', { name: 'Spanish: N/A' })
     expect(shown(na)).toBe('Leave unknown')
     pick(na, 'Yes')
@@ -517,7 +517,7 @@ describe('Load a spreadsheet', () => {
     await chooseFile(`Name,Specialty,Town,State,ZIP\nHarbor Example,Cardiology,Warwick,RI,2886\nBay Example,Cardiology,Cranston,RI,2910\n`
       + `Cove Example,Cardiology,Columbus,OH,4321\n`, 'offices.csv')
     await review()
-    expect(await screen.findByText('2 ZIP codes had lost their first zero in the spreadsheet and are read with it: 2886 is 02886.')).toBeInTheDocument()
+    expect(await screen.findByText('2 ZIP codes were missing zeros at the front, now put back: 2886 is 02886.')).toBeInTheDocument()
     const zips = (n: number) => {
       const sent: ListLoadBody = h.previewList.mock.calls[n][0]
       return sent.rows.map((r) => r[sent.columns.indexOf('postal code')])
