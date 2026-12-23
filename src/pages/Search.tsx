@@ -506,10 +506,12 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
   const [sortKey, setSortKey] = useState<OfficeSortKey>('provider_name')
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
   const [offset, setOffset] = useState(0)
-  /** After a switch between map and directory, the name box of the page that opens takes focus. */
-  const focusOnSwitch = useRef(false)
+  /** After a switch between map and directory, the name box of the page that opens takes focus: any box but the one
+   *  held here, the box of the page being left, which can be drawn again before the other page opens. */
+  const leaving = useRef<{ box: HTMLInputElement | null } | null>(null)
+  const nameRef = useRef<HTMLInputElement | null>(null)
   const switchTo = (list: boolean) => {
-    focusOnSwitch.current = true
+    leaving.current = { box: nameRef.current }
     setMapHash({ list, within: null, card: [] }, 'push')
     setOffset(0)
   }
@@ -519,12 +521,11 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
   const [savedFilters, setSavedFilters] = useState<SavedFilter[]>([])
   const [appliedId, setAppliedId] = useState<number | null>(null)
 
-  const nameRef = useRef<HTMLInputElement | null>(null)
   // The name box, as each page mounts it; after a switch it takes focus.
   const nameBox = (el: HTMLInputElement | null) => {
     nameRef.current = el
-    if (el && focusOnSwitch.current) {
-      focusOnSwitch.current = false
+    if (el && leaving.current && el !== leaving.current.box) {
+      leaving.current = null
       el.focus()
     }
   }
