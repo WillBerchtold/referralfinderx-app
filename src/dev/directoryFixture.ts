@@ -1,6 +1,6 @@
 import type {
-  DirectoryEntry, DirectoryLoaders, GroupRecordData, LayerMatch, OfficeDirectoryData, OfficeNode,
-  PersonRecordData, PersonRef, PlaceRecordData,
+  DirectoryEntry, DirectoryLoaders, GroupRecordData, InheritedTag, LayerMatch, NodeRef, OfficeDirectoryData, OfficeNode,
+  PersonRecordData, PersonRef, PlaceOffice, PlaceRecordData, PlaceRef,
 } from '../lib/directory'
 import type { InsuranceStatus, Office, OfficeFilters } from '../lib/types'
 import {
@@ -636,7 +636,7 @@ const pediatricRehabGroupRef = { id: 15, name: 'Bracklewood Valley Pediatric Reh
 const pediatricRehabPractice = { id: 7, name: 'Comprehensive Pediatric Rehabilitation and Developmental Therapy Center' }
 const PEDIATRIC_REHAB_WEBSITE = 'https://www.bracklewoodvalleypediatricrehabilitationnetwork.example'
 const pediatricRehabRow = shellOffices.find((o) => o.provider_name === pediatricRehabPractice.name)
-const pediatricRehabNodes = pediatricRehabRow ? [nodeOf(pediatricRehabRow, pediatricRehabPractice, [])] : []
+const pediatricRehabNodes = pediatricRehabRow ? [nodeOf(pediatricRehabRow, pediatricRehabPractice, [abernathy])] : []
 const pediatricRehabPlace = placeRecord(
   37, 'Comprehensive Outpatient Rehabilitation and Developmental Therapy Pavilion', '1250 Example Boulevard, Building C',
   'Oconomowoc', '53066', pediatricRehabGroupRef, pediatricRehabNodes, [],
@@ -779,55 +779,38 @@ const GROUPS: Record<number, GroupRecordData> = {
   15: pediatricRehabGroup, 16: orrisvalePtGroup,
 }
 
-/** The record read of an office with no group or place, and its people. */
-const ownCard = (o: Office, people: PersonRecordData[]): OfficeDirectoryData => ({
-  office_id: o.id,
-  group: null,
-  practice: null,
-  place: null,
-  people: people.map((p) => personRef(p)),
-  people_count: people.length,
-  contact_lines: [],
-  tags: [],
+/** An office's record read, from what the trees above say of it and where it sits. */
+const cardOf = (
+  o: Pick<PlaceOffice, 'id' | 'practice' | 'people' | 'people_count'>,
+  group: NodeRef | null = null, place: PlaceRef | null = null, tags: InheritedTag[] = [],
+): OfficeDirectoryData => ({
+  office_id: o.id, group, practice: o.practice, place, people: o.people, people_count: o.people_count, contact_lines: [], tags,
 })
 
-const OFFICE_DIRECTORIES: Record<number, OfficeDirectoryData> = {
-  // The two scheduled-closure offices, so an
-  // opened row reads its people rather than "Couldn't load the people here."
-  [scheduledClosingOffice.id]: ownCard(scheduledClosingOffice, [okafor, lindqvist]),
-  [worstCaseLongOffice.id]: ownCard(worstCaseLongOffice, [abernathy]),
-  // The Cancer Center has no group or place — its own card, like the
-  // Wind Point office's — with the people pair above.
-  [hollowmereCancerCenter.id]: {
-    office_id: hollowmereCancerCenter.id,
-    group: null,
-    practice: cancerPractice,
-    place: null,
-    people: cancerNode.people,
-    people_count: cancerNode.people_count,
-    contact_lines: [],
-    tags: [],
-  },
-  [TREE_ROW_IDS.sheboygan]: {
-    office_id: TREE_ROW_IDS.sheboygan,
-    group: { id: 10, name: 'Briarcombe Health' },
-    practice: { id: 1, name: 'Cardiovascular Institute' },
-    place: { id: 30, name: 'Hedgecombe Building', town: 'Sheboygan' },
-    people: sheboyganOffice.people,
-    people_count: sheboyganOffice.people_count,
-    contact_lines: [],
-    tags: cardiologyTags,
-  },
-  [TREE_ROW_IDS.eastWaukesha]: {
-    office_id: TREE_ROW_IDS.eastWaukesha,
-    group: { id: 10, name: 'Briarcombe Health' },
-    practice: { id: 1, name: 'Cardiovascular Institute' },
-    place: { id: 31, name: '', town: 'Menomonee Falls' },
-    people: eastProvOffice.people,
-    people_count: eastProvOffice.people_count,
-    contact_lines: [],
-    tags: [],
-  },
+/** The record read of an office with no group or place, and its people. */
+const ownCard = (o: Office, people: PersonRecordData[]): OfficeDirectoryData =>
+  cardOf({ id: o.id, practice: null, people: people.map((p) => personRef(p)), people_count: people.length })
+
+/** Every office drawn above, so its people read the same from its own record as from its building's or group's. */
+const OFFICE_DIRECTORIES = new Map<number, OfficeDirectoryData>([
+  ...Object.values(PLACES).flatMap((p) => p.offices.map((o) => cardOf(o, p.group, { id: p.id, name: p.name, town: p.town }, o.tags))),
+  // A group's offices with no building of their own.
+  cardOf(phvNewBerlinNode, phvGroupRef),
+  ...[hearthlowNode, hearthlowNorthNode].map((o) => cardOf(o, hearthlowGroupRef)),
+  ...orrisvalePtNodes.map((o) => cardOf(o, orrisvalePtGroupRef)),
+  // The Cancer Center has no group or place: its own card, with the people pair above.
+  cardOf(cancerNode),
+  // The office with a closing day ahead.
+  ownCard(scheduledClosingOffice, [okafor, lindqvist]),
+].map((card) => [card.office_id, card]))
+
+/** One office's record read. Every other office of the sample has nobody linked to it, which is an answer and not
+ *  a failed read; only an id the sample does not hold has none. */
+function officeDirectory(id: number): OfficeDirectoryData | undefined {
+  const drawn = OFFICE_DIRECTORIES.get(id)
+  if (drawn) return drawn
+  const office = shellOffices.find((o) => o.id === id)
+  return office && ownCard(office, [])
 }
 
 // ─── The made-up Allergy layer example ─────────────────────────────────────
@@ -1068,7 +1051,8 @@ export const directoryFixtureApi = {
   getDirectoryPlace: directoryLoaders.loadPlace,
   getDirectoryPerson: directoryLoaders.loadPerson,
   getDirectoryOffice: (officeId: number) => {
-    const record = (compactActiveState() && compactOfficeDirectory(officeId)) || OFFICE_DIRECTORIES[officeId]
+    // A `?fixture=` state answers for its own offices alone, as its `getOffice` does.
+    const record = compactActiveState() ? compactOfficeDirectory(officeId) : officeDirectory(officeId)
     if (!record) return Promise.reject(new Error(`No fixture office directory ${officeId}`))
     return delay(held(record))
   },

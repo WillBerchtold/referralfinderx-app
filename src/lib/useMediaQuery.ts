@@ -8,7 +8,7 @@ import { useEffect, useState, type RefObject } from 'react'
  * The existing code read `window.innerWidth` once inside a click handler, so a
  * resized window kept whatever branch was true at the moment of the click.
  *
- * False where matchMedia is missing (jsdom), which answers every query with
+ * False where matchMedia is missing (the tests), which answers every query with
  * the narrow branch -- the same answer a test polyfill used to have to give,
  * and one less thing for each test to remember to install.
  */
