@@ -24,13 +24,12 @@
  *   - Tagged templates (whose raw text a tag can read) are left exactly as
  *     they are.
  *
- * Safety: every file is parsed before and after with the TypeScript parser
- * (already a dev dependency). The step aborts the build if the parse gains an
- * error, if the number of literals or regular expressions changes, if any
- * literal's value differs, if any regular expression's pattern (with each
- * slash form read as a slash) or flags differ or no longer compile, if any
- * tagged template's text differs, or if a rewritten literal still holds
- * `//` or `/*`.
+ * Safety: every file is parsed before and after with Vite's own parser. The
+ * step aborts the build if a file does not parse, if the number of literals
+ * or regular expressions changes, if any literal's value differs, if any
+ * regular expression's pattern (with each slash form read as a slash) or
+ * flags differ or no longer compile, if any tagged template's text differs,
+ * or if a rewritten literal still holds `//` or `/*`.
  *
  *   node scripts/escape-literal-slashes.mjs            rewrite dist/assets/*.js
  *   node scripts/escape-literal-slashes.mjs <dir>      rewrite <dir>/*.js
@@ -38,7 +37,7 @@
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import ts from 'typescript'
+import { Visitor, parseSync } from 'vite'
 
 /** Split raw literal text into units: an escape (backslash and the character
  *  it escapes) or one plain character. */
@@ -99,67 +98,42 @@ function compiles(body, flags) {
 const NEEDS = /\/\/|\/\*|\*\//
 const ZAP_COMMENT_START = /\/\/|\/\*/
 
-/** Where a literal's raw text sits between its delimiters: [open, close] lengths. */
-function delimiters(node) {
-  switch (node.kind) {
-    case ts.SyntaxKind.StringLiteral:
-    case ts.SyntaxKind.NoSubstitutionTemplateLiteral:
-    case ts.SyntaxKind.TemplateTail:
-      return [1, 1] // "..." / `...` / }...`
-    case ts.SyntaxKind.TemplateHead:
-    case ts.SyntaxKind.TemplateMiddle:
-      return [1, 2] // `...${ / }...${
-    default:
-      return null
-  }
-}
-
-function isTagged(node) {
-  // A tagged template's pieces: the NoSubstitutionTemplateLiteral is the
-  // tag's own template, or the head/middle/tail sit in a TemplateExpression
-  // (via its spans) that is the tag's template.
-  let p = node.parent
-  if (p && p.kind === ts.SyntaxKind.TemplateSpan) p = p.parent
-  if (p && p.kind === ts.SyntaxKind.TemplateExpression) {
-    return p.parent?.kind === ts.SyntaxKind.TaggedTemplateExpression
-  }
-  return p?.kind === ts.SyntaxKind.TaggedTemplateExpression
-}
-
-/** Every literal's value, every regex's pattern and flags, every tagged
- *  template's text, and the parse's error count: what must not change. */
+/** Every literal's value, every regex's pattern and flags, and every tagged
+ *  template's text (what must not change), with the rewrites to make. */
 function inventory(code) {
-  const sf = ts.createSourceFile('bundle.js', code, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS)
+  const { program, errors } = parseSync('bundle.js', code)
+  if (errors.length) throw new Error(`escape-literal-slashes: the file does not parse: ${errors[0].message}`)
   const literals = []
   const regexes = []
   const tagged = []
   const rewrites = []
-  const visit = (node) => {
-    const d = delimiters(node)
-    if (d) {
-      literals.push(node.text)
-      if (isTagged(node)) {
-        tagged.push(node.getText(sf))
-      } else {
-        const start = node.getStart(sf)
-        const inner = code.slice(start + d[0], node.end - d[1])
-        if (NEEDS.test(inner)) rewrites.push({ from: start + d[0], to: node.end - d[1], text: escapeRaw(inner) })
-      }
-    } else if (node.kind === ts.SyntaxKind.RegularExpressionLiteral) {
-      const text = node.getText(sf)
-      const close = text.lastIndexOf('/')
-      const body = text.slice(1, close)
-      const flags = text.slice(close + 1)
+  const taggedParts = new Set()
+  /** A literal's value, and the rewrite of its raw text (`from` to `to`, inside its delimiters) if it needs one. */
+  const literal = (value, from, to) => {
+    literals.push(value)
+    const inner = code.slice(from, to)
+    if (NEEDS.test(inner)) rewrites.push({ from, to, text: escapeRaw(inner) })
+  }
+  new Visitor({
+    Literal(node) {
+      if (typeof node.value === 'string') literal(node.value, node.start + 1, node.end - 1)
+      if (!node.regex) return
+      const { pattern: body, flags } = node.regex
+      const text = code.slice(node.start, node.end)
       regexes.push({ body, flags, text })
       if (ZAP_COMMENT_START.test(text)) {
-        const start = node.getStart(sf)
-        rewrites.push({ from: start + 1, to: start + close, text: escapeRegexBody(body) })
+        rewrites.push({ from: node.start + 1, to: node.start + 1 + body.length, text: escapeRegexBody(body) })
       }
-    }
-    ts.forEachChild(node, visit)
-  }
-  visit(sf)
-  return { errors: sf.parseDiagnostics?.length ?? 0, literals, regexes, tagged, rewrites }
+    },
+    TaggedTemplateExpression(node) {
+      for (const part of node.quasi.quasis) taggedParts.add(part)
+    },
+    TemplateElement(node) {
+      if (taggedParts.has(node)) tagged.push(node.value.raw)
+      else literal(node.value.cooked, node.start, node.end)
+    },
+  }).visit(program)
+  return { literals, regexes, tagged, rewrites }
 }
 
 /**
@@ -179,7 +153,6 @@ export function escapeLiterals(code) {
 
   const after = inventory(out)
   const problems = []
-  if (after.errors > before.errors) problems.push(`parse errors ${before.errors} -> ${after.errors}`)
   if (after.literals.length !== before.literals.length) {
     problems.push(`literal count ${before.literals.length} -> ${after.literals.length}`)
   } else {
