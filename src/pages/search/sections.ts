@@ -1,4 +1,6 @@
 import { matchedOffices, type DirectoryEntry, type OfficeNode } from '../../lib/directory'
+import { confirmed } from '../../map/directory'
+import { confirmedHeading, unconfirmedLine } from '../../map/words'
 import type { AgeMatch, Office } from '../../lib/types'
 import { tierDivider, type AgeQuery } from './age'
 
@@ -28,6 +30,8 @@ export interface AgeSection {
   tone: SectionTone
   /** Place in `AGE_TIER_ORDER`; lower reads first. */
   rank: number
+  /** What the section is about, for its mark: a patient's age unless it says a plan. */
+  about?: 'plan'
 }
 
 /** The first section's heading: the one tier the divider list leaves blank. */
@@ -75,6 +79,22 @@ export function ageSectionOf(o: Pick<Office, 'age_match' | 'age_match_text'>, ag
   const tier = o.age_match
   const label = tier === 'match' ? CONFIRMED_LABEL : tierDivider(tier, o.age_match_text, ageQuery.from >= 216)
   return { key: label, label, tone: TONE[tier], rank: AGE_TIER_ORDER.indexOf(tier) }
+}
+
+const tierOf = (o: Office) => (o.age_match ? AGE_TIER_ORDER.indexOf(o.age_match) : -1)
+
+/** Every office with plans picked: the offices confirmed for one of them first, then the rest, as the map's
+ *  list has them. Each part keeps the order it came in, and an age searched still leads. */
+export function confirmedFirst(offices: readonly Office[], plans: readonly string[]): Office[] {
+  if (!plans.length) return [...offices]
+  return [...offices].sort((a, b) => tierOf(a) - tierOf(b) || Number(confirmed(b, plans)) - Number(confirmed(a, plans)))
+}
+
+/** The section an office sits in while plans are picked and no age is. */
+export function planSectionOf(o: Office, plans: readonly string[]): AgeSection {
+  const known = confirmed(o, plans)
+  const label = known ? confirmedHeading(plans) : unconfirmedLine(plans)
+  return { key: label, label, tone: known ? 'ok' : 'unknown', rank: known ? 0 : 1, about: 'plan' }
 }
 
 export interface Section<T> {

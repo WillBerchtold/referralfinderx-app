@@ -34,7 +34,7 @@ import RecentMenu from './search/RecentMenu'
 import AgePicker from './search/AgePicker'
 import Glyph from './search/glyphs'
 import { BAND_RANGE, parsePatientAge, type AgeQuery, type AgeUnit } from './search/age'
-import { ageSectionOf } from './search/sections'
+import { ageSectionOf, confirmedFirst, planSectionOf } from './search/sections'
 import { exportCsv, listExportRows, treeExportRows, type ExportRow } from './search/exportRows'
 import { BOTH_AGES_NOTE } from './search/summary'
 import { useToast } from '../ui/Toast'
@@ -920,6 +920,11 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
     searchField === 'provider_name' && /^\d{10}$/.test(debouncedName) ? 'person' : searchField
 
   const pageSize = orgView ? GROUP_PAGE_SIZE : mapOn ? MAP_PAGE_SIZE : PAGE_SIZE
+  /* Every office with a plan picked puts the confirmed offices first (`results`, below). Only the whole list can be put
+     in that order, so it is asked for as the map asks, and its pages are cut here. */
+  const wholeList = !orgView && !mapOn && insurances.length > 0
+  const readSize = wholeList ? MAP_PAGE_SIZE : pageSize
+  const readFrom = wholeList ? Math.floor(offset / MAP_PAGE_SIZE) * MAP_PAGE_SIZE : offset
   // Tags on sends `tags` (`type:name`); held sends `subspecialties`. Never both. Memoized: a fresh array each
   // render would re-fire the search effect below on every render.
   const tagWires = useMemo(
@@ -945,10 +950,10 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
       include_closed: includeClosed || undefined,
       sort: sortKey,
       direction: sortDir,
-      limit: pageSize,
-      offset,
+      limit: readSize,
+      offset: readFrom,
     }),
-    [debouncedName, effectiveField, specialty, insurances, tagsOn, subspecialtyFilter, tagWires, ageFrom, ageUnder, spanish, newPatients, showUnknown, includeClosed, sortKey, sortDir, pageSize, offset],
+    [debouncedName, effectiveField, specialty, insurances, tagsOn, subspecialtyFilter, tagWires, ageFrom, ageUnder, spanish, newPatients, showUnknown, includeClosed, sortKey, sortDir, readSize, readFrom],
   )
   /*
    * On the map, with a distance set, the one picked place is where the
@@ -1230,7 +1235,15 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
     ageFrom, ageUnder, spanish, newPatients, showUnknown, includeClosed, view,
   ])
 
-  const results = allResults
+  /* The offices this page shows. The search that brought them says which plans they were matched on, not the picks of
+     this moment. A list the server cut short keeps the server's order: "confirmed first" would not be true of it. */
+  const results = useMemo(() => {
+    if (mapOn || !answeredFor || (answeredFor.limit ?? 0) <= PAGE_SIZE) return allResults
+    const ordered = serverTotal <= allResults.length ? confirmedFirst(allResults, answeredFor.insurances ?? []) : allResults
+    const from = offset - (answeredFor.offset ?? 0)
+    return ordered.slice(from >= 0 && from < ordered.length ? from : 0).slice(0, PAGE_SIZE)
+  }, [mapOn, answeredFor, allResults, serverTotal, offset])
+  const plansFirst = results !== allResults && serverTotal <= allResults.length ? answeredFor?.insurances : undefined
 
   // What the map page lists (map/useListing.ts), for everything on this page that speaks of it.
   const mapPending = loading || (hasActiveCriteria && !error && answeredFor !== filters) || (near && placeCenter === undefined)
@@ -1505,10 +1518,13 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
      row itself (`group_name`): no second read. */
 
   /* The age section an office sits in (both views read the same sections), stable per age query so the cards keep their memo.
-     Undefined with no age: no sections at all. */
+     With no age, Every office has a section for the offices confirmed for a picked plan and one for the rest;
+     with neither, no sections at all. */
   const sectionOf = useMemo(
-    () => (ageQuery ? (o: Office) => ageSectionOf(o, ageQuery) : undefined),
-    [ageQuery],
+    () => (ageQuery ? (o: Office) => ageSectionOf(o, ageQuery)
+      : plansFirst?.length ? (o: Office) => planSectionOf(o, plansFirst)
+      : undefined),
+    [ageQuery, plansFirst],
   )
 
   // The open record, whichever list holds it; the palette can open one the

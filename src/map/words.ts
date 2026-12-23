@@ -34,6 +34,11 @@ export function confirmedLine(n: number, of: number, plans: readonly string[]): 
   return `${n === 0 ? 'none ' : n < of ? n.toLocaleString() + ' ' : of > 1 ? 'all ' : ''}confirmed for ${planNames(plans, n === 0 ? 'any of these plans' : 'at least one of these plans')}`
 }
 
+/** Above the offices that take one of the picked plans, where the list gives them a heading of their own. */
+export function confirmedHeading(plans: readonly string[]): string {
+  return `Confirmed for ${planNames(plans, 'at least one of these plans')}`
+}
+
 /** Above the offices whose answer on the picked plans is not known, after the confirmed ones. */
 export function unconfirmedLine(plans: readonly string[]): string {
   return `Not confirmed for ${planNames(plans, 'any of these plans')}`

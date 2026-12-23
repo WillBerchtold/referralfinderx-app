@@ -37,7 +37,7 @@ export interface SectionHeaderProps {
 }
 
 /**
- * One age section's heading, shared by By group and Every office:
+ * One section's heading, for a patient's age or the picked plans, shared by By group and Every office:
  * the design's kicker ("Section 2 of 4" on its glyph tile), then the status dot,
  * the tier's divider words and the count at the 19 size, then a rule in the
  * section's tone that fades into the line color. Generous space above, so a
@@ -56,7 +56,7 @@ export default function SectionHeader({ section, count, noun, index, total, id }
       {/* The spec's kicker on its glyph tile, as the tree's "Place 1 of 2". */}
       <span className="kicker">
         <span className="k-ico">
-          <DirGlyph name="person" />
+          <DirGlyph name={section.about === 'plan' ? 'check' : 'person'} />
         </span>
         Section <span className="num">{index}</span> of <span className="num">{total}</span>
       </span>

@@ -67,13 +67,13 @@ const Face = memo(function Face({
 
 /**
  * Every office, compact: one row (List) or card (Cards)
- * per office of this page, in the server's order -- no bands; each says
+ * per office of this page, in the order it is given -- no bands; each says
  * its town then its group. An office opens in place like By group's: its
  * record is read on the first open, and its building's after that when it has
  * one, both kept for the page. The office name is a link to its record, which
  * Search's link capture docks beside the list. Sort and Columns stay in
- * `EveryOfficeTools`; with an age searched each age section keeps its header
- * and its own container.
+ * `EveryOfficeTools`; with an age searched, or a plan picked, each section
+ * keeps its header and its own container.
  */
 const officeIds = (list: Office[]) => list.map((o) => o.id)
 
