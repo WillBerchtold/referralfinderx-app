@@ -2,8 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest'
 import { render, screen, cleanup } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import HistoryEventDetail from './HistoryEventDetail'
-import { historyDate } from '../lib/history'
-import type { HistoryEngineProvenance, HistoryEvent, HistoryProvenance } from '../lib/types'
+import type { HistoryEvent } from '../lib/types'
 
 // The API sends `rejection_reason` on a history
 // event -- possibly '' when a steward left it blank, since rejecting has
@@ -49,21 +48,10 @@ describe('HistoryEventDetail rejection reason', () => {
   })
 })
 
-describe('HistoryEventDetail on an engine fill', () => {
-  // What an older API sent every reader: names, trial and pages (invented tool names).
-  const legacy: HistoryProvenance = {
-    collector: ['Corvale'],
-    checker: ['Ostwick page-check'],
-    applied_by: 'Pemberline',
-    applied_on: '16 Sep 2026',
-    trial: 'trial-100',
-    sources: [
-      { field: 'phone', url: 'https://example.com/official-page', title: 'Official practice page', method: 'read' },
-    ],
-  }
-  // What the API sends a clinic reader: the engine and the day.
-  const engine: HistoryEngineProvenance = { method: 'ReferralFinderX data hygiene engine', verified_at: '2026-09-16T13:07:53Z' }
-  const fill: HistoryEvent = {
+describe('HistoryEventDetail on a change no person made', () => {
+  const SENTENCE = 'Applied by ReferralFinderX (automatic). Not a user-submitted request.'
+  // Rows an earlier version wrote, as its server still sends them.
+  const automatic: HistoryEvent = {
     ...baseEvent,
     change_type: 'harvest_apply',
     outcome: 'applied',
@@ -71,62 +59,30 @@ describe('HistoryEventDetail on an engine fill', () => {
     decided_by: 'ReferralFinderX data hygiene engine',
     summary: 'Applied by the ReferralFinderX data hygiene engine. Not a user-submitted request.',
   }
-  const SEALED = ['Corvale', 'Ostwick', 'Pemberline', 'page-check', 'trial-100', 'Collected by', 'https://example.com/official-page', 'Official practice page', 'example.com']
-  const engineCount = (el: Element) => (el.textContent ?? '').split('ReferralFinderX data hygiene engine').length - 1
 
   it.each([
-    ['the engine and the day', engine],
-    ['an older API\'s partners, trial and pages', legacy],
-    ['nothing', null],
-  ])('names the engine once, in the summary, and prints no "Where this came from" when the API sends %s', (_label, provenance) => {
-    // One day form everywhere (day first): no dayFirst prop.
+    ['its own sentence', automatic],
+    ['no sentence', { ...automatic, summary: '' }],
+    ['a longer note', { ...automatic, summary: 'Applied 16 Sep 2026 from the harvest pipeline (trial-100) at https://example.com/page.' }],
+    ['where the value came from', { ...automatic, provenance: { method: 'Corvale', sources: [{ url: 'https://example.com/page' }] } }],
+    ['another change type', { ...automatic, change_type: 'update', summary: 'Phone' }],
+    ["today's name", { ...automatic, submitted_by: 'ReferralFinderX (automatic)', summary: SENTENCE }],
+  ])('says the one sentence, once, when the API sends %s', (_what, event) => {
+    const { container } = renderEvent(event as HistoryEvent)
+    expect(screen.getByText(SENTENCE)).toBeInTheDocument()
+    expect(container.textContent?.split('ReferralFinderX')).toHaveLength(2)
+    expect(container.innerHTML).not.toMatch(/engine|hygiene|harvest|Corvale|trial-100|example\.com/i)
+  })
+
+  it('says only what is left when the line above already named it (Directory history)', () => {
     const { container } = render(
-      <MemoryRouter><HistoryEventDetail event={{ ...fill, provenance }} /></MemoryRouter>,
-    )
-    expect(screen.getByText('Applied by the ReferralFinderX data hygiene engine. Not a user-submitted request.')).toBeInTheDocument()
-    expect(engineCount(container)).toBe(1)
-    expect(screen.queryByText('Where this came from')).toBeNull()
-    expect(container.querySelector('[data-provenance-line]')).toBeNull()
-    // No day under it either: the record's foot says when the engine verified it.
-    expect(container.textContent).not.toContain('16 Sep 2026')
-    expect(container.textContent).not.toContain(historyDate(engine.verified_at))
-    for (const sealed of SEALED) {
-      expect(container.textContent).not.toContain(sealed)
-      expect(container.innerHTML).not.toContain(sealed)
-    }
-  })
-
-  it('drops the partners from an older fill summary too', () => {
-    const { container } = renderEvent({
-      ...fill,
-      provenance: legacy,
-      summary: 'Applied 16 Sep 2026 by the ReferralFinderX data hygiene engine (collected by Corvale, page-checked by Ostwick; applied by Pemberline). Not a user-submitted request.',
-    })
-    expect(screen.getByText('Applied 16 Sep 2026 by the ReferralFinderX data hygiene engine. Not a user-submitted request.')).toBeInTheDocument()
-    expect(container.textContent).not.toMatch(/Corvale|Ostwick|Pemberline/)
-  })
-
-  it('still names the engine once when the server sent no summary', () => {
-    const { container } = renderEvent({ ...fill, summary: '', provenance: engine })
-    expect(screen.getByText('Applied by the ReferralFinderX data hygiene engine. Not a user-submitted request.')).toBeInTheDocument()
-    expect(engineCount(container)).toBe(1)
-  })
-
-  it('says only what is left when the host line already named the engine (Directory history)', () => {
-    const { container } = render(
-      <MemoryRouter><HistoryEventDetail event={{ ...fill, provenance: legacy }} engineNamedAbove /></MemoryRouter>,
+      <MemoryRouter><HistoryEventDetail event={automatic} systemNamedAbove /></MemoryRouter>,
     )
     expect(screen.getByText('Not a user-submitted request.')).toBeInTheDocument()
-    expect(engineCount(container)).toBe(0)
-    for (const sealed of SEALED) expect(container.innerHTML).not.toContain(sealed)
+    expect(container.textContent).not.toContain('ReferralFinderX')
   })
 
-  it('reads an engine-submitted row of another type as the engine\'s too', () => {
-    const { container } = renderEvent({ ...fill, change_type: 'update', summary: '' })
-    expect(engineCount(container)).toBe(1)
-  })
-
-  it('leaves a person\'s event\'s summary as sent, a credit "by Corvale" included', () => {
+  it("leaves a person's summary as sent", () => {
     renderEvent({ ...baseEvent, outcome: 'approved', submitted_by: 'Corvale', summary: 'Phone confirmed by Corvale on a call.' })
     expect(screen.getByText('Phone confirmed by Corvale on a call.')).toBeInTheDocument()
   })

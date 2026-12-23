@@ -166,7 +166,7 @@ describe('the invented sample directory', () => {
     expect(has((o) => o.also_specialty)).toBe(true)
     expect(has((o) => o.clinicians.length === 0)).toBe(true)
     expect(has((o) => o.notes === '')).toBe(true)
-    expect(has((o) => o.verify === 'engine')).toBe(true)
+    expect(data.offices.every((o) => o.verify === null || o.verify === 'person')).toBe(true)
     expect(has((o) => o.verify === 'person')).toBe(true)
     expect(has((o) => !o.website)).toBe(true)
   })

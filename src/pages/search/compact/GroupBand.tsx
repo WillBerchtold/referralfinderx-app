@@ -71,7 +71,7 @@ export default memo(function GroupBand({ entry, counts, paged = false, folded, o
   }
   const n = counts.offices
   // The preview organization's offices all have new patients unknown (clinics
-  // fill it later, the harvest never does), so "· 0 taking new patients"
+  // fill it later), so "· 0 taking new patients"
   // would read as "nobody takes new patients". A preview session (`/me`'s
   // org purpose `demo`: preview invites) drops a zero
   // count; any other organization keeps the line unchanged. Read

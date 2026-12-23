@@ -1,4 +1,4 @@
-import { forwardRef, useCallback, useEffect, useRef, useState, type RefObject } from 'react'
+import { forwardRef, useCallback, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react'
 import type { OfficeSearchField } from '../../lib/types'
 import { NAME_CELL, NAME_FIELDS, nameField } from './fields'
 import Popover from '../../ui/Popover'
@@ -11,6 +11,9 @@ interface Props {
   onChange: (value: string) => void
   field: OfficeSearchField
   onField: (field: OfficeSearchField) => void
+  /** One line under the box while it is in use: what the words say besides a name (OfferLine.tsx). */
+  offer?: ReactNode
+  onEnter?: () => void
 }
 
 /**
@@ -25,10 +28,12 @@ interface Props {
  * doctor by name"). When even its words won't fit (a phone at 125 % text)
  * the box shows the longest shorter one that does, so it never ends cut off
  * mid-word. Focused, the cell takes the accent's inset edge (compact.css).
+ * The offer floats under the cell, so nothing on the page moves when it comes.
  */
 
-const NameBox = forwardRef<HTMLInputElement, Props>(function NameBox({ value, onChange, field, onField }, ref) {
+const NameBox = forwardRef<HTMLInputElement, Props>(function NameBox({ value, onChange, field, onField, offer, onEnter }, ref) {
   const [open, setOpen] = useState(false)
+  const offerId = useId()
   const active = nameField(field)
   const cell = NAME_CELL[active.value] ?? NAME_CELL.provider_name
   const inputRef = useRef<HTMLInputElement | null>(null)
@@ -86,12 +91,15 @@ const NameBox = forwardRef<HTMLInputElement, Props>(function NameBox({ value, on
           type="search"
           value={value}
           onChange={(e) => onChange(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) onEnter?.() }}
           placeholder={placeholder}
           aria-label={active.ariaLabel}
+          aria-describedby={offer ? offerId : undefined}
           autoComplete="off"
           className="ff-name-in"
         />
       </span>
+      <p id={offerId} className="ff-offer pop-surface" role="status">{offer}</p>
     </div>
   )
 })

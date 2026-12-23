@@ -12,12 +12,13 @@ interface Props {
 /**
  * A person's name wherever a record says who did something ("Submitted by
  * ...", "Decided by ...", "Verified by ..."), so every such line renders its
- * person the same way. The engine prints under its current name; anyone else
- * exactly as sent. Only the name truncates.
+ * person the same way. The app itself prints as "ReferralFinderX (automatic)";
+ * anyone else exactly as sent. Only the name truncates; a box that truncates
+ * has no text baseline, so it sits on the line's bottom to stay level.
  */
 export default function PersonName({ name, fallback = 'someone no longer listed', className = '' }: Props) {
   return (
-    <span className={`inline-block min-w-0 max-w-full truncate align-baseline ${className}`}>
+    <span className={`inline-block min-w-0 max-w-full truncate align-bottom ${className}`}>
       {name ? shownName(name) : fallback}
     </span>
   )

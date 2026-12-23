@@ -12,7 +12,7 @@ import type { SpecialtyName } from '../../lib/types'
  * The API marks every specialty object `GET /specialties` returns (and any
  * specialty object nested in a directory row or the office read) with
  * `specialist_referred: { referred_by, note } | null`. This module reads that
- * field and nothing else: the engine's list and its matching rules (key,
+ * field and nothing else: the list and its matching rules (key,
  * name, other names, any case) are the API's, so the app never keeps a second
  * copy that could drift.
  *
@@ -96,7 +96,7 @@ export function specialistNotes(
 /**
  * The record's note lines: what the
  * office does -- its specialties, then its tags (Neuro Ophthalmology is a
- * subspecialty in the engine's list) -- and one line per distinct note.
+ * subspecialty in that list) -- and one line per distinct note.
  * With more than one name on the record each line says which name it is
  * for ("Neuro-ophthalmology: Usually referred by ..."). Both record heads
  * draw these directly under their specialty line, above the green rule:

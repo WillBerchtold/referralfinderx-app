@@ -166,14 +166,14 @@ const CHECKS = [
     [C('accent'), g, 4.5, `accent (links, icons) on ${g}`],
     [C('accent'), g, 3.0, `focus ring and primary plate on ${g} (1.4.11, 2.4.11)`],
     ...STATUS.map((s) => [C(s), g, 4.5, `${s} as a word (error line, status text) on ${g}`]),
-    [C('seal'), g, 3.0, `rosette (engine seal) on ${g} (1.4.11)`],
+    [C('seal'), g, 3.0, `seal on ${g} (1.4.11)`],
     [C('team'), g, 3.0, `team tick on ${g} (1.4.11)`],
     [C('form'), g, 3.0, `form edge (1.5 px) on ${g} (1.4.11)`],
   ]),
   // The empty outline of an office nobody has verified: 3:1 on the sheet (the tokens' own target).
   [C('seal-off'), 'sheet', 3.0, 'empty outline on sheet (1.4.11)'],
   [C('seal-off'), 'surface', 3.0, 'empty outline on surface (1.4.11)'],
-  [C('seal-ink'), C('seal'), 3.0, 'the rosette tick (seal-ink) on the seal (1.4.11)'],
+  [C('seal-ink'), C('seal'), 3.0, 'a tick (seal-ink) on the seal (1.4.11)'],
 
   // The menu: its words and marks on the rail, and the filed tab (rail-on = sheet).
   [C('rail-ink'), 'rail', 7.0, 'menu ink on the rail'],

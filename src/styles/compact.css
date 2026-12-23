@@ -2431,6 +2431,30 @@ main:has(.page > section[data-tour="finder"]) .page-head .page-title {
 .ff-name-in:placeholder-shown::-webkit-search-cancel-button {
   display: none;
 }
+/* What the words in the name box say besides a name: one line that floats
+   under the cell while the box is in use, so nothing below it moves. Clear
+   rather than not displayed, so Tab from the box can reach its button. */
+.ff-offer {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 3;
+  opacity: 0;
+  pointer-events: none;
+  width: max-content;
+  min-width: 100%;
+  max-width: min(42rem, calc(100vw - 2rem));
+  margin: 0;
+  padding: var(--ds-space-1) var(--ds-space-1h);
+  font-size: var(--fs-14);
+  line-height: var(--ds-type-lh-ui);
+  color: var(--ds-color-muted);
+}
+.ff-name-v:focus-within + .ff-offer:not(:empty),
+.ff-offer:focus-within {
+  opacity: 1;
+  pointer-events: auto;
+}
 /* The checkbox row: the toggles, then Clear all and the page's actions. */
 .ff-checks {
   display: flex;
@@ -3297,12 +3321,19 @@ main:has(.page > section[data-tour="finder"]) .page-head .page-title {
   .page:has(> section[data-tour="finder"]) > :is(section[data-tour="finder"], .cr-bar, [data-tour="results"]) .btn.btn-primary {
     min-height: var(--ds-size-phoneTap) !important;
   }
-  .page:has(> section[data-tour="finder"]) :is(.cr-addlink, [data-tour="add-office"]) {
+  .page:has(> section[data-tour="finder"]) [data-tour="add-office"] {
     display: inline-flex;
     align-items: center;
     min-height: var(--ds-size-touch);
     margin-block: -0.75rem;
     vertical-align: middle;
+  }
+  /* An offer's words can take two rows, so it keeps its whole height. */
+  .cr-addlink:not([data-tour]) {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--ds-size-touch);
+    text-align: start;
   }
 }
 @container ff (max-width: 32.4375rem) {

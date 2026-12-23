@@ -158,6 +158,7 @@ main:has(> .mx) > [data-notice-holder] {
 .mx .mx-search .ff-name-v { flex: 1; display: flex; align-items: center; gap: 8px; padding: 0; min-width: 0; }
 .mx .mx-search .ff-name-in { width: 100%; min-width: 0; padding: 0; background: var(--paper); color: var(--ink); }
 .mx .mx-search .ff-name-in::placeholder { color: var(--sub); }
+.mx .mx-search .ff-offer { max-width: min(42rem, calc(100vw - 26rem)); }
 .mx .mx-filter {
   padding: 0 12px;
   height: var(--ds-size-control);
@@ -576,6 +577,7 @@ main:has(> .mx) > [data-notice-holder] {
   .mx .mx-back { grid-column: 1; grid-row: 1; width: 36px; font-size: 0; gap: 0; }
   .mx .mx-search { grid-column: 2; grid-row: 1; max-width: none; }
   .mx .mx-search .ff-name { height: 38px; }
+  .mx .mx-search .ff-offer { max-width: calc(100vw - 4.5rem); }
   .mx .mx-filter { grid-column: 3; grid-row: 1; height: 38px; padding: 0 10px; }
   .mx .mx-also { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
   .mx .mx-intake .ff-chk { font-size: var(--fs-13); min-height: 32px; }

@@ -72,7 +72,7 @@ describe('the demo clinic', () => {
     const shown = JSON.stringify([
       offices, historyEvents, changeRequests, fixtureTickets, await fixtureApi.listChangeRequests!('all'), await fixtureApi.myChangeRequests!(),
     ])
-    expect(shown).not.toMatch(/hygiene engine|state_line|"verification":/i)
+    expect(shown).not.toMatch(/hygiene|state_line|"verification":/i)
     expect(offices.every((o) => o.insurance_verified === null)).toBe(true)
   })
 

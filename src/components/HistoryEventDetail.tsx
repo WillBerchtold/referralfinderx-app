@@ -1,8 +1,8 @@
 import { Link } from 'react-router-dom'
 import type { HistoryChange, HistoryEvent } from '../lib/types'
 import {
-  clinicListMarkLabel, clinicListMarkWord, closedDayRow, engineSummary, fieldLabel, isClinicListEvent, isEngineEvent,
-  keepsOwnSummary, shownSummary, spellCount,
+  clinicListMarkLabel, clinicListMarkWord, closedDayRow, fieldLabel, isClinicListEvent, isSystemEvent,
+  keepsOwnSummary, NOT_A_REQUEST, shownSummary, spellCount, SYSTEM_SUMMARY,
 } from '../lib/history'
 import { regionUnlessTown } from '../lib/directory'
 import Icon from '../ui/Icon'
@@ -31,11 +31,8 @@ const DIRECT_EDIT_SUMMARY = 'Edited directly'
  * shown instead is honest at both ends: the value the request carried, and,
  * where the reader is looking at a single office, what that field says today.
  *
- * An engine fill names the engine once, in its summary sentence, and nothing
- * else about where it came from. There is no "Where this came from" box: whatever
- * `provenance` an API sends -- the engine and the day, or an older API's
- * partners, trial and pages -- is never printed. The record's foot already
- * says when the engine verified it.
+ * A change the app made itself says so once, in one fixed sentence, whatever
+ * the API's own note or `provenance` adds: neither is printed.
  */
 
 /**
@@ -94,15 +91,15 @@ export default function HistoryEventDetail({
   event,
   /** Offices are already named in the row above on the changelog. */
   showOffices = false,
-  /** The host line above already says "Applied by the ReferralFinderX data
-   *  hygiene engine" (Directory history's card): an engine event's summary
-   *  then says only what is left, so the engine is named once. */
-  engineNamedAbove = false,
+  /** The host line above already says "Applied by ReferralFinderX
+   *  (automatic)" (Directory history's card): the app's own event then says
+   *  only what is left, so it is named once. */
+  systemNamedAbove = false,
   className = '',
 }: {
   event: HistoryEvent
   showOffices?: boolean
-  engineNamedAbove?: boolean
+  systemNamedAbove?: boolean
   className?: string
 }) {
   const rejected = event.outcome === 'rejected'
@@ -118,8 +115,8 @@ export default function HistoryEventDetail({
      "Added from your list" is not said a second time. */
   const summary = isClinicListEvent(event)
     ? ''
-    : isEngineEvent(event) && !keepsOwnSummary(event)
-      ? engineSummary(event.summary, engineNamedAbove)
+    : isSystemEvent(event) && !keepsOwnSummary(event)
+      ? (systemNamedAbove ? NOT_A_REQUEST : SYSTEM_SUMMARY)
       : shownSummary(event.change_type, event.summary)
 
   return (
@@ -181,8 +178,8 @@ export default function HistoryEventDetail({
             <dd className="text-[var(--ds-color-ink)]">{event.closure.reason || <span className="text-[var(--ds-color-muted)]">Not given</span>}</dd>
           </div>
           {/* The closed day: "Closed on", or for a closing approved ahead of
-              its day "Closes" and, once the day came, "Closed ... by Data
-              hygiene engine" (a scheduled closure). */}
+              its day "Closes" and, once the day came, "Closed ... by
+              ReferralFinderX (automatic)" (a scheduled closure). */}
           {closedDay && (
             <div data-closed-day="">
               <dt className="text-[length:var(--fs-13)] font-semibold text-[var(--ds-color-muted)]">{closedDay.term}</dt>

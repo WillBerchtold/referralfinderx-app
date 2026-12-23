@@ -1,7 +1,7 @@
 import { addDaysISO, easternTodayISO } from '../lib/dates'
-import { isEngineName } from '../lib/systemActor'
+import { isSystemName } from '../lib/systemActor'
 import type { ChangeRequest, CurrentUser, HistoryEvent, Office } from '../lib/types'
-import { FIXTURE_CUSTOM_COLUMNS, FIXTURE_NOTES, FIXTURE_SNAPSHOTS, areaRows, setFixtureRequestChecks } from './fixtureApi'
+import { FIXTURE_CUSTOM_COLUMNS, FIXTURE_NOTES, FIXTURE_SNAPSHOTS, areaRows } from './fixtureApi'
 import {
   FIXTURE_TEAMS, FIXTURE_TEAM_MEMBERS, changeRequests, fixtureLogs, fixtureProfile, fixtureTicketNotifications,
   fixtureTickets, fixtureUsers, historyEvents, offices, savedFilters, setAges,
@@ -16,8 +16,7 @@ import {
  *
  * - every day moves to end today, and a closing still ahead stays ahead;
  * - a few requests and tickets are waiting, and the rest are done;
- * - checks and changes are credited to people, since a clinic's own copy has
- *   no connected data source;
+ * - checks and changes are credited to people;
  * - the stretched names are ordinary ones.
  *
  * Everything is worked out from the row itself, never at random, so two visits
@@ -126,14 +125,13 @@ const CHILDREN = /pediatric/i
 /** One office's checks and ages. One in six is still to be checked, and about one in ninety keeps its ages unconfirmed. */
 function settleOffice(o: Office, now: number): void {
   if (o.verified_at || (!o.is_closed && o.updated_at !== o.created_at && o.id % 6 !== 0)) {
-    if (isEngineName(o.verified_by ?? '') || !o.verified_by) o.verified_by = CHECKED_BY[o.id % CHECKED_BY.length]
+    o.verified_by ??= CHECKED_BY[o.id % CHECKED_BY.length]
     o.verified_at = ago(now, 2 + ((o.id * 53) % 750) / 10)
     o.updated_at = o.verified_at
   } else if (o.updated_at !== o.created_at) {
     // (An office added from a list this week keeps the day it was added.)
     o.updated_at = ago(now, 4 + ((o.id * 37) % 1700) / 10)
   }
-  o.insurance_verified = null
   const rows = o.age_ranges ?? []
   if (o.is_closed || o.id % 90 === 0 || rows.some((r) => !r.program)) return
   const seen: [number, number | null] = CHILDREN.test(`${o.specialty} ${o.subspecialty}`)
@@ -196,7 +194,7 @@ function eventOf(r: ChangeRequest): HistoryEvent {
 const HISTORY_ROWS = 60
 
 function settleHistory(): void {
-  const byPeople = historyEvents.filter((e) => !isEngineName(e.submitted_by) && !e.closure?.applied_by)
+  const byPeople = historyEvents.filter((e) => !isSystemName(e.submitted_by) && !e.closure?.applied_by)
   const decided = changeRequests
     .filter((r) => r.id.startsWith('cr-bulk-') && r.change_type === 'update')
     .sort((a, b) => b.created_at.localeCompare(a.created_at))
@@ -267,7 +265,6 @@ export function settleDemoClinic(now = Date.now()): void {
   settleRequests(now)
   settleHistory()
   settleTickets(now)
-  setFixtureRequestChecks(false)
 
   savedFilters[2].name = 'Pediatric evaluations in Waukesha'
   FIXTURE_CUSTOM_COLUMNS[2].name = 'Interpreter by phone or video'

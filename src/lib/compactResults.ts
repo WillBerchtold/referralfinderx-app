@@ -155,7 +155,7 @@ export interface CompactOffice {
    *  it says something the town does not (`regionUnlessTown`), and in Every
    *  office the group. The part of the row that shortens first. */
   rowPlace: string
-  /** When the office was last checked, and by whom (the engine or a person);
+  /** When the office was last checked, and by whom;
    *  By group reads the verifier from the facts join, so it is null until
    *  that join lands. */
   verifiedAt: string | null

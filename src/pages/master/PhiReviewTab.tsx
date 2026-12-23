@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '../../lib/api'
 import { historyTimestamp, logStamp } from '../../lib/history'
+import { shownName } from '../../lib/systemActor'
 import type { PhiFlaggedItem, PhiKind, PhiRemoval, PhiReviewPage } from '../../lib/types'
 import Alert from '../../ui/Alert'
 import Button from '../../ui/Button'
@@ -181,7 +182,7 @@ export default function PhiReviewTab() {
                   <TR key={itemKey(i)}>
                     <TD className="whitespace-normal py-2.5 align-top font-[650]">{KIND_LABELS[i.kind]}</TD>
                     <TD className="whitespace-normal py-2.5 align-top [overflow-wrap:anywhere] text-[var(--muted)]">
-                      {i.author}
+                      {shownName(i.author)}
                     </TD>
                     <TD className="whitespace-normal py-2.5 align-top [overflow-wrap:anywhere] text-[var(--muted)]">
                       {i.reference}

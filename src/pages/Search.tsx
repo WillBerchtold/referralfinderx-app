@@ -27,9 +27,11 @@ import CompactGroups from './search/compact/CompactGroups'
 import CompactOffices from './search/compact/CompactOffices'
 import { SuggestOfficeContext } from './search/compact/suggestOffice'
 import NameBox from './search/NameBox'
+import OfferLine from './search/OfferLine'
+import { offerFor } from './search/nameOffer'
 import PhraseBox from './search/PhraseBox'
 import { choicesFor, meaningsIn } from '../lib/everydayWords'
-import type { PhraseFilters, PhraseVocabulary } from '../lib/phrase'
+import { namesAny, type PhraseFilters, type PhraseVocabulary } from '../lib/phrase'
 import RecentMenu from './search/RecentMenu'
 import AgePicker from './search/AgePicker'
 import Glyph from './search/glyphs'
@@ -834,10 +836,11 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
   const ageFrom = ageQuery?.from
   const ageUnder = ageQuery?.under
 
-  const hasActiveCriteria = Boolean(
-    name.trim() || specialty.length || subspecialtyFilter.length || tagPicks.length || insurances.length ||
+  const hasFilters = Boolean(
+    specialty.length || subspecialtyFilter.length || tagPicks.length || insurances.length ||
     locations.length || spanish || ageQuery || (mapOn && browseAll),
   )
+  const hasActiveCriteria = Boolean(name.trim()) || hasFilters
 
   /**
    * The filter counts, on the empty directory
@@ -919,6 +922,28 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
      linked to offices at once (search_field=person reads an exact NPI). */
   const effectiveField: OfficeSearchField =
     searchField === 'provider_name' && /^\d{10}$/.test(debouncedName) ? 'person' : searchField
+
+  // What the words in the name box say besides a name (search/nameOffer.ts). A phone or fax number and the notes are searched for themselves.
+  const nameOffer = useMemo(
+    () => (!full && (searchField === 'provider_name' || searchField === 'person') ? offerFor(debouncedName, phraseVocabulary, mapOn || hasFilters) : null),
+    [full, searchField, debouncedName, phraseVocabulary, mapOn, hasFilters],
+  )
+  const offer = name.trim() ? nameOffer : null
+  /** Sets the filters the words name, leaves the others as they are, and empties the name box. */
+  const applyOffer = (f: PhraseFilters) => {
+    setName(''); setDebouncedName('')
+    if (f.specialty) setSpecialty([f.specialty])
+    if (f.location) setLocations([f.location])
+    if (f.plan) setInsurances([f.plan])
+    if (f.spanish) setSpanish(true)
+    if (f.children && ageBand !== 'child') chooseBand('child')
+    if (f.taking) chooseTaking('taking')
+    // The map lists every office taking new patients; the directory needs another filter first.
+    if (mapOn && !namesAny({ ...f, taking: false })) setBrowseAll(true)
+    // On a phone the keyboard goes away, so the offices show.
+    if (phone) nameRef.current?.blur()
+    else nameRef.current?.focus()
+  }
 
   const pageSize = orgView ? GROUP_PAGE_SIZE : mapOn ? MAP_PAGE_SIZE : PAGE_SIZE
   /* Every office with a plan picked puts the confirmed offices first (`results`, below). Only the whole list can be put
@@ -1598,6 +1623,23 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
   }, [rowCount, loading, error, hasActiveCriteria, specialty, locations, insurances, includeClosed, newPatients])
 
   const paged = serverTotal > rowCount
+
+  /* Enter in the name box takes the offer only where no office has the name. Pressed before the search has answered,
+     it waits for the answer; more typing takes it back. */
+  const enteredName = useRef('')
+  const nameAnswered = debouncedName !== '' && debouncedName === name.trim() && !loading && answeredFor === filters && (!layerKey || layerState?.key === layerKey)
+  const enterFilters = nameAnswered && rowCount === 0 && !layerBlockShown ? offer?.enter : null
+  const enterName = () => {
+    if (enterFilters) applyOffer(enterFilters)
+    else if (!nameAnswered) enteredName.current = name.trim()
+  }
+  useEffect(() => {
+    if (!nameAnswered) return
+    if (enterFilters && enteredName.current === debouncedName) applyOffer(enterFilters)
+    enteredName.current = ''
+  // Once for each answer.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nameAnswered, debouncedName])
   // A mix of groups and offices with no group names both kinds. The split is
   // exact when every entry is on this page; the server's total does not split
   // by kind, so a paged mix reads the two kinds together. Counted the way
@@ -1992,6 +2034,9 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
     </ToggleChip>
   )
 
+  const offerLine = offer && <OfferLine offer={offer} onPick={applyOffer} />
+  const nameSearch = <NameBox ref={nameBox} value={name} onChange={setName} field={searchField} onField={setSearchField} offer={offerLine} onEnter={enterName} />
+
   if (mapOn) {
     const phraseCurrent: PhraseFilters = {
       specialty: specialty[0] ?? null, location: locations[0] ?? null, within: nearId ? mapHash.within : null,
@@ -2070,11 +2115,12 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
       </>}
       full={full}
       empty={emptyPlace}
+      offer={offerLine}
       add={addBeforeSearch}
       maySuggest={canSubmitChanges}
       search={full ? <PhraseBox ref={nameBox} vocabulary={phraseVocabulary} current={phraseCurrent} moved={listing.moved} onApply={applyPhrase}
         findOffices={findOffices} onOffice={openOffice} placeId={locationOf} />
-        : <NameBox ref={nameBox} value={name} onChange={setName} field={searchField} onField={setSearchField} />}
+        : nameSearch}
       filters={<section ref={pageRef} aria-label="Search the directory" data-tour="finder">
         <FiltersSection fields={fields} clauses={clauses} sheet={phone}
           extra={<AgePicker ageText={ageText} ageUnit={ageUnit} ageBand={ageBand} ageQuery={ageQuery}
@@ -2119,7 +2165,7 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
         )}
 
         <FiltersSection
-          lead={<NameBox ref={nameBox} value={name} onChange={setName} field={searchField} onField={setSearchField} />}
+          lead={nameSearch}
           /* Tags beside Specialty -- the name, Specialty,
              Tags, Insurance, Town or county, then the age, the last cell. */
           fields={fields}
@@ -2282,6 +2328,7 @@ export default function Search({ full = false }: { full?: boolean } = {}) {
             </div>
             <div className="cr-empty-body">
               <h2 id={zeroHeadId} className="cr-empty-h">{zeroWords}</h2>
+              {offerLine && <p className="cr-empty-p">{offerLine}</p>}
               {/* The teaching sentence when it can be said (it names why);
                   otherwise the line over the buttons, or the
                   Taking line where no filter would bring an office back. */}

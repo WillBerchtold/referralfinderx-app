@@ -341,7 +341,7 @@ function cityOffices(d, t, townIndex, count, { placeOf, usedNames, usedNpis, ref
       ? NOTE_TEMPLATES[noteKind]({ weekday: pick(WEEKDAYS), streetName })
       : ''
 
-    const verify = weighted(['engine', 'person', null], [0.12, 0.05, 0.83])
+    const verify = weighted(['person', null], [0.17, 0.83])
     const ages = chance(0.15) ? pick(AGE_SETS) : null
     const secondSpecialty = chance(0.05) ? pick(specialties.filter((s) => s !== specialty)) : null
     const site = slug(name)

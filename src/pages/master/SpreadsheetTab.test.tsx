@@ -137,6 +137,7 @@ describe('Load a spreadsheet', () => {
     expect(screen.getByRole('link', { name: 'Undo history' })).toHaveAttribute('href', '/catalog?tab=history')
     expect(screen.getByRole('link', { name: 'Find an office' })).toHaveAttribute('href', '/')
     expect(screen.getByRole('button', { name: 'Download the 1 row left out' })).toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Added with a note' })).toBeNull() // every cell was read
     // The done page offers the map's switch, with what is sent and to whom; nothing is switched by the load.
     expect(await screen.findByRole('switch', { name: 'Show your offices on a map' })).toHaveAttribute('aria-checked', 'false')
     expect(screen.getByText(/street addresses of your offices are sent to the U\.S\. Census Bureau/)).toBeInTheDocument()
@@ -402,6 +403,26 @@ describe('Load a spreadsheet', () => {
     expect(screen.queryByText(/^Not loaded/)).toBeNull()
     // A server that sends no readings has no list of them.
     expect(screen.queryByRole('region', { name: 'Ages seen' })).toBeNull()
+  })
+
+  it('names the same cells again on the page after the load', async () => {
+    const loaded = result({ look: [], already: [], blanked: [
+      { row: 1, name: 'Harbor Example Cardiology', field: 'wait time', typed: '4', reason: 'This is only a number, with no unit. It is kept as typed.' },
+      { row: 2, name: 'Bay Example', field: 'website', typed: 'none yet' }] })
+    h.previewList.mockResolvedValue(loaded)
+    h.applyList.mockResolvedValue({ ...loaded, added: 2, applied: true, snapshot_id: 's1' })
+    const listed = () => within(screen.getByRole('list', { name: 'Added with a note' })).getAllByRole('listitem').map((li) => [...li.children].map((p) => p.textContent))
+    await chooseFile(CSV, 'offices.csv')
+    await review()
+    await screen.findByRole('list', { name: 'Added with a note' })
+    const inReview = listed()
+    fireEvent.click(screen.getByRole('button', { name: 'Load 2 offices' }))
+    await screen.findByText('2 offices added to your directory')
+    expect(listed()).toEqual(inReview)
+    expect(listed()).toEqual([
+      ['Row 4 · Harbor Example Cardiology', 'Wait time: “4”. This is only a number, with no unit. It is kept as typed.'],
+      ['Row 5 · Bay Example', 'Website: “none yet”. The website could not be read, so the office is added without it.']])
+    expect(screen.getByRole('heading', { name: 'Added, with a note' })).toBeInTheDocument()
   })
 
   it('shows how each different ages cell was read, the first ones and then the rest', async () => {

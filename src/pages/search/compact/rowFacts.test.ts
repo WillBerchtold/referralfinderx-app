@@ -2,15 +2,16 @@ import { describe, expect, it } from 'vitest'
 import { checkedWords, faceSpecialties, insuranceFact, oldestCheck, oldestWords, sealKindOf, specialtyTitle } from './rowFacts'
 
 describe('the row’s Last checked words and seal', () => {
-  it('the engine earns the rosette, a person the team tick, no date the empty outline; a date with no verifier neither', () => {
-    expect(sealKindOf('2026-10-02T10:00:00Z', 'ReferralFinderX data hygiene engine')).toBe('engine')
+  it('a person earns the team tick, no date the empty outline; a date with no person behind it neither', () => {
     expect(sealKindOf('2026-10-02T10:00:00Z', 'Lena Hartlowe')).toBe('team')
     expect(sealKindOf(null, null)).toBe('off')
     expect(sealKindOf('2026-10-02T10:00:00Z', null)).toBeNull()
+    expect(sealKindOf('2026-10-02T10:00:00Z', 'ReferralFinderX (automatic)')).toBeNull()
+    expect(sealKindOf('2026-10-02T10:00:00Z', 'ReferralFinderX data hygiene engine')).toBeNull()
   })
   it('says it day first, in the standard’s words', () => {
     expect(checkedWords('2026-10-02T10:00:00Z', 'ReferralFinderX data hygiene engine'))
-      .toBe('Verified 2 Oct 2026 by the ReferralFinderX data hygiene engine')
+      .toBe('Verified 2 Oct 2026 by ReferralFinderX (automatic)')
     expect(checkedWords('2026-10-14T10:00:00Z', 'Lena Hartlowe')).toBe('Checked 14 Oct 2026 by your team: Lena Hartlowe')
     expect(checkedWords(null, null)).toBe('Not yet verified')
     expect(checkedWords('2026-10-02T10:00:00Z', null)).toBe('Checked 2 Oct 2026')

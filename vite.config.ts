@@ -1,7 +1,7 @@
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
-import { appName, appOrigin, manifestName, contactEmail, engineHiddenWords, authEmailDomain, htmlCommentStrip, thirdPartyNotices, sampleMap, basePath, signInChoice, demoBuild } from './vite.plugins.ts'
+import { appName, appOrigin, manifestName, contactEmail, authEmailDomain, htmlCommentStrip, thirdPartyNotices, sampleMap, basePath, signInChoice, demoBuild } from './vite.plugins.ts'
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => ({
@@ -18,7 +18,6 @@ export default defineConfig(({ mode }) => ({
   // appName: fills the title, Open Graph and boot-screen name from VITE_APP_NAME.
   // manifestName: the same name in app.webmanifest, in dev and in the build.
   // contactEmail: fills the boot screen's address from VITE_CONTACT_EMAIL.
-  // engineHiddenWords: checks VITE_ENGINE_HIDDEN_WORDS before anything is built.
   // authEmailDomain: checks VITE_AUTH_EMAIL_DOMAIN the same way.
   // htmlCommentStrip: index.html's maintainer comments are not served (ZAP
   // 10027).
@@ -30,7 +29,7 @@ export default defineConfig(({ mode }) => ({
   // or oidc).
   // demoBuild: the public demo's own root, with no sign-in client, and the
   // settings its build must be given (demo mode only). All eleven in vite.plugins.ts.
-  plugins: [signInChoice(), demoBuild(), react(), tailwindcss(), appOrigin(), appName(), manifestName(), contactEmail(), engineHiddenWords(), authEmailDomain(), htmlCommentStrip(), thirdPartyNotices(), sampleMap()],
+  plugins: [signInChoice(), demoBuild(), react(), tailwindcss(), appOrigin(), appName(), manifestName(), contactEmail(), authEmailDomain(), htmlCommentStrip(), thirdPartyNotices(), sampleMap()],
   /**
    * The map's worker (src/map/engine.ts, `?worker&url`) is built as an ES
    * module, the form maplibre-gl 6 starts it in

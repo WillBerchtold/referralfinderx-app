@@ -64,7 +64,7 @@ describe('fixtureFilterCounts', () => {
       expect(Object.keys(row).sort()).toEqual(['count', 'value'])
     }
     // The Specialty rows may also carry the specialist-referred note: a plain count, plus
-    // `specialist_referred` where the engine lists the specialty.
+    // `specialist_referred` where the API's list has the specialty.
     for (const row of c.specialties) {
       const keys = Object.keys(row).sort()
       expect(keys.filter((k) => k !== 'specialist_referred')).toEqual(['count', 'value'])

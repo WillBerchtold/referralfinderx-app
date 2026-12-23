@@ -73,7 +73,7 @@ VITE_SUPABASE_URL=http://localhost:54321 VITE_SUPABASE_ANON_KEY=placeholder npm 
 **Not in it:**
 
 - **The API.** The app needs a server to store the directory and the accounts. That server is not included in this repository; it has its own, [referralfinderx-server](https://github.com/WillBerchtold/referralfinderx-server). Without a running API, only sample mode works.
-- **The data engine** that checks offices against outside sources. It is not part of this release.
+- **A program that finds and checks offices by itself.** Your team checks its own offices.
 - **Any real directory data.** The sample data is invented. A team that runs this builds its own directory.
 
 ## Status

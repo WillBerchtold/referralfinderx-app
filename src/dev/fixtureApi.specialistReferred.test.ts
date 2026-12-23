@@ -20,7 +20,7 @@ async function run<T>(p: Promise<T>): Promise<T> {
 const NOTE = (by: string) => `Usually referred by a specialist (${by})`
 
 describe('"Usually referred by a specialist" in the fixture', () => {
-  it('matches the engine list by name or also-named, ignoring case, with the exact sentence', () => {
+  it('matches the list by name or also-named, ignoring case, with the exact sentence', () => {
     expect(specialistReferredOf('neuro-ophthalmology')).toEqual({
       referred_by: 'ophthalmology or neurology', note: NOTE('ophthalmology or neurology'),
     })
@@ -70,7 +70,7 @@ describe('"Usually referred by a specialist" in the fixture', () => {
 })
 
 describe('the picker rows and the catalog screen', () => {
-  it('Neuro-ophthalmology carries its note in the picker\'s list, and so do the subspecialties the engine lists', async () => {
+  it('Neuro-ophthalmology carries its note in the picker\'s list, and so do the subspecialties the list has', async () => {
     const list = await run(fixtureApi.listSpecialties!())
     expect(list.find((v) => v.value === 'Neuro-ophthalmology')?.specialist_referred?.note).toBe(NOTE('ophthalmology or neurology'))
     expect(list.find((v) => v.value === 'Radiation Oncology')?.specialist_referred?.note).toBe(NOTE('oncology or a cancer surgeon'))

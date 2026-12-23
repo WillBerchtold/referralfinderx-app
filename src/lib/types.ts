@@ -18,7 +18,7 @@ export interface Closure {
  * `referred_by` names who the referral usually comes from, and `note` is the
  * one sentence the app prints, exactly `Usually referred by a specialist
  * ({referred_by})`, as quiet secondary text wherever a specialty is chosen or
- * read. The API matches the engine's list by key, or by name / also-named
+ * read. The API matches its own list by key, or by name / also-named
  * ignoring case; the app only shows what it is sent. Absent (an older server)
  * reads the same as null.
  */
@@ -545,65 +545,6 @@ export interface ProposedAgesOut {
   after: string
 }
 
-/**
- * One checked field, as the clinic sees it. Mirrors
- * the API's `VerificationFieldOut` response model: the field, the check's
- * verdict (`verified`, `differs`, `could_not_verify`), and the value read
- * from the public page. Never a quote, a URL, a reason code, a page title
- * or a source.
- */
-export interface VerificationField {
-  field: string
-  /** `verified | differs | could_not_verify | clinic_reported`. */
-  status: string
-  /** The checked value. */
-  value: string
-  /** What the request typed for this field. Empty or absent on an older
-   *  result; the panel then reads the payload. */
-  typed?: string
-  /** `clinic_reported` only: the month another clinic reported it,
-   *  `YYYY-MM`, never a day. */
-  reported_month?: string | null
-}
-
-/** A reviewer's choice for one checked field, sent on approve
- *  as `{ take: { <field>: choice } }`. Never a value: the server copies the
- *  stored checked value itself. */
-export type TakeChoice = 'verified' | 'typed'
-
-/**
- * The request's check, when it has a verify job. Mirrors
- * `VerificationOut`: the job state, the check's return (`checked_at`, null
- * until the job returns), and one entry per stored result. The API omits
- * the key entirely when the request has no job.
- */
-export interface ChangeRequestVerification {
-  state: string
-  checked_at: string | null
-  /** Past the window with no check back. The panel says "Not
-   *  checked yet" and Approve opens again. Absent on an older server. */
-  late?: boolean
-  /** The credit line's day (`YYYY-MM-DD`, Eastern). The
-   *  credit prints this, never `checked_at`; null until the check is back. */
-  credit_date?: string | null
-  /** The engine had nothing to compare this with (it is
-   *  not late, and carries no reason code). The panel says "Not checked";
-   *  `unchecked` wins over `late` if a server sends both. */
-  unchecked?: boolean
-  fields: VerificationField[]
-  /** An `add_offices` request only. One entry per
-   *  location, in site order, each with that location's own check. Site 0
-   *  also stays at the top level. Absent on any other request. */
-  sites?: VerificationSite[]
-}
-
-/** One location's check on an `add_offices` request (`sites[]` above). */
-export interface VerificationSite {
-  site_index: number
-  town: string
-  verification: Omit<ChangeRequestVerification, 'sites'>
-}
-
 export interface ChangeRequest {
   id: string
   /** bulk_update, and add_offices once approved: every office it covers. */
@@ -638,13 +579,6 @@ export interface ChangeRequest {
    *  approved now; for an approved one, the recorded count; null for legacy
    *  and rejected rows. */
   changed_count?: number | null
-  /** The check, present only when the request has a verify
-   *  job. Optional so a request built by hand (a test, an older fixture)
-   *  need not spell it out; the server omits the key when there is no job. */
-  verification?: ChangeRequestVerification
-  /** On `/change-requests/mine` only, for a request with a
-   *  check: one of four fixed sentences, printed as the API wrote it. */
-  state_line?: string | null
 }
 
 /* --- Directory history -----------------------------------------------------
@@ -704,46 +638,13 @@ export interface HistoryClosureDetail {
   notes: string
   successor_office_id: number | null
   /** An approved closing whose day was ahead carries it
-   *  (`YYYY-MM-DD`), and once applied `applied_by` ("Data hygiene engine"). */
+   *  (`YYYY-MM-DD`), and once applied `applied_by` ("ReferralFinderX (automatic)"). */
   takes_effect_on?: string | null
   applied_by?: string | null
   /** The closing day ended without closing the office:
    *  "cancelled" by a steward, or "dropped" (closed another way first, or the
    *  office left the clinic); null otherwise. `takes_effect_on` stays. */
   schedule_ended?: 'cancelled' | 'dropped' | null
-}
-
-/** Where one harvested value came from: the official page, and how it was matched. */
-export interface HistoryProvenanceSource {
-  field: string
-  url: string
-  title: string
-  method: string
-}
-
-/**
- * Who collected, checked and applied a harvest fill, and its sources, as
- * older API versions sent it to every reader.
- * The app reads only its day from it: no name, trial or page in it is ever
- * shown to a clinic user.
- */
-export interface HistoryProvenance {
-  collector: string[]
-  checker: string[]
-  applied_by: string
-  applied_on: string
-  trial: string
-  sources: HistoryProvenanceSource[]
-}
-
-/**
- * What the API sends a clinic reader about an engine fill: the engine and
- * the day, nothing else. The full provenance
- * stays in the database.
- */
-export interface HistoryEngineProvenance {
-  method: string
-  verified_at: string | null
 }
 
 export interface HistoryEvent {
@@ -767,10 +668,9 @@ export interface HistoryEvent {
   /** Why a steward rejected it. Empty string when they left it blank, and
    *  meaningless on anything that was not rejected. */
   rejection_reason: string
-  /** Set on a harvest fill only: the engine and the day, or null. An older
-   *  API may send the full provenance shape, or nothing at all, so read it
-   *  as optional. */
-  provenance?: HistoryEngineProvenance | HistoryProvenance | null
+  /** On a change an earlier version applied by itself: where its value came
+   *  from, in more than one shape. Never read, and never shown. */
+  provenance?: unknown
 }
 
 export interface HistoryPage {
@@ -1381,10 +1281,8 @@ export type NotificationType =
    */
   | 'security_alert'
   /**
-   * A request's check came back. Payload
-   * `{ request_id, change_type, offices: [name], office_count, author_name:
-   * "Data hygiene engine", text }`; the bell prints `text` as written and
-   * signs it from `author_name`.
+   * A notice only an earlier version wrote (nothing makes one now), kept so
+   * an older account still reads it: the bell prints its `text` as written.
    */
   | 'request_checked'
   | TicketTeamNotificationType

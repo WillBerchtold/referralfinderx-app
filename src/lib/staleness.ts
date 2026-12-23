@@ -1,7 +1,7 @@
 import { createElement, Fragment } from 'react'
 import type { ReactNode } from 'react'
 import type { PillIntent } from '../ui/statusIntent'
-import { ENGINE_NAME, isSystemName } from './systemActor'
+import { isSystemName } from './systemActor'
 import PersonName from '../ui/PersonName'
 import { serverDate } from './serverTime'
 import { formatDay } from './dates'
@@ -40,11 +40,10 @@ export function stalenessOf(verifiedAt: string | null, verifiedBy: string | null
 
 /**
  * The tier, its label and the detail sentence in three parts around the
- * verifier's name (`StalenessDetail`). `person` is empty for the data hygiene
- * engine and for a record nobody has checked: neither sentence names an
- * account.
+ * verifier's name (`StalenessDetail`). `person` is empty for a check no person
+ * made and for a record nobody has checked: neither sentence names an account.
  */
-function stalenessParts(verifiedAt: string | null, verifiedBy: string | null, engineNamedAbove = false) {
+function stalenessParts(verifiedAt: string | null, verifiedBy: string | null) {
   if (!verifiedAt) {
     return {
       intent: 'unknown' as PillIntent,
@@ -61,21 +60,10 @@ function stalenessParts(verifiedAt: string | null, verifiedBy: string | null, en
   const days = Math.floor((Date.now() - then.getTime()) / DAY)
   // An unreadable stamp reads "—", never "Invalid Date".
   const on = formatDay(then)
-  // One badge, two kinds of trust behind it: a person rang the office, or
-  // the data hygiene engine filled blanks from the official page and marked
-  // the record trusted. The badge reads the same; the hint says which. No
-  // pointer to sources: a clinic reader sees the value and the engine's name
-  // and day, never the pages.
-  // The engine under either name. The API sends the engine's name, never a
-  // partner's, so any other name is a person's.
-  const engine = isSystemName(verifiedBy)
-  const person = verifiedBy && !engine ? verifiedBy : ''
-  // "Checked by <name>", "Checked", or "Filled by the ReferralFinderX data
-  // hygiene engine" (never "harvest" or "pipeline"); "Filled by the
-  // same engine" under a line that has just named it.
-  const lead = engine
-    ? `Filled by the ${engineNamedAbove ? 'same engine' : ENGINE_NAME}`
-    : person ? 'Checked by ' : 'Checked'
+  // "Checked by <name>", or "Checked" when no person made the check: the line
+  // above it (the record foot's stamp) already names who did.
+  const person = verifiedBy && !isSystemName(verifiedBy) ? verifiedBy : ''
+  const lead = person ? 'Checked by ' : 'Checked'
   const lower = (text: string) => `${text.charAt(0).toLowerCase()}${text.slice(1)}`
 
   if (days <= FRESH_DAYS) {
@@ -106,17 +94,8 @@ function stalenessParts(verifiedAt: string | null, verifiedBy: string | null, en
  * The visible hint under the office record's stamp, "Checked by <PersonName>
  * today.". The caller supplies the paragraph around it.
  */
-export function StalenessDetail({
-  verifiedAt, verifiedBy, engineNamedAbove = false,
-}: {
-  verifiedAt: string | null
-  verifiedBy: string | null
-  /** The line above already names the engine (the record foot's "Verified
-   *  16 Sep 2026 by the ReferralFinderX data hygiene engine"), so this one
-   *  says "the same engine" rather than the full name twice in a row. */
-  engineNamedAbove?: boolean
-}): ReactNode {
-  const { before, person, after } = stalenessParts(verifiedAt, verifiedBy, engineNamedAbove)
+export function StalenessDetail({ verifiedAt, verifiedBy }: { verifiedAt: string | null; verifiedBy: string | null }): ReactNode {
+  const { before, person, after } = stalenessParts(verifiedAt, verifiedBy)
   if (!person) return `${before}${after}`
   return createElement(Fragment, null, before, createElement(PersonName, { name: person }), after)
 }

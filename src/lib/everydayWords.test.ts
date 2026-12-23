@@ -65,6 +65,16 @@ describe('everyday words in a search', () => {
     expect(says(readPhrase('UHC', clinic))).toEqual(['Choose the plan for “UHC”: UnitedHealthcare or UnitedHealthcare Community Plan.'])
   })
 
+  it('finds a state’s Medicaid by the word medicaid, whatever the list calls the plan', () => {
+    const inState = (...plans: string[]): PhraseVocabulary => ({ ...clinic, plans: ['Aetna — Medicare', ...plans] })
+    for (const typed of ['medicaid', 'BadgerCare', 'medical assistance'])
+      expect(readPhrase(`cardiology ${typed} in milwaukee`, inState('Wisconsin Medicaid')), typed)
+        .toMatchObject({ specialty: 'Cardiology', location: town.id, plan: 'Wisconsin Medicaid', rest: [] })
+    // The directory's own name comes first; where two states' plans fit, the person chooses.
+    expect(readPhrase('medicaid', inState('Medicaid', 'Wisconsin Medicaid')).plan).toBe('Medicaid')
+    expect(says(readPhrase('medicaid', inState('Illinois Medicaid', 'Wisconsin Medicaid')))).toEqual(['Choose the plan for “medicaid”: Illinois Medicaid or Wisconsin Medicaid.'])
+  })
+
   it('leaves out what has no clear meaning, and words beside a specialty that change nothing', () => {
     for (const typed of ['surgeon', 'pain']) expect(readPhrase(typed, clinic), typed).toEqual({ ...NO_PHRASE, rest: [typed] })
     expect(readPhrase('cardiologist for migraines', clinic)).toMatchObject({ specialty: 'Cardiology', rest: ['migraines'] })
