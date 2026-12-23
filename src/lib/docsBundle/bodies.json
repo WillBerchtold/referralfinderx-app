@@ -2422,6 +2422,14 @@
       },
       {
         "type": "note",
+        "signIn": "password",
+        "text": [
+          "Messages on the sign-in screens, such as a wrong code or too many tries, are on the page about signing in."
+        ]
+      },
+      {
+        "type": "note",
+        "signIn": "organization",
         "text": [
           "Messages on the sign-in screens are on the page about signing in."
         ]

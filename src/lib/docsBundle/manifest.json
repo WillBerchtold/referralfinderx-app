@@ -4,7 +4,7 @@
     {
       "id": "signing-in",
       "title": "Signing in and out",
-      "answers": "Signing in, staying signed in, and the automatic sign-out.",
+      "answers": "Signing in, what to do when you cannot, and the automatic sign-out.",
       "minLevel": "lite",
       "to": "/docs/signing-in"
     },

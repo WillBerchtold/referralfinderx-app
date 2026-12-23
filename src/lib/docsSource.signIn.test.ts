@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { DOCS_MANIFEST } from './docsSource'
 
 /** The guides as each build shows them: VITE_AUTH_PROVIDER decides, as it does for the sign-in itself. */
 
@@ -27,6 +28,11 @@ async function guides(provider: string): Promise<Record<string, string>> {
 const PASSWORD_ONLY = /current password|temporary password|new password|reset password|change password|forgot(ten)? password\?|email me a reset link|set up two-step|reset two-step|authenticator app|wrong (two-step )?code|enter your code/i
 
 describe('the guides follow the sign-in the build carries', () => {
+  it('are listed with a line that is true for both kinds of clinic', () => {
+    const signingIn = DOCS_MANIFEST.entries.find((entry) => entry.id === 'signing-in')
+    expect(signingIn?.answers).toBe('Signing in, what to do when you cannot, and the automatic sign-out.')
+  })
+
   it('explain no password screen where the clinic signs in with its own accounts, and say who to ask instead', async () => {
     const shown = await guides('oidc')
     const wrong = Object.entries(shown).filter(([, text]) => PASSWORD_ONLY.test(text)).map(([id]) => id)
@@ -36,6 +42,8 @@ describe('the guides follow the sign-in the build carries', () => {
     expect(shown.settings).toContain('your password and two-step sign-in are set there, not in this app')
     expect(shown['security-overview']).toContain('Ask your organization’s IT team')
     expect(shown['master-people']).toContain('New setup link by')
+    expect(shown.messages).toContain('Messages on the sign-in screens are on the page about signing in.')
+    expect(shown.messages).not.toContain('wrong code')
   })
 
   it('keep the password words, and none of the other sign-in’s, where the app keeps the passwords', async () => {
@@ -46,6 +54,8 @@ describe('the guides follow the sign-in the build carries', () => {
     expect(shown['security-overview']).toContain('Email me a reset link')
     expect(shown['master-people']).toContain('Temporary password, Setup link or Emailed invite')
     expect(shown.messages).toContain('A wrong current password')
+    expect(shown.messages).toContain('Messages on the sign-in screens, such as a wrong code or too many tries, are on the page about signing in.')
+    expect(shown.messages.match(/Messages on the sign-in screens/g)).toHaveLength(1)
     for (const id of ['settings', 'security-overview', 'master-people']) expect(shown[id], id).not.toMatch(/organization’s/)
   })
 })
