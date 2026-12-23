@@ -463,16 +463,13 @@ describe('FiltersSection on a phone', () => {
     expect(within(pop).getByRole('group', { name: 'Specialty' }).className).toContain('max-h-')
   })
 
-  it('the folded form keeps its name box only while it holds a name (foldKeepsLead)', () => {
-    const lead = <div className="ff-name">name box</div>
-    const { rerender } = render(<FiltersSection lead={lead} fields={[makeField()]} fold foldSummary={['Cardiology']} />)
-    const form = document.querySelector('.ff-form')!
-    expect(form).toHaveAttribute('data-folded')
-    expect(form).not.toHaveAttribute('data-keep-lead')
-    rerender(<FiltersSection lead={lead} fields={[makeField()]} fold foldKeepsLead foldSummary={['“Sample”', 'Cardiology']} />)
-    expect(form).toHaveAttribute('data-keep-lead')
+  it('the folded form keeps its name box and hides the other cells', () => {
+    render(<FiltersSection lead={<div className="ff-name">name box</div>} fields={[makeField()]} fold foldSummary={['Cardiology']} />)
+    expect(document.querySelector('.ff-form')).toHaveAttribute('data-folded')
     const css = readFileSync(join(process.cwd(), 'src/styles/compact.css'), 'utf8')
-    expect(css).toMatch(/\.ff-form\[data-folded\]:not\(\[data-keep-lead\]\) \.ff-cells \{\s*display: none;/)
+    expect(css).toMatch(/\.ff-form\[data-folded\] \.ff-cells > :not\(\.ff-name\),[^{]*\{\s*display: none;/)
+    // No rule hides the cells' own box, and the name box with it.
+    expect(css).not.toMatch(/\.ff-form\[data-folded\][^{},>]*\.ff-cells\s*[,{]/)
   })
 })
 

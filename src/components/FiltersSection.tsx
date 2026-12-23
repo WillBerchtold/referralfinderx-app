@@ -507,11 +507,10 @@ interface Props {
   /** A sentence for screen readers, said politely as it changes. */
   status?: string
   /**
-   * A phone with a search on: the form folds to one line --
+   * A phone with a search on: the form folds to its first cell (the name
+   * box, so the next search can be typed at once) and one line under it --
    * "Filters N" and what is set, each after its tick -- so the first results
-   * show on the first screen. The name box folds with the rest, except
-   * while it holds a name (`foldKeepsLead`), so typing never loses its box.
-   * "Filters" opens the whole form again,
+   * show on the first screen. "Filters" opens the whole form again,
    * and closes it. Drawn only where the form is two cells a row
    * (compact.css, container `ff`); a wider form never folds. The tour sees
    * the whole form.
@@ -519,8 +518,6 @@ interface Props {
   fold?: boolean
   /** What is set, as the fold's line says it ("Cardiology", "Taking new patients"). */
   foldSummary?: string[]
-  /** Keep the first cell (the name box) in the folded form: it holds a name. */
-  foldKeepsLead?: boolean
   /** A phone: every cell opens its picker as the bottom sheet (`PickerSheet`). */
   sheet?: boolean
   /**
@@ -550,7 +547,7 @@ export interface FoldChip {
  * on its own. The Filters group holds the cells only, so a screen reader
  * hears the questions first and the checkboxes as their own group.
  */
-export default function FiltersSection({ fields, lead, extra, trailing = [], clauses = [], onClearAll, toggles, actions, status, fold = false, foldSummary = [], foldKeepsLead = false, sheet = false, foldChips, tools }: Props) {
+export default function FiltersSection({ fields, lead, extra, trailing = [], clauses = [], onClearAll, toggles, actions, status, fold = false, foldSummary = [], sheet = false, foldChips, tools }: Props) {
   const [unfolded, setUnfolded] = useState(false)
   const folded = fold && !unfolded
   /* A phone before a search:
@@ -570,7 +567,7 @@ export default function FiltersSection({ fields, lead, extra, trailing = [], cla
   useEffect(() => {
     if (!folded) return
     const active = document.activeElement
-    // Only a cell the fold hid (the name box stays while it holds a name).
+    // Only a cell the fold hid (the name box stays).
     const hidden = active instanceof HTMLElement && typeof active.checkVisibility === 'function' && !active.checkVisibility()
     if (hidden && cellsRef.current?.contains(active)) foldRef.current?.focus({ preventScroll: true })
   }, [folded])
@@ -607,7 +604,6 @@ export default function FiltersSection({ fields, lead, extra, trailing = [], cla
       className="ff-form"
       data-cells={cells}
       data-folded={folded || undefined}
-      data-keep-lead={(folded && foldKeepsLead && lead) ? '' : undefined}
       data-phone={sheet || undefined}
       data-start={start || undefined}
       data-more={(start && more) || undefined}

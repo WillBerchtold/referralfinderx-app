@@ -2759,7 +2759,8 @@ main:has(.page > section[data-tour="finder"]) .page-head .page-title {
   :root:not([data-touring]) .ff-form[data-folded] .ff-checks {
     display: none;
   }
-  :root:not([data-touring]) .ff-form[data-folded] .ff-cells > .ff-name {
+  /* On a phone the name box is a box of its own and keeps its line. */
+  :root:not([data-touring]) .ff-form[data-folded]:not([data-phone]) .ff-cells > .ff-name {
     border-bottom: 0;
   }
 }
@@ -3154,12 +3155,8 @@ main:has(.page > section[data-tour="finder"]) .page-head .page-title {
   to { opacity: 1; }
 }
 
-/* The folded form is its one line; the name box stays only while it holds a
-   name. A chosen cell's clear is a 44 target on a phone. */
+/* A chosen cell's clear is a 44 target on a phone. */
 @container ff (max-width: 32.4375rem) {
-  :root:not([data-touring]) .ff-form[data-folded]:not([data-keep-lead]) .ff-cells {
-    display: none;
-  }
   /* The tour sees the whole form, so the fold's line would say it twice. */
   :root[data-touring] .ff-fold {
     display: none;
@@ -3623,16 +3620,11 @@ main:has(.page > section[data-tour="finder"]) .page-head .page-title {
   .ff-form[data-phone] .ff-chk {
     font-size: var(--fs-16);
   }
-  /* The folded line: the chips, then "Filters N"; no box, no rule. */
+  /* The folded line under the name box: the chips, then "Filters N"; no box, no rule. */
   .ff-form[data-phone] .ff-fold {
+    margin-top: var(--ds-space-1h);
     padding: 0;
     border-bottom: 0;
-  }
-  .ff-form[data-phone]:not([data-folded]) .ff-fold {
-    margin-top: var(--ds-space-1h);
-  }
-  .ff-form[data-phone][data-keep-lead] .ff-fold {
-    margin-top: var(--ds-space-1h);
   }
   .ff-set.ff-chipx {
     gap: 0.375rem;
