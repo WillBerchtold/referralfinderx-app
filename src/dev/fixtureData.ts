@@ -6,7 +6,7 @@ import type {
   SpecialistReferred, TicketCategory, ValueCount,
 } from '../lib/types'
 import { formatAgeRange, formatRanges } from '../lib/ages'
-import { ENGINE_NAME } from '../lib/systemActor'
+import { SYSTEM_NAME } from '../lib/systemActor'
 import { addDaysISO, easternTodayISO } from '../lib/dates'
 import { TICKET_CATEGORIES, TICKET_CATEGORY_LABEL } from '../lib/tickets'
 import { STATE_FIPS, placeById, plain } from '../map/placeIndex'
@@ -128,10 +128,11 @@ function ins(codes: string): Record<string, InsuranceStatus> {
 
 const CREATED_AT = '2025-01-10T09:00:00Z'
 const UPDATED_AT = '2026-09-01T10:00:00Z'
-/** When the data hygiene engine's fill landed -- shared with the harvest_apply
- *  history event below, since both describe the same run. */
-const ENGINE_VERIFIED_AT = '2026-09-16T13:07:53Z'
-const DANA_VERIFIED_AT = '2026-08-12T15:20:00Z'
+/** The two people who pressed Mark verified, and when. */
+const CHECKED = {
+  morgan: { by: 'Morgan Ellery', at: '2026-09-16T13:07:53Z' },
+  dana: { by: 'Dana Whitmore', at: '2026-08-12T15:20:00Z' },
+} as const
 
 interface OfficeSeed {
   provider_name: string
@@ -151,9 +152,8 @@ interface OfficeSeed {
   notes?: string
   /** Several specialties, the main one first. */
   specialties?: SpecialtyName[]
-  /** Who last verified this record, if anyone. 'engine' also sets `website`,
-   *  matching an enrichment run that only ever finds a site to link. */
-  verify?: 'engine' | 'dana'
+  /** Who last checked this record, if anyone. */
+  verify?: keyof typeof CHECKED
   website?: string
   closed?: {
     reason: string
@@ -169,12 +169,7 @@ let nextOfficeId = 1
 
 function makeOffice(seed: OfficeSeed): Office {
   const id = nextOfficeId++
-  const verified_at =
-    seed.verify === 'engine' ? ENGINE_VERIFIED_AT : seed.verify === 'dana' ? DANA_VERIFIED_AT : null
-  // The API names the data hygiene engine as verifier when a fill set the
-  // badge with no person recorded (the API's office routes; never
-  // an older name); the fixture says the same.
-  const verified_by = seed.verify === 'dana' ? 'Dana Whitmore' : seed.verify === 'engine' ? ENGINE_NAME : null
+  const checked = seed.verify ? CHECKED[seed.verify] : null
   return {
     id,
     provider_name: seed.provider_name,
@@ -191,19 +186,14 @@ function makeOffice(seed: OfficeSeed): Office {
     spanish: seed.spanish,
     booking_delay: seed.booking_delay,
     notes: seed.notes ?? '',
-    website: seed.verify === 'engine' ? (seed.website ?? '') : '',
+    website: seed.website ?? '',
     is_closed: Boolean(seed.closed),
     closure: seed.closed ? { ...seed.closed } : null,
     updated_at: UPDATED_AT,
-    verified_at,
-    verified_by,
+    verified_at: checked?.at ?? null,
+    verified_by: checked?.by ?? null,
     insurance: ins(seed.insurance),
-    // Insurance attribution (seed-007): the engine's run checked these
-    // answers the same day it checked the record; any other seed reads
-    // null, the way an office with no dated plans does.
-    insurance_verified: seed.verify === 'engine'
-      ? { method: 'ReferralFinderX data hygiene engine', verified_at: '2026-09-16' }
-      : null,
+    insurance_verified: null,
     custom: {},
     created_at: CREATED_AT,
     // Ages seen: no rows until `setAges` below gives some, so
@@ -291,8 +281,6 @@ export const sampleCityMappings: LocationMapping[] = sampleData.towns.map((t, i)
   id: 17 + i, town: `${t.town}, ${t.state}`, region: t.county,
 }))
 
-const SAMPLE_VERIFY: Record<string, 'engine' | 'dana' | undefined> = { engine: 'engine', person: 'dana' }
-
 /** Each generated office's street, by office id: the API sends
  *  `address_line` on the record read only, so fixtureApi.ts adds it there. */
 export const sampleStreets = new Map<number, string>()
@@ -353,7 +341,7 @@ function sampleOffice(s: SampleRow): Office {
     booking_delay: s.booking_delay,
     insurance: INSURANCE_PLAN_NAMES.map((n) => ({ accepted: 'A', declined: 'D', unknown: 'U' } as Record<string, string>)[s.insurance[n]] ?? 'U').join(''),
     notes,
-    verify: s.verify ? SAMPLE_VERIFY[s.verify] : undefined,
+    verify: s.verify ? (nextOfficeId % 3 ? 'morgan' : 'dana') : undefined,
     website: s.website || undefined,
     ...(s.also_specialty
       ? { specialties: [{ name: s.specialty, main: true }, { name: s.also_specialty, main: false }] }
@@ -473,7 +461,7 @@ export const orrisvaleSites = [
 export const kestrowBreastHealth = makeOffice({
   provider_name: 'Kestrow Regional Breast Health', specialty: 'Oncology', subspecialty: 'Breast Health',
   town: 'Caledonia', phone: '(262) 555-0102', fax: '(920) 555-0102', new_patients: 'accepted', pedi: 'declined', spanish: 'accepted',
-  booking_delay: '1 week', insurance: 'AAAAAAA', verify: 'engine', website: 'https://kestrowregionalhealth.example/breast-health',
+  booking_delay: '1 week', insurance: 'AAAAAAA', verify: 'morgan', website: 'https://kestrowregionalhealth.example/breast-health',
 })
 
 // Figmoor Acupuncture Wellness: its phone, fax and website match the `after`
@@ -481,13 +469,13 @@ export const kestrowBreastHealth = makeOffice({
 export const figmoorAcupunctureWellness = makeOffice({
   provider_name: 'Figmoor Acupuncture Wellness', specialty: 'Acupuncture', subspecialty: 'Pain Management',
   town: 'Caledonia', phone: '(262) 555-0103', fax: '(920) 555-0104', new_patients: 'accepted', pedi: 'unknown', spanish: 'unknown',
-  booking_delay: '3-5 days', insurance: 'UAUAAUU', verify: 'engine', website: 'https://figmooracupuncturewellness.example',
+  booking_delay: '3-5 days', insurance: 'UAUAAUU', verify: 'morgan', website: 'https://figmooracupuncturewellness.example',
 })
 
 export const brindlecoveCardiologyWaukesha = makeOffice({
   provider_name: 'Brindlecove Cardiology Associates', specialty: 'Cardiology', subspecialty: 'Interventional Cardiology',
   town: 'Waukesha', phone: '(262) 555-0120', fax: '(920) 555-0133', new_patients: 'accepted', pedi: 'declined', spanish: 'accepted',
-  booking_delay: '2 weeks', insurance: 'AAAAAAU', verify: 'engine', website: 'https://brindlecovecardiology.example',
+  booking_delay: '2 weeks', insurance: 'AAAAAAU', verify: 'morgan', website: 'https://brindlecovecardiology.example',
 })
 export const brindlecoveCardiologyMenomoneeFalls = makeOffice({
   provider_name: 'Brindlecove Cardiology Associates', specialty: 'Cardiology', subspecialty: 'Interventional Cardiology',
@@ -498,13 +486,13 @@ export const brindlecoveCardiologyMenomoneeFalls = makeOffice({
 export const nantlemereEndocrinology = makeOffice({
   provider_name: 'Nantlemere Endocrinology', specialty: 'Endocrinology', subspecialty: 'Diabetes Care',
   town: 'Paddock Lake', phone: '(262) 555-0122', fax: '(920) 555-0122', new_patients: 'accepted', pedi: 'unknown', spanish: 'declined',
-  booking_delay: '3 weeks', insurance: 'AAAAAAA', verify: 'engine', website: 'https://nantlemereendo.example',
+  booking_delay: '3 weeks', insurance: 'AAAAAAA', verify: 'morgan', website: 'https://nantlemereendo.example',
 })
 
 export const bracklewoodValleyNeurology = makeOffice({
   provider_name: 'Bracklewood Valley Neurology', specialty: 'Neurology', subspecialty: 'Headache Medicine',
   town: 'Brookfield', phone: '(262) 555-0123', fax: '(920) 555-0123', new_patients: 'accepted', pedi: 'declined', spanish: 'unknown',
-  booking_delay: '4 weeks', insurance: 'AAAUAAA', verify: 'engine', website: 'https://bracklewoodvalleyneuro.example',
+  booking_delay: '4 weeks', insurance: 'AAAUAAA', verify: 'morgan', website: 'https://bracklewoodvalleyneuro.example',
 })
 
 // Corvane Dermatology -- the target of the rejected booking-delay request
@@ -513,13 +501,13 @@ export const bracklewoodValleyNeurology = makeOffice({
 export const corvaneDermatology = makeOffice({
   provider_name: 'Corvane Dermatology', specialty: 'Dermatology', subspecialty: 'Medical Dermatology',
   town: 'Twin Lakes', phone: '(262) 555-0124', fax: '(920) 555-0124', new_patients: 'accepted', pedi: 'unknown', spanish: 'declined',
-  booking_delay: '2-3 weeks', insurance: 'AAAAUAA', verify: 'engine', website: 'https://corvanederm.example',
+  booking_delay: '2-3 weeks', insurance: 'AAAAUAA', verify: 'morgan', website: 'https://corvanederm.example',
 })
 
 export const aldermoorOrthopedicsSheboygan = makeOffice({
   provider_name: 'Aldermoor Orthopedics', specialty: 'Orthopedics', subspecialty: 'Sports Medicine',
   town: 'Sheboygan', phone: '(262) 555-0125', fax: '(920) 555-0125', new_patients: 'accepted', pedi: 'accepted', spanish: 'unknown',
-  booking_delay: '2 weeks', insurance: 'AAAAAAU', verify: 'engine', website: 'https://aldermoorortho.example',
+  booking_delay: '2 weeks', insurance: 'AAAAAAU', verify: 'morgan', website: 'https://aldermoorortho.example',
 })
 export const aldermoorOrthopedicsCedarGrove = makeOffice({
   provider_name: 'Aldermoor Orthopedics', specialty: 'Orthopedics', subspecialty: 'Sports Medicine',
@@ -530,7 +518,7 @@ export const aldermoorOrthopedicsCedarGrove = makeOffice({
 export const southwynPtSalemLakes = makeOffice({
   provider_name: 'Southwyn Physical Therapy', specialty: 'Physical Therapy', subspecialty: 'Sports Rehab',
   town: 'Salem Lakes', phone: '(262) 555-0127', fax: '(920) 555-0127', new_patients: 'accepted', pedi: 'accepted', spanish: 'declined',
-  booking_delay: '1 week', insurance: 'AAAAAAA', verify: 'engine', website: 'https://southwynpt.example',
+  booking_delay: '1 week', insurance: 'AAAAAAA', verify: 'morgan', website: 'https://southwynpt.example',
 })
 export const southwynPtPaddockLake = makeOffice({
   provider_name: 'Southwyn Physical Therapy', specialty: 'Physical Therapy', subspecialty: 'Sports Rehab',
@@ -541,7 +529,7 @@ export const southwynPtPaddockLake = makeOffice({
 export const pellmoorHeartVascularWaukesha = makeOffice({
   provider_name: 'Pellmoor Heart & Vascular', specialty: 'Cardiology', subspecialty: 'Electrophysiology',
   town: 'Waukesha', phone: '(262) 555-0129', fax: '(920) 555-0129', new_patients: 'accepted', pedi: 'declined', spanish: 'accepted',
-  booking_delay: '3 weeks', insurance: 'AAAAAAU', verify: 'engine', website: 'https://pellmoorheartvascular.example',
+  booking_delay: '3 weeks', insurance: 'AAAAAAU', verify: 'morgan', website: 'https://pellmoorheartvascular.example',
 })
 export const pellmoorHeartVascularNewBerlin = makeOffice({
   provider_name: 'Pellmoor Heart & Vascular', specialty: 'Cardiology', subspecialty: 'Electrophysiology',
@@ -558,7 +546,7 @@ export const glenmarrowFamilyOrthopedics = makeOffice({
 export const wrenmoorNeurologyAssociates = makeOffice({
   provider_name: 'Wrenmoor Neurology Associates', specialty: 'Neurology', subspecialty: 'Sleep Medicine',
   town: 'Oconomowoc', phone: '(262) 555-0132', fax: '(920) 555-0132', new_patients: 'accepted', pedi: 'declined', spanish: 'unknown',
-  booking_delay: '4-6 weeks', insurance: 'AAAAAAU', verify: 'engine', website: 'https://wrenmoorneuro.example',
+  booking_delay: '4-6 weeks', insurance: 'AAAAAAU', verify: 'morgan', website: 'https://wrenmoorneuro.example',
 })
 
 export const kestrowDermatologyCaledonia = makeOffice({
@@ -581,13 +569,13 @@ export const bracklewoodAcupunctureWellness = makeOffice({
 export const brackenvaleEndocrineSpecialists = makeOffice({
   provider_name: 'Brackenvale Endocrine Specialists', specialty: 'Endocrinology', subspecialty: 'Thyroid Disorders',
   town: 'Jefferson', phone: '(262) 555-0136', fax: '(920) 555-0137', new_patients: 'accepted', pedi: 'declined', spanish: 'declined',
-  booking_delay: '3 weeks', insurance: 'AAAAAAA', verify: 'engine', website: 'https://brackenvaleendocrine.example',
+  booking_delay: '3 weeks', insurance: 'AAAAAAA', verify: 'morgan', website: 'https://brackenvaleendocrine.example',
 })
 
 export const nantlemereOncologyWaukesha = makeOffice({
   provider_name: 'Nantlemere Oncology Center', specialty: 'Oncology', subspecialty: 'Medical Oncology',
   town: 'Waukesha', phone: '(262) 555-0137', fax: '(920) 555-0138', new_patients: 'accepted', pedi: 'declined', spanish: 'accepted',
-  booking_delay: '1 week', insurance: 'AAAAAAU', verify: 'engine', website: 'https://nantlemereoncology.example',
+  booking_delay: '1 week', insurance: 'AAAAAAU', verify: 'morgan', website: 'https://nantlemereoncology.example',
 })
 export const nantlemereOncologyNewBerlin = makeOffice({
   provider_name: 'Nantlemere Oncology Center', specialty: 'Oncology', subspecialty: 'Medical Oncology',
@@ -736,7 +724,7 @@ offices.push(makeOffice({
 export const hollowmereCancerCenter = makeOffice({
   provider_name: 'Hollowmere Cancer Center', specialty: 'Hematology', subspecialty: 'Medical Oncology',
   town: 'Waukesha', phone: '(262) 555-0151', fax: '(920) 555-0151', new_patients: 'accepted', pedi: 'declined', spanish: 'accepted',
-  booking_delay: '2 weeks', insurance: 'AAAAAAA', verify: 'engine', website: 'https://hollowmerecancercenter.example',
+  booking_delay: '2 weeks', insurance: 'AAAAAAA', verify: 'morgan', website: 'https://hollowmerecancercenter.example',
   specialties: [{ name: 'Hematology', main: true }, { name: 'Oncology', main: false }],
 })
 offices.push(hollowmereCancerCenter)
@@ -747,7 +735,7 @@ offices.push(hollowmereCancerCenter)
 export const mossgroveRehab = makeOffice({
   provider_name: 'Mossgrove Rehabilitation', specialty: 'Physical Medicine and Rehabilitation', subspecialty: '',
   town: 'Brookfield', phone: '(262) 555-0152', fax: '(920) 555-0152', new_patients: 'accepted', pedi: 'declined', spanish: 'declined',
-  booking_delay: '1 week', insurance: 'AAAAAAA', verify: 'engine', website: 'https://mossgroverehab.example',
+  booking_delay: '1 week', insurance: 'AAAAAAA', verify: 'morgan', website: 'https://mossgroverehab.example',
   specialties: [{ name: 'Physical Medicine and Rehabilitation', main: true }, { name: 'Pain Medicine', main: false }],
 })
 offices.push(mossgroveRehab)
@@ -764,7 +752,7 @@ export const worstCaseLongOffice = makeOffice({
   provider_name: 'Comprehensive Pediatric Rehabilitation and Developmental Therapy Center',
   specialty: 'Physical Therapy', subspecialty: 'Pediatric Rehabilitation',
   town: 'Oconomowoc', phone: '(262) 555-0153', fax: '(920) 555-0153', new_patients: 'accepted', pedi: 'accepted', spanish: 'unknown',
-  booking_delay: '3+ months', insurance: 'AAUAAUA', verify: 'engine',
+  booking_delay: '3+ months', insurance: 'AAUAAUA', verify: 'morgan',
   website: 'https://www.comprehensivepediatricrehabilitationanddevelopmentaltherapycenter.example/newpatientreferralintakeandscheduling',
 })
 offices.push(worstCaseLongOffice)
@@ -790,7 +778,7 @@ offices.push(worstCaseClosedOffice)
 
 // ─── "Usually referred by a specialist" ────────────────────────────────────
 // The API puts `specialist_referred` on every specialty object it sends: the
-// engine's list (the API's list of specialist-referred services, matched by name or also-named,
+// API's list of specialist-referred services (matched by name or also-named,
 // ignoring case) gives `referred_by`, and the note is always the same sentence.
 // The fixture carries the entries it can show, copied from that list; any other
 // specialty is null (here: the key left off, as every other fixture row reads).
@@ -816,13 +804,13 @@ export function withSpecialistReferred<T extends { value: string }>(row: T): T &
   return sr ? { ...row, specialist_referred: sr } : row
 }
 
-/** Two offices whose specialty is one the engine lists, so the note shows in the
+/** Two offices whose specialty is on that list, so the note shows in the
  *  picker, on a result row and on the record. Pushed after every pinned id and
  *  after the change-request pool, so nothing earlier moves. */
 export const neuroEyeInstitute = makeOffice({
   provider_name: 'Nantlemere Neuro-Eye Institute', specialty: 'Neuro-ophthalmology', subspecialty: '',
   town: 'Waukesha', phone: '(262) 555-0155', fax: '(920) 555-0155', new_patients: 'accepted', pedi: 'declined', spanish: 'unknown',
-  booking_delay: '3 weeks', insurance: 'AAAAUAA', verify: 'engine', website: 'https://nantlemereneuroeye.example',
+  booking_delay: '3 weeks', insurance: 'AAAAUAA', verify: 'morgan', website: 'https://nantlemereneuroeye.example',
   specialties: [{ name: 'Neuro-ophthalmology', main: true, specialist_referred: specialistReferredOf('Neuro-ophthalmology') }],
 })
 offices.push(neuroEyeInstitute)
@@ -830,7 +818,7 @@ offices.push(neuroEyeInstitute)
 export const radiationOncologyCenter = makeOffice({
   provider_name: 'Byrnmoor Radiation Oncology Center', specialty: 'Radiation Oncology', subspecialty: '',
   town: 'Caledonia', phone: '(262) 555-0156', fax: '(920) 555-0156', new_patients: 'accepted', pedi: 'declined', spanish: 'accepted',
-  booking_delay: '1 week', insurance: 'AAAAAAA', verify: 'engine', website: 'https://byrnmoorradonc.example',
+  booking_delay: '1 week', insurance: 'AAAAAAA', verify: 'morgan', website: 'https://byrnmoorradonc.example',
   specialties: [{ name: 'Radiation Oncology', main: true, specialist_referred: specialistReferredOf('Radiation Oncology') }],
 })
 offices.push(radiationOncologyCenter)
@@ -1669,7 +1657,7 @@ export const historyEvents: HistoryEvent[] = [
   // A closing approved ahead of its day and applied on
   // that day by the hourly pass: Wardlow Neurology & Sleep, closed 1 Jul 2026
   // (its record's closure, recorded by the approver). The event reads "Closed
-  // 1 Jul 2026 by Data hygiene engine"; the approver's line is unchanged.
+  // 1 Jul 2026 by ReferralFinderX (automatic)"; the approver's line is unchanged.
   {
     id: 'hist-scheduled-close-applied',
     change_type: 'close_office',
@@ -1689,7 +1677,7 @@ export const historyEvents: HistoryEvent[] = [
       notes: '',
       successor_office_id: null,
       takes_effect_on: '2026-07-01',
-      applied_by: 'Data hygiene engine',
+      applied_by: SYSTEM_NAME,
       schedule_ended: null,
     },
     rejection_reason: '',
@@ -1746,27 +1734,8 @@ export const historyEvents: HistoryEvent[] = [
     },
     rejection_reason: '',
   },
-  // The ages seed the engine wrote: `clinic_seed`, no account behind it, so
-  // the API names the engine on both ends (a change type only the system
-  // writes) and keeps the stored summary.
-  ...[corvaneDermatology, bracklewoodValleyNeurology].map((office, i): HistoryEvent => ({
-    id: `hist-seed-${i + 1}`,
-    change_type: 'clinic_seed',
-    outcome: 'applied',
-    submitted_at: `2026-10-14T1${i}:12:00Z`,
-    decided_at: `2026-10-14T1${i}:12:00Z`,
-    submitted_by: ENGINE_NAME,
-    decided_by: ENGINE_NAME,
-    summary: 'Ages corrected from Birth through 18 to All ages. The Pedi mark meant the office sees children too.',
-    offices: [ref(office)],
-    office_count: 1,
-    changes: [{ field: 'age_ranges', kind: 'ages', after: 'All ages', current: 'All ages', still_applies: true }],
-    sites: [],
-    closure: null,
-    rejection_reason: '',
-  })),
   // An office Load a spreadsheet added to the clinic's own directory
-  // from the list it sent -- `clinic_list`, no account and not the engine. The app reads it "Added from your list on {day}".
+  // from the list it sent -- `clinic_list`, no account behind it. The app reads it "Added from your list on {day}".
   {
     id: 'hist-list-1',
     change_type: 'clinic_list',
@@ -1807,19 +1776,17 @@ export const historyEvents: HistoryEvent[] = [
     closure: null,
     rejection_reason: '',
   },
-  // The data hygiene engine's run on Figmoor Acupuncture Wellness -- never
-  // a request, so submitted_by/decided_by both name the engine rather than an
-  // account in the queue.
+  // An office the clinic's directory source added when the directory was set
+  // up: nobody asked for it, so the API names the app on both ends.
   {
     id: 'hist-2',
-    change_type: 'harvest_apply',
+    change_type: 'directory_seed',
     outcome: 'applied',
-    submitted_at: ENGINE_VERIFIED_AT,
-    decided_at: ENGINE_VERIFIED_AT,
-    submitted_by: ENGINE_NAME,
-    decided_by: ENGINE_NAME,
-    // The summary the API writes for an engine fill.
-    summary: `Applied by the ${ENGINE_NAME}. Not a user-submitted request.`,
+    submitted_at: CREATED_AT,
+    decided_at: CREATED_AT,
+    submitted_by: SYSTEM_NAME,
+    decided_by: SYSTEM_NAME,
+    summary: 'Added from the directory source',
     offices: [ref(figmoorAcupunctureWellness)],
     office_count: 1,
     changes: [
@@ -1831,9 +1798,6 @@ export const historyEvents: HistoryEvent[] = [
     sites: [],
     closure: null,
     rejection_reason: '',
-    // What the API sends a clinic reader: the engine and the day. The full
-    // provenance stays server-side.
-    provenance: { method: ENGINE_NAME, verified_at: ENGINE_VERIFIED_AT },
   },
   // Mirrors change request (f): an ordinary approved field update.
   {

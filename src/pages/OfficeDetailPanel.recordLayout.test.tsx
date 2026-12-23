@@ -15,7 +15,7 @@ import { resetRecordChecksForTests } from '../lib/recordChecks'
  * - insurance reads as a ledger, plan by plan, and a plan the search asked
  *   for says "in your search";
  * - the foot lists both checks when both exist: the record's own and the
- *   engine's check of the insurance answers;
+ *   check of the insurance answers an earlier version recorded;
  * - Suggest a change edits a copy, in its own drawer, never the record in
  *   place: a changed box says Changed and what was there, and Cancel drops
  *   the copy;
@@ -183,20 +183,20 @@ describe('insurance as a ledger', () => {
 describe('the foot lists both checks when both exist', () => {
   const foot = () => document.querySelector('[data-tour="record-freshness"]') as HTMLElement
 
-  it("the team's check of the record and the engine's check of the plans, each with its seal", async () => {
+  it("the team's check of the record with its seal, and the check of the plans, which no person made, without one", async () => {
     render(<OfficeDetailPanel officeId={7} />)
     await drawn()
     const record = foot().querySelector('[data-check="record"]') as HTMLElement
     const plans = foot().querySelector('[data-check="insurance"]') as HTMLElement
     expect(record).toHaveTextContent('Sample Checker')
     expect(record.querySelector('[data-seal="team"]')).not.toBeNull()
-    expect(plans.textContent).toBe('Insurance verified 16 Sep 2026 by the ReferralFinderX data hygiene engine')
-    expect(plans.querySelector('[data-seal="engine"]')).not.toBeNull()
+    expect(plans.textContent).toBe('Insurance verified 16 Sep 2026 by ReferralFinderX (automatic)')
+    expect(plans.querySelector('[data-seal]')).toBeNull()
     // The record's own check comes first.
     expect(record.compareDocumentPosition(plans) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it('lists only the record check when the plans carry no engine date', async () => {
+  it('lists only the record check when the plans carry no check date', async () => {
     api.getOffice.mockResolvedValue({ ...office, insurance_verified: null })
     render(<OfficeDetailPanel officeId={7} />)
     await drawn()
@@ -408,7 +408,7 @@ describe('the head, the acts and the foot', () => {
     const seal = document.querySelector('[data-record-seal]') as HTMLElement
     expect(seal.textContent).toBe('Checked 14 Oct 2026 by your team: Sample Person')
     expect(seal.querySelector('[data-seal="team"]')).toHaveClass('vseal--press')
-    // "Verified" is the engine's word; a person's check is "checked".
+    // A person's check is "checked", never "verified".
     expect(toast).toHaveBeenCalledWith(expect.objectContaining({
       intent: 'positive', title: 'Sample Hartlemere Clinic, Sample Town checked.', body: 'Thanks, Sample.',
     }))

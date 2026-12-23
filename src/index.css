@@ -22,8 +22,6 @@
 @import "./styles/search-tags.css" layer(components);
 /* The seals, UNLAYERED: their rules were unlayered in this file (see the note in seals.css). */
 @import "./styles/seals.css";
-/* The verification pieces of the clinic screens, UNLAYERED as in the mock-ups. */
-@import "./styles/autoverify.css";
 /* The update form's group block and the wizard's website field, UNLAYERED as in the mock-ups. */
 @import "./styles/clinic-leads.css";
 /* The map page's stylesheet (styles/map.css) is not here: it loads with the

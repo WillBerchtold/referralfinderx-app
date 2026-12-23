@@ -1,6 +1,7 @@
 import { createContext, createElement, useContext, useMemo } from 'react'
 import type { PillIntent, MessageIntent } from '../ui/statusIntent'
 import PersonName, { PersonLine } from '../ui/PersonName'
+import { shownName } from './systemActor'
 import { historyTimestamp, whenText } from './history'
 import { ROLE_LABEL } from './roles'
 import { LOCKED_CATEGORIES, ROUTED_CATEGORIES, teamLabel } from './teamsApi'
@@ -289,7 +290,7 @@ const TICKET_NOTIFICATION_TYPES = new Set([
 export const isTicketNotification = (n: AppNotification) => TICKET_NOTIFICATION_TYPES.has(n.type)
 
 const actorOf = (p: AppNotification['payload']) => {
-  if (typeof p.actor_name === 'string') return p.actor_name.trim() || SOMEONE
+  if (typeof p.actor_name === 'string') return shownName(p.actor_name.trim()) || SOMEONE
   return SOMEONE
 }
 const teamOf = (p: AppNotification['payload']) => teamLabel(typeof p.team_name === 'string' ? p.team_name : '')
@@ -327,7 +328,7 @@ export function ticketNotificationText(n: AppNotification): TicketNotificationTe
       return out('info', `${actorOf(p)} gave you ${num}`)
     case 'ticket_reply': {
       // A row may name its author and no actor id.
-      const who = p.actor_id ? actorOf(p) : (p.author_name ?? '').trim() || SOMEONE
+      const who = p.actor_id ? actorOf(p) : shownName((p.author_name ?? '').trim()) || SOMEONE
       const team = p.actor_id && hasTeam(p) ? ` (${teamOf(p)})` : ''
       return out('info', `${who}${team} replied on ${num}`)
     }

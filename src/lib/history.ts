@@ -3,9 +3,8 @@ import type { ReactNode } from 'react'
 import type { HistoryChangeType, HistoryEvent, HistoryOutcome } from './types'
 import type { PillIntent } from '../ui/statusIntent'
 import PersonName from '../ui/PersonName'
-import { ENGINE_NAME, isEngineName, isSystemName } from './systemActor'
+import { isSystemName, shownName, SYSTEM_NAME } from './systemActor'
 import { serverDate } from './serverTime'
-import { hiddenPattern, resolveHiddenWords } from './engineCreditRule'
 import { clockText, easternTodayISO, formatDay, formatWeekday } from './dates'
 
 /**
@@ -36,8 +35,8 @@ export const CHANGE_TYPE_LABEL: Record<string, string> = {
   // directly by …", so this label is only ever seen beside it, in a filter, or
   // in the changelog's Change type column.
   direct_edit: 'Direct edit',
-  // A value the data hygiene engine wrote straight to the record; the
-  // server's summary sentence names the engine and nothing else.
+  // Only in a directory an earlier version kept: a value written straight to
+  // the record with no person behind it.
   harvest_apply: 'Automatic update',
   // The ages seed's own row: a
   // clinic's ages set from its own notes and Pedi marks. Never in the review
@@ -45,10 +44,12 @@ export const CHANGE_TYPE_LABEL: Record<string, string> = {
   clinic_seed: "Set from the clinic's own records",
   // An office that Load a spreadsheet added to the clinic's own directory
   // from the list it sent. Written by the match, never
-  // by a person and never by the engine; its row reads "Added from your list
+  // by a person; its row reads "Added from your list
   // on {day}" (`clinicListLine`). Lower-cased, this label also ends the Show
   // details button's name ("of the office from your list on 17 Oct 2026").
   clinic_list: 'Office from your list',
+  // An office the directory source added when the directory was set up.
+  directory_seed: 'Office from your directory source',
 }
 
 export const changeTypeLabel = (key: string) =>
@@ -245,75 +246,48 @@ export function changeSentence(changeType: string, offices: number, details?: nu
     // HistoryEventDetail adds to it ("by <PersonName>") carry the rest.
     case 'direct_edit':
       return 'A direct edit'
-    // No account proposed or decided it -- the data hygiene engine filled
-    // it. The server's summary sentence names the engine and nothing else.
+    // No account proposed or decided it.
     case 'harvest_apply':
       return 'An automatic update'
     // An office the clinic's own list added. The line
     // under it says where it came from and when (`clinicListLine`).
     case 'clinic_list':
+    // An office the directory source added.
+    case 'directory_seed':
       return 'A new office'
     default:
       return sentenceCase(changeType.replace(/_/g, ' ')) + carried
   }
 }
 
-/**
- * The name the server records as a fill's verifier and submitter: the
- * ReferralFinderX data hygiene engine (an older API answer may still say
- * "Harvest pipeline" -- `isEngineName` reads both). Matched here so the surfaces that print it can
- * say "the ReferralFinderX data hygiene engine" in a sentence.
- */
-export const ENGINE_VERIFIER = ENGINE_NAME
+/** "by Dana Whitmore", or "by ReferralFinderX (automatic)" -- for the verified
+ *  line. The string form stays for tooltips and screen-reader text; a visible
+ *  line renders `VerifierPhrase` below. */
+export const verifierPhrase = (name: string | null | undefined): string => (name ? `by ${shownName(name)}` : '')
 
-/** The verified line's phrase for the engine, under either of its names. */
-const ENGINE_PHRASE = `by the ${ENGINE_NAME}`
-
-/** "by Dana Whitmore", or "by the ReferralFinderX data hygiene engine" -- for
- *  the verified line. The string form stays for tooltips and screen-reader
- *  text; a visible line renders `VerifierPhrase` below. */
-export function verifierPhrase(name: string | null | undefined): string {
-  if (!name) return ''
-  // The engine under either name. The API names the engine wherever an
-  // older row named a collector; any other name is a person's.
-  return isSystemName(name) ? ENGINE_PHRASE : `by ${name}`
-}
-
-/**
- * `verifierPhrase`'s JSX sibling: "by <PersonName>", from the same parts, so
- * the visible verified line names the person the way every other line does.
- * The engine reads as the plain phrase; an empty name renders nothing.
- */
+/** `verifierPhrase`'s JSX sibling: "by <PersonName>". An empty name renders nothing. */
 export function VerifierPhrase({ name }: { name: string | null | undefined }): ReactNode {
-  if (!name) return null
-  if (isSystemName(name)) return verifierPhrase(name)
-  return createElement(Fragment, null, 'by ', createElement(PersonName, { name }))
+  return name ? createElement(Fragment, null, 'by ', createElement(PersonName, { name })) : null
 }
 
-/** The fill summary the API writes. */
-export const ENGINE_SUMMARY = `Applied by the ${ENGINE_NAME}. Not a user-submitted request.`
+/** The part of `SYSTEM_SUMMARY` left to say once a line above it has already
+ *  named the app (Directory history's card). */
+export const NOT_A_REQUEST = 'Not a user-submitted request.'
 
-/** The part of `ENGINE_SUMMARY` left to say once a line above it has already
- *  named the engine (Directory history's card). */
-export const ENGINE_NOT_A_REQUEST = 'Not a user-submitted request.'
+/** What a change no person made says about itself. */
+export const SYSTEM_SUMMARY = `Applied by ${SYSTEM_NAME}. ${NOT_A_REQUEST}`
+
+/** Whether a summary is the API's own form of that sentence, under whichever
+ *  name its version uses. */
+const isSystemSummary = (summary: string): boolean => /^Applied by .+\. Not a user-submitted request\.$/.test(summary)
 
 /**
  * The change types only the system writes -- no signed-in route makes one
- * (the API keeps the same list). One of these with
- * no submitter is the engine's own work, never a deleted account's: without
- * this, the ages seed rows would read "Submitted by someone no longer
- * listed".
+ * (the API keeps the same list). One of these with no submitter is the app's
+ * own work, never a deleted account's: without this, those rows would read
+ * "Submitted by someone no longer listed".
  */
-export const SYSTEM_CHANGE_TYPES: readonly string[] = ['harvest_apply', 'clinic_seed', 'clinic_list']
-
-/**
- * The system-only change types that are NOT the engine's work (the API's
- * `NOT_ENGINE_SYSTEM_TYPES`). A `clinic_list`
- * row is an office the clinic's own list added: it never
- * reads as the data hygiene engine and never as a deleted account's
- * ("someone no longer listed"); it reads "Added from your list on {day}".
- */
-export const NOT_ENGINE_SYSTEM_TYPES: readonly string[] = ['clinic_list']
+export const SYSTEM_CHANGE_TYPES: readonly string[] = ['harvest_apply', 'clinic_seed', 'clinic_list', 'directory_seed']
 
 /** Whether a history event is an office added from the clinic's own list. */
 export const isClinicListEvent = (event: Pick<HistoryEvent, 'change_type'>): boolean =>
@@ -350,82 +324,44 @@ export function clinicListMarkWord(value: string | null | undefined): string {
 }
 
 /**
- * Whether a history event is the data hygiene engine's own: a fill
- * (`harvest_apply`), a system-only kind with no submitter (`clinic_seed`), or
- * any row the engine is recorded as submitting. Such an entry names the
- * engine once: no person's byline beside it and no "Where this came from"
- * box under it -- the clinic reader is told the value, the engine and the
- * day, and nothing else.
+ * Whether a history event is the app's own work: a system-only kind with no
+ * submitter, or any row the app is recorded as submitting. Such an entry names
+ * the app once, with no person's byline beside it. An office the clinic's own
+ * list added is not one: it reads "Added from your list on {day}".
  */
-export const isEngineEvent = (event: Pick<HistoryEvent, 'change_type' | 'submitted_by'>): boolean =>
+export const isSystemEvent = (event: Pick<HistoryEvent, 'change_type' | 'submitted_by'>): boolean =>
   event.change_type === 'harvest_apply'
-  || (!NOT_ENGINE_SYSTEM_TYPES.includes(event.change_type) && (
-    isEngineName(event.submitted_by)
+  || (!isClinicListEvent(event) && (
+    isSystemName(event.submitted_by)
     || (SYSTEM_CHANGE_TYPES.includes(event.change_type) && !event.submitted_by)
   ))
 
+/** The system-only kinds whose own summary says what happened ("Added from the directory source"). */
+const OWN_SUMMARY_TYPES: readonly string[] = ['clinic_seed', 'directory_seed']
+
 /**
- * Whether an engine event keeps its own summary rather than the engine's
- * sentence: a clinic seed's summary is a fixed, reviewed line ("Ages
- * corrected from ..."), shown under its label "Set from the clinic's own
- * records". It names no collector or tool; a
- * row the server sealed already arrives as the engine sentence.
+ * Whether one of the app's own events keeps its own summary rather than the
+ * general sentence. A row the API held back already arrives as that sentence.
  */
 export const keepsOwnSummary = (event: Pick<HistoryEvent, 'change_type' | 'summary'>): boolean =>
-  event.change_type === 'clinic_seed' && Boolean(event.summary) && event.summary !== ENGINE_SUMMARY
-
-/**
- * An engine event's summary as the reader sees it: the server's sentence
- * through `shownSummary`, or the engine sentence when the server sent none,
- * so the entry still names the engine once. With `engineNamedAbove` (the host
- * line already said "Applied by the ReferralFinderX data hygiene engine"),
- * only "Not a user-submitted request." is left to say.
- */
-export function engineSummary(summary: string, engineNamedAbove = false): string {
-  if (engineNamedAbove) return ENGINE_NOT_A_REQUEST
-  return shownSummary('harvest_apply', summary) || ENGINE_SUMMARY
-}
-
-/**
- * What a clinic reader never sees on an engine fill (the reader gets the
- * value and one note naming the data hygiene engine and a date): a credit to
- * anyone but the engine, the batch or trial it ran in, the pages it read, and
- * any extra word the deployment names in `VITE_ENGINE_HIDDEN_WORDS`
- * (src/lib/engineCreditRule.ts). A value that is not a list of plain words
- * stops the build and the dev server (vite.plugins.ts).
- */
-export const ENGINE_HIDDEN: RegExp = hiddenPattern(ENGINE_NAME, resolveHiddenWords(import.meta.env.VITE_ENGINE_HIDDEN_WORDS))
+  OWN_SUMMARY_TYPES.includes(event.change_type) && Boolean(event.summary) && !isSystemSummary(event.summary)
 
 /** One name in a list of changed fields: "Phone, Booking" or "Booking delay across 3 offices". */
 const OLD_WAIT_NAMES = /(?<=^|, )Booking(?: delay)?(?=$|, | across \d+ offices?$)/g
 
 /**
- * A fill's summary as the reader sees it. The server now writes "Applied by
- * the ReferralFinderX data hygiene engine. Not a user-submitted request."
- * An older answer, or a row stored before the rename, may still
- * say "from the harvest pipeline" -- read as the new words -- and may carry a
- * bracket naming who collected, checked and applied it, which is dropped. A
- * summary that still credits anyone else or names a page after that is
- * replaced by the engine sentence. A suggested change's summary lists the
- * fields by the names they had that day, so a wait stored under an old name
- * reads as "Wait time", as its row does. Every other change type's summary
- * prints as sent. `hidden` is the rule (`ENGINE_HIDDEN` unless a test passes its own).
+ * A summary as the reader sees it. A suggested change's lists the fields by
+ * the names they had that day, so a wait stored under an old name reads as
+ * "Wait time", as its row does. Every other summary prints as sent.
  */
-export function shownSummary(changeType: string, summary: string, hidden: RegExp = ENGINE_HIDDEN): string {
-  if (changeType === 'update' || changeType === 'bulk_update') return summary.replace(OLD_WAIT_NAMES, fieldLabel('booking_delay'))
-  if (changeType !== 'harvest_apply') return summary
-  const shown = summary
-    .replace(/\bfrom the harvest pipeline\b/gi, ENGINE_PHRASE)
-    .replace(/\bthe harvest pipeline\b/gi, `the ${ENGINE_NAME}`)
-    .replace(/\bharvest pipeline\b/gi, ENGINE_NAME)
-    .replace(/\s*\([^)]*\)/g, (bracket) => (hidden.test(bracket) ? '' : bracket))
-  return hidden.test(shown) ? ENGINE_SUMMARY : shown
-}
+export const shownSummary = (changeType: string, summary: string): string =>
+  changeType === 'update' || changeType === 'bulk_update'
+    ? summary.replace(OLD_WAIT_NAMES, fieldLabel('booking_delay'))
+    : summary
 
 /**
- * `16 Sep 2026`: day, short month, year -- the shape the office insurance
- * line prints ("Insurance verified 16 Sep 2026 by the ReferralFinderX data
- * hygiene engine"), and every date in the app (`formatDay`).
+ * `16 Sep 2026`: day, short month, year -- the shape of every date in the
+ * app (`formatDay`).
  */
 export function dayMonthYear(iso: string | null): string {
   return formatDay(iso)
@@ -434,8 +370,8 @@ export function dayMonthYear(iso: string | null): string {
 /**
  * The closed-day row of a close event, as its term and
  * value. An approved closing whose day was ahead reads "Closes 15 Nov 2026"
- * until it takes effect, then "Closed 15 Nov 2026 by Data hygiene engine"
- * (the approver's line is unchanged). A closing day that ended without
+ * until it takes effect, then "Closed 15 Nov 2026 by ReferralFinderX
+ * (automatic)" (the approver's line is unchanged). A closing day that ended without
  * closing the office never says either: "Closing day canceled" (a steward
  * canceled it) or "Closing day no longer needed" (the office was closed
  * another way first), with its day. Any other closed day reads "Closed on
@@ -449,7 +385,7 @@ export function closedDayRow(event: Pick<HistoryEvent, 'closure'>): { term: stri
       return { term: SCHEDULE_ENDED[closure.schedule_ended] ?? SCHEDULE_ENDED.dropped, value: formatDay(ahead) }
     }
     const by = closure?.applied_by ?? null
-    return by ? { term: 'Closed', value: `${formatDay(ahead)} by ${by}` } : { term: 'Closes', value: formatDay(ahead) }
+    return by ? { term: 'Closed', value: `${formatDay(ahead)} by ${shownName(by)}` } : { term: 'Closes', value: formatDay(ahead) }
   }
   return closure?.closed_on ? { term: 'Closed on', value: formatDay(closure.closed_on) } : null
 }

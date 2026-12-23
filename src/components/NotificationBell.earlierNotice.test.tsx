@@ -3,16 +3,12 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { NotificationsContext, type NotificationsState } from '../lib/useNotifications'
 import type { AppNotification } from '../lib/types'
-import { BANNED_CLINIC_WORDS, BANNED_EVERYWHERE, bannedHits, flat, readStrings } from '../test/autoverifyKit'
+import { flat } from '../test/autoverifyKit'
 
-// The "was checked" notice in the bell. The API writes a
-// `request_checked` notification to the sender and their
-// Advanced colleagues when a check returns; the bell prints one sentence and,
-// on its second line, the engine's signature before the time.
-//
-// The contract pinned here: type `request_checked`, payload { request_id, change_type, offices: [name],
-// office_count, author_name: "Data hygiene engine", text: the sentence }. The
-// bell prints `text` as the API wrote it (the API's words, as state_line is).
+// A `request_checked` notice, which an earlier version of the API wrote and
+// today's never does. One still on a clinic's list reads its own sentence,
+// payload { request_id, change_type, offices: [name], office_count,
+// author_name, text: the sentence }, with the time under it and no signature.
 // Every name here is fictional.
 
 const h = vi.hoisted(() => ({
@@ -77,7 +73,7 @@ async function openBell() {
 const rowOf = (panel: HTMLElement, office: string) =>
   within(panel).getAllByRole('listitem').find((li) => flat(li).includes(`Your change to ${office} was`)) as HTMLElement | undefined
 
-describe('the bell: a change was checked', () => {
+describe('the bell: a notice from an earlier version', () => {
   it('one fixed sentence per notice, the full name when it is long, bold while unread', async () => {
     const panel = await openBell()
     for (const office of ['Hartlemere Lane Cardiology', LONG_NAME]) {
@@ -88,36 +84,13 @@ describe('the bell: a change was checked', () => {
     }
   })
 
-  it('signed "Data hygiene engine" on the second line, before the time', async () => {
+  it('shows the time on the second line, and no name for who checked', async () => {
     const panel = await openBell()
     const li = rowOf(panel, 'Hartlemere Lane Cardiology')!
     const second = li.querySelector('small') as HTMLElement
-    const signed = second.querySelector('.av-signed') as HTMLElement
-    expect(flat(signed)).toBe('Data hygiene engine')
-    // Signature, then the separator, then the time.
-    expect(flat(second)).toMatch(/^Unread\. Data hygiene engine · \S/)
+    expect(flat(second)).toMatch(/^Unread\. \S/)
     expect(second.querySelector('.num')).not.toBeNull()
-    // The live notices on the same list are not signed.
-    const live = within(panel).getAllByRole('listitem').find((l) => flat(l).includes('Brindlecove Pulmonary Associates')) as HTMLElement
-    expect(live.querySelector('.av-signed')).toBeNull()
-  })
-
-  it('a "was checked" notice sent with no name is signed by the engine', async () => {
-    h.bell.mockResolvedValue([checked(4, 'Hartlemere Lane Cardiology', '2026-10-16T18:05:00Z', {
-      payload: { request_id: 'cr-4', change_type: 'update', offices: ['Hartlemere Lane Cardiology'], office_count: 1, author_name: '  ', text: SENTENCE('Hartlemere Lane Cardiology') },
-    } as Partial<AppNotification>)])
-    const value: NotificationsState = { forMe: 0, unread: 1, summary: null, refresh: vi.fn() }
-    render(
-      <MemoryRouter initialEntries={['/']}>
-        <NotificationsContext.Provider value={value}>
-          <NotificationBell />
-        </NotificationsContext.Provider>
-      </MemoryRouter>,
-    )
-    fireEvent.click(screen.getByRole('button', { name: /Notifications/ }))
-    const panel = await screen.findByRole('dialog', { name: 'Notifications' })
-    const li = rowOf(panel, 'Hartlemere Lane Cardiology')!
-    expect(flat(li.querySelector('.av-signed') as HTMLElement)).toBe('Data hygiene engine')
+    expect(flat(panel)).not.toMatch(/engine|hygiene/i)
   })
 
   it('Open goes to Updates and data and marks the notice read', async () => {
@@ -126,13 +99,5 @@ describe('the bell: a change was checked', () => {
     fireEvent.click(within(li).getByRole('button', { name: 'Open' }))
     expect(screen.getByTestId('where')).toHaveTextContent('/requests')
     expect(h.dismissNotification).toHaveBeenCalledWith(3)
-  })
-
-  it('the notice\'s strings pass the sealed-word test', async () => {
-    const panel = await openBell()
-    const strings = [rowOf(panel, 'Hartlemere Lane Cardiology')!, rowOf(panel, LONG_NAME)!].flatMap((li) => readStrings(li))
-    expect(strings).toContain(SENTENCE('Hartlemere Lane Cardiology'))
-    expect(strings).toContain('Data hygiene engine')
-    expect(bannedHits(strings, [BANNED_CLINIC_WORDS, BANNED_EVERYWHERE])).toEqual([])
   })
 })

@@ -134,7 +134,7 @@ export const NOTIFICATION_LINKS = {
     return n.payload.ticket_filed ? `${TICKETS_LINK}?view=raised` : null
   },
   security_alert: () => '/master?tab=logs',
-  // "Your change to {office} was checked." opens Updates and data.
+  // An earlier version's notice about a request opens Updates and data.
   request_checked: () => '/requests',
 } satisfies Record<NotificationType, NotificationLinkFn>
 

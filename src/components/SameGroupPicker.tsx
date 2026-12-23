@@ -17,7 +17,7 @@ const TYPING_PAUSE_MS = 180
  * office that exists or nothing. The picked office is shown whole, wrapped,
  * never cut (`.chip.cl-pick`), with a Remove that names it.
  *
- * Where to look, never a value: the pick only tells the engine which office
+ * Where to look, never a value: the pick only tells the server which office
  * of this clinic belongs to the same group.
  */
 export default function SameGroupPicker({ officeId, value, onChange, labelledBy, describedBy }: {

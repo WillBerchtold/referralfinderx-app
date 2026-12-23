@@ -1513,68 +1513,7 @@ const SIMILAR_SEEDS: SimilarOffice[] = [
   { id: 905, provider_name: 'Brindlecove Neurology', location: 'Waukesha', specialty: 'Neurology', is_closed: false, similarity: 0.64, reason: 'similar_name', address_line: '400 Example Street, Suite 14' },
 ]
 
-// ─── The guided tour's checked requests ─────────────────────────────────────
-//
-// Real-shaped `verification` and the sender's `state_line`, so the tour can
-// open a checked request: one value that differs from what was typed (the
-// two choices), one still being checked, and the sender's own copies with
-// the four sentences. Fixture only: this file is reached through the
-// DEV-gated import in App.tsx and never ships.
-
-type TourCheck = {
-  state: 'queued' | 'checking' | 'returned'
-  checked_at: string | null
-  credit_date: string | null
-  late: boolean
-  fields: { field: string; status: string; value: string; typed: string }[]
-}
-
-const TOUR_CHECKS: Record<string, TourCheck> = {
-  // the phone request: checked, and the checked number is not the typed one
-  'cr-2': {
-    state: 'returned', checked_at: '2026-09-14T13:05:00Z', credit_date: '2026-09-14', late: false,
-    fields: [{ field: 'phone', status: 'verified', value: '(262) 555-0198', typed: '(262) 555-0199' }],
-  },
-  // the new practice: the check has not come back
-  'cr-3': { state: 'checking', checked_at: null, credit_date: null, late: false, fields: [] },
-}
-
-const SENDER_LINE = {
-  received: 'Received.',
-  checked: 'Checked by the data hygiene engine. Waiting for a reviewer.',
-  late: 'Taking longer than usual.',
-  approved: 'Your update request was approved.',
-  // The engine had nothing to compare the request with (the words the API sends).
-  unchecked: 'Checked by the data hygiene engine. Nothing to compare it with yet. Waiting for a reviewer.',
-} as const
-
-/** Whether requests carry the checks above. The public demo turns them off: they need a
- *  connected data source, which a clinic's own copy does not have. */
-let requestChecks = true
-export function setFixtureRequestChecks(on: boolean): void { requestChecks = on }
-
-/** `cr` with the tour's check on it, when it has one (a copy; the stored row stays as it is). */
-function withTourCheck(cr: ChangeRequest): ChangeRequest {
-  const base = cr.id.startsWith('cr-own-') ? cr.id.replace('cr-own-', 'cr-') : cr.id
-  const check = TOUR_CHECKS[base]
-  if (!requestChecks || !check || cr.status !== 'Pending') return cr
-  return { ...cr, verification: check }
-}
-
-/** The sender's one line (the API sends it on their own requests that have a check). */
-function withSenderLine(cr: ChangeRequest): ChangeRequest {
-  if (!requestChecks) return cr
-  const check = cr.verification
-  const line = cr.status === 'Approved'
-    ? SENDER_LINE.approved
-    : cr.status !== 'Pending'
-      ? null
-      : !check ? SENDER_LINE.received
-        : check.unchecked ? SENDER_LINE.unchecked
-        : check.late ? SENDER_LINE.late
-          : check.state === 'returned' ? SENDER_LINE.checked : SENDER_LINE.received
-  return line ? { ...cr, state_line: line } : cr
-}
+// ─── The signed-in person's own requests ────────────────────────────────────
 
 /** Whether the fixture is signed in as its own Master (`/ui-shell`, or `?role=owner`), not a previewed
  *  Basic, Advanced or Lite person. Read at call time, from the address, like the other `?` switches. */
@@ -1584,25 +1523,18 @@ function signedInAsOwner(): boolean {
   return !role || role === 'owner'
 }
 
-let tourOwnCache: ChangeRequest[] | null = null
+let ownCache: ChangeRequest[] | null = null
 /**
- * The signed-in person's own sample requests: the phone one (checked), the new practice (being checked) and one
- * approved. Only in the Master's own view: a previewed Basic person keeps the empty "Nothing suggested yet" the
- * captures show (ShellFixture.test.tsx).
+ * Two waiting and one approved, for the guided tour. Only in the Master's own view: a previewed Basic person
+ * keeps the empty "Nothing suggested yet" the captures show (ShellFixture.test.tsx).
  */
-function tourOwnRequests(): ChangeRequest[] {
-  if (!requestChecks || !signedInAsOwner()) return []
-  if (!tourOwnCache) {
-    const pick = (id: string) => changeRequests.find((r) => r.id === id)
-    const own = (src: ChangeRequest | undefined, id: string, patch: Partial<ChangeRequest> = {}) =>
-      src ? [{ ...src, id, submitted_by: fixtureProfile.display_name, ...patch }] : []
-    tourOwnCache = [
-      ...own(pick('cr-2'), 'cr-own-2'),
-      ...own(pick('cr-3'), 'cr-own-3'),
-      ...own(pick('cr-1'), 'cr-own-1'),
-    ]
-  }
-  return tourOwnCache
+function ownRequests(): ChangeRequest[] {
+  if (!signedInAsOwner()) return []
+  ownCache ??= ['cr-2', 'cr-3', 'cr-1'].flatMap((id) => {
+    const source = changeRequests.find((r) => r.id === id)
+    return source ? [{ ...source, id: id.replace('cr-', 'cr-own-'), submitted_by: fixtureProfile.display_name }] : []
+  })
+  return ownCache
 }
 
 /** The Your areas tab's rows; a create, rename or delete in the fixture changes them for the session. */
@@ -1686,9 +1618,9 @@ export const fixtureApi: Partial<typeof api> = {
   // the fixture's own small-count scale.
   listSpecialties: async (opts?: { includeReserved?: boolean }) => {
     await delay()
-    // Maternal-Fetal Medicine: an option the engine lists as usually referred by
+    // Maternal-Fetal Medicine: an option the shared list marks as usually referred by
     // a specialist, so the picker shows the note beside an option no row carries.
-    // Every row goes through `withSpecialistReferred`, so a specialty the engine
+    // Every row goes through `withSpecialistReferred`, so a specialty the shared list
     // lists (Neuro-ophthalmology, Radiation Oncology) carries its note in the
     // picker and in the row lookup built from this list.
     const rows: CatalogValueCount[] = [
@@ -2000,16 +1932,16 @@ export const fixtureApi: Partial<typeof api> = {
     const rows = status && status.toLowerCase() !== 'all'
       ? changeRequests.filter((r) => r.status === status)
       : changeRequests
-    return [...rows].map(withTourCheck).sort((a, b) => b.created_at.localeCompare(a.created_at))
+    return [...rows].sort((a, b) => b.created_at.localeCompare(a.created_at))
   },
 
   myChangeRequests: async (): Promise<ChangeRequest[]> => {
     await delay()
-    const rows = [...changeRequests, ...tourOwnRequests()].filter((r) => r.submitted_by === fixtureProfile.display_name)
-    return rows.map((r) => withSenderLine(withTourCheck(r))).sort((a, b) => b.created_at.localeCompare(a.created_at))
+    const rows = [...changeRequests, ...ownRequests()].filter((r) => r.submitted_by === fixtureProfile.display_name)
+    return rows.sort((a, b) => b.created_at.localeCompare(a.created_at))
   },
 
-  // The reviewer's corrections (`remap`) are written; a checked value to take is not: the sample has no checks to take from in the demo.
+  // The reviewer's corrections (`remap`) are written.
   approveChangeRequest: async (id: string, remap: Record<string, string> = {}): Promise<ChangeRequest> => {
     await delay()
     const i = changeRequests.findIndex((r) => r.id === id)

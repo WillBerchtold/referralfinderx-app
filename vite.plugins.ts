@@ -4,7 +4,6 @@ import { join, resolve as resolvePath } from 'node:path'
 import type { Plugin } from 'vite'
 import { DEFAULT_APP_NAME, resolveAppName } from './src/lib/appNameRule.ts'
 import { resolveContactEmail } from './src/lib/contactEmail.ts'
-import { resolveHiddenWords } from './src/lib/engineCreditRule.ts'
 import { resolveAuthEmailDomain } from './src/lib/authEmailDomain.ts'
 import { settingsFrom } from './src/auth/oidc/settings.ts'
 
@@ -95,20 +94,6 @@ export function contactEmail(): Plugin {
       email = resolveContactEmail(config.env.VITE_CONTACT_EMAIL as string | undefined)
     },
     transformIndexHtml: { order: 'pre', handler: (html) => fillContactEmail(html, email) },
-  }
-}
-
-/**
- * Checks `VITE_ENGINE_HIDDEN_WORDS` (src/lib/engineCreditRule.ts) once the
- * config is read, so a value that is not a list of plain words stops the build
- * and the dev server there, not the app in a reader's browser.
- */
-export function engineHiddenWords(): Plugin {
-  return {
-    name: 'rfx-hidden-words',
-    configResolved(config) {
-      resolveHiddenWords(config.env.VITE_ENGINE_HIDDEN_WORDS as string | undefined)
-    },
   }
 }
 

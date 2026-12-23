@@ -76,7 +76,7 @@ describe('deepLinks: notificationLink', () => {
     const expected: NotificationType[] = [
       'change_request_approved', 'change_request_rejected', 'ticket_reply', 'ticket_status_changed',
       'phi_removed', 'security_alert',
-      // The check came back (opens Updates and data).
+      // An earlier version's notice (opens Updates and data).
       'request_checked',
       ...TICKET_TEAM_NOTIFICATION_TYPES,
     ]

@@ -122,13 +122,12 @@ describe('UiGallery, every part in every state', () => {
     expect(screen.getByRole('button', { name: /Remove Twin Lakes: 4 offices/ })).toBeInTheDocument()
   })
 
-  it('People and seals: the three seals at both sizes, the stamp, and the stamp moment', async () => {
+  it('People and seals: the two seals at both sizes, the stamp, and the stamp moment', async () => {
     await openTab('People and seals')
     await screen.findByText('Avatar and name', { selector: 'h2 span' }, { timeout: 4000 })
-    expect(document.querySelectorAll('.vseal:not(.vseal--team):not(.vseal--off)').length).toBeGreaterThan(0)
     expect(document.querySelectorAll('.vseal--team').length).toBeGreaterThan(0)
     expect(document.querySelectorAll('.vseal--off').length).toBeGreaterThan(0)
-    expect(document.querySelectorAll('.vseal-stamp').length).toBe(2)
+    expect(document.querySelectorAll('.vseal-stamp').length).toBe(1)
     expect(document.querySelector('.vseal--press')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Press the team seal' }))
     expect(document.querySelector('.vseal--press')).not.toBeNull()

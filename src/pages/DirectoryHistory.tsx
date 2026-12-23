@@ -4,9 +4,9 @@ import { api } from '../lib/api'
 import type { HistoryChangeType, HistoryEvent, HistoryOutcome } from '../lib/types'
 import {
   CHANGE_TYPE_SLUG, CHANGE_TYPES, changeTypeFromParam, changeTypeLabel, clinicListLine, decidedOn, historyDate, historyTimestamp,
-  isClinicListEvent, isEngineEvent, OUTCOME_LABEL, outcomeIntent, practiceName, spellCount,
+  isClinicListEvent, isSystemEvent, OUTCOME_LABEL, outcomeIntent, practiceName, spellCount,
 } from '../lib/history'
-import { ENGINE_NAME, isSystemName } from '../lib/systemActor'
+import { SYSTEM_NAME } from '../lib/systemActor'
 import HistoryEventDetail from '../components/HistoryEventDetail'
 import { useFaxLine } from '../components/faxLine'
 import Alert from '../ui/Alert'
@@ -26,12 +26,9 @@ const OUTCOMES: HistoryOutcome[] = ['approved', 'rejected']
 const isOutcome = (value: string): value is HistoryOutcome =>
   (OUTCOMES as string[]).includes(value)
 
-/* An engine event's card names the engine once, as one meta item, and
-   nothing about how or where it found the value (there is no "Filled from
-   the office's website"). The detail under it then says only "Not a user-submitted request." A person's
-   change decided by the engine reads "Decided by the ReferralFinderX data
-   hygiene engine". */
-const ENGINE_APPLIED = `Applied by the ${ENGINE_NAME}`
+/* The card of a change the app made itself names it once, as one meta item;
+   the detail under it then says only "Not a user-submitted request." */
+const APPLIED_BY_SYSTEM = `Applied by ${SYSTEM_NAME}`
 
 /* The facts line (as the Tickets rows draw it): 13 in the muted ink, a small dot between
    items (10 either side), none at the start of a line. Every item carries
@@ -390,10 +387,10 @@ export default function DirectoryHistory() {
                     <MetaLine as="p">
                       {isClinicListEvent(event) ? (
                         /* An office the clinic's own list added:
-                           neither a person's nor the engine's. */
+                           neither a person's nor the app's. */
                         <MetaItem>{clinicListLine(event)}</MetaItem>
-                      ) : isEngineEvent(event) ? (
-                        <MetaItem>{ENGINE_APPLIED}</MetaItem>
+                      ) : isSystemEvent(event) ? (
+                        <MetaItem>{APPLIED_BY_SYSTEM}</MetaItem>
                       ) : (
                         <>
                           <MetaItem>
@@ -401,9 +398,7 @@ export default function DirectoryHistory() {
                           </MetaItem>
                           {event.decided_by && (
                             <MetaItem>
-                              {isSystemName(event.decided_by) ? `Decided by the ${ENGINE_NAME}` : (
-                                <>Decided by <PersonName name={event.decided_by} /></>
-                              )}
+                              Decided by <PersonName name={event.decided_by} />
                             </MetaItem>
                           )}
                         </>
@@ -421,7 +416,7 @@ export default function DirectoryHistory() {
                       id={`history-detail-${event.id}`}
                       className="col-span-2 mt-1.5 rounded-[var(--ds-radius-m)] border border-[var(--ds-color-line-2)] bg-[var(--ds-color-surface-2)] p-3"
                     >
-                      <HistoryEventDetail event={event} showOffices engineNamedAbove />
+                      <HistoryEventDetail event={event} showOffices systemNamedAbove />
                     </div>
                   )}
                 </li>

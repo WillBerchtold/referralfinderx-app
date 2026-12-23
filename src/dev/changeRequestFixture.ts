@@ -1,14 +1,12 @@
 import { useEffect } from 'react'
 import { api } from '../lib/api'
-import type { ChangeRequest, Office } from '../lib/types'
-import { changeRequests, fixtureProfile } from './fixtureData'
+import type { Office } from '../lib/types'
 
 /**
  * The change-request screen states, reachable by URL so screenshot captures
  * can reach them (scripts/screens/routes.json, ids `cl-*`).
  *
- *   /ui-shell?...&cl=<state>   the update drawer, the wizard, the review
- *                              panel and the sender's line
+ *   /ui-shell?...&cl=<state>   the update drawer and the wizard
  *
  * Dev builds only: this file is imported by src/dev/ShellFixture.tsx, which
  * App.tsx loads behind `import.meta.env.DEV`,
@@ -20,8 +18,6 @@ import { changeRequests, fixtureProfile } from './fixtureData'
 export const CHANGE_REQUEST_STATES = [
   'drawer-empty', 'drawer-picker', 'drawer-filled', 'drawer-badsite', 'drawer-review',
   'wizard-locations',
-  'panel-unchecked', 'panel-late', 'panel-sites',
-  'line-unchecked',
 ] as const
 export type ChangeRequestState = (typeof CHANGE_REQUEST_STATES)[number]
 
@@ -32,7 +28,6 @@ export function readChangeRequestState(search: string = typeof window === 'undef
 
 const LONG_NAME = 'Hartlemere Lane Cardiology and Vascular Medicine of Southwyn County' // 60 characters
 const HARBOR = 'Hartlemere Lane Cardiology'
-const QUINTERO = 'Quenby & Pellacourt Endocrinology'
 const TREVOR = 'Trevor (Salem Lakes)'
 const GROUP_NAME = 'Bracklewood Valley Children’s Therapy Partners'
 const GROUP_SITE = 'https://www.bracklewoodvalleychildrenstherapypartners.example/our-locations/oconomowoc-and-muskego'
@@ -72,107 +67,6 @@ function wrapPickerSearch(): void {
   }) as typeof api.listOffices
 }
 
-// ── Requests for the review page and the sender's page ────────────────────────────────────────────────────
-
-type Check = {
-  state: string
-  checked_at: string | null
-  credit_date: string | null
-  late: boolean
-  unchecked?: boolean
-  fields: { field: string; status: string; value: string; typed?: string }[]
-}
-const UNCHECKED: Check = { state: 'returned', checked_at: null, credit_date: null, late: false, unchecked: true, fields: [] }
-const LATE: Check = { state: 'queued', checked_at: null, credit_date: null, late: true, fields: [] }
-const RETURNED = { state: 'returned', checked_at: '2026-10-15T14:05:00Z', credit_date: '2026-10-15', late: false }
-
-// The requests and rows below carry only the fields these screens read, so each is cast once to its full type.
-function request(
-  id: string, who: string, name: string, payload: Record<string, unknown>, check: Check | null,
-  extra: Partial<ChangeRequest> = {},
-): ChangeRequest {
-  const entries = Object.entries(payload)
-    .filter(([, v]) => typeof v === 'string')
-    .map(([field, v]) => [field, String(v)]) as [string, string][]
-  return {
-    id,
-    office_ids: [],
-    affected: [{
-      id: 1, provider_name: name, location: TREVOR,
-      changes: entries.map(([field, after]) => ({ field, before: 'Not recorded', after })),
-    }],
-    offices: [{ id: 1, provider_name: name, location: TREVOR }],
-    new_values: [],
-    change_type: 'update',
-    office_id: 1,
-    payload,
-    changes_summary: entries.map(([f]) => f).join(', '),
-    status: 'Pending',
-    submitted_by: who,
-    processed_by: null,
-    processed_at: null,
-    rejection_reason: '',
-    created_at: '2026-10-15T09:15:00Z',
-    changed_count: entries.length,
-    ...(check ? { verification: check } : {}),
-    ...extra,
-  } as ChangeRequest
-}
-
-const newOffice = (id: string, who: string, name: string, payload: Record<string, unknown>, check: Check | null, extra: Partial<ChangeRequest> = {}) => ({
-  ...request(id, who, name, { provider_name: name, ...payload }, check, extra),
-  change_type: 'add_office', office_id: null, offices: [], affected: [],
-  changes_summary: `New office: ${name}`,
-}) as ChangeRequest
-
-/** Three locations: one checked, one with nothing to compare, one late (one box per site). */
-const SITES_ID = 'cl-panel-sites'
-function threeSites(who: string): ChangeRequest {
-  const sites = [
-    { site_index: 0, town: TREVOR, verification: { ...RETURNED, fields: [
-      { field: 'phone', status: 'verified', value: '262-555-0142' },
-      { field: 'address_line', status: 'verified', value: '26211 110th Street, Medical Arts Building C, Suite 400' },
-    ] } },
-    { site_index: 1, town: 'Muskego', verification: UNCHECKED },
-    { site_index: 2, town: 'Fort Atkinson', verification: LATE },
-  ]
-  return {
-    ...request(SITES_ID, who, LONG_NAME, {
-      provider_name: LONG_NAME, specialty: 'Cardiology', phone: '262-555-0142',
-      locations: [
-        { location: TREVOR, region: 'Kenosha', address_line: '26211 110th Street, Medical Arts Building C, Suite 400', website: WIZ_SITE },
-        { location: 'Muskego', region: 'Waukesha' },
-        { location: 'Fort Atkinson', region: 'Jefferson' },
-      ],
-    }, { ...sites[0].verification, sites } as Check, { created_at: '2026-10-16T17:55:00Z' }),
-    change_type: 'add_offices', office_id: null, offices: [], affected: [],
-    changes_summary: `New practice: ${LONG_NAME} — 3 locations`,
-  } as ChangeRequest
-}
-
-function reviewerRequests(): ChangeRequest[] {
-  const who = 'Lena Hartlowe'
-  return [
-    request('cl-panel-unchecked', who, HARBOR, { phone: '262-555-0120', fax: '262-555-0199' }, UNCHECKED, { created_at: '2026-10-16T17:55:00Z' }),
-    request('cl-panel-late', who, LONG_NAME, { phone: '(262) 555-0198', fax: '262-555-0199', website: GROUP_SITE, address_line: '26211 110th Street, Medical Arts Building C, Suite 400' }, LATE, { created_at: '2026-10-16T15:20:00Z' }),
-    newOffice('cl-panel-new-unchecked', 'Dana Whitmore', QUINTERO, { address_line: '88 Example Ave', location: TREVOR, phone: '262-555-0142', specialty: 'Endocrinology' }, UNCHECKED, { created_at: '2026-10-15T09:15:00Z' }),
-    threeSites('Dana Whitmore'),
-  ]
-}
-
-/** The sender's own requests: a checked one, the new office with nothing to compare, an approved one. */
-function senderRequests(): ChangeRequest[] {
-  const me = fixtureProfile.display_name
-  return [
-    request('cl-line-received', me, HARBOR, { phone: '262-555-0120', fax: '262-555-0199' }, { ...LATE, late: false, state: 'queued' }, { created_at: '2026-10-16T17:55:00Z' }),
-    request('cl-line-checked', me, LONG_NAME, { fax: '262-555-0199' },
-      { ...RETURNED, late: false, fields: [{ field: 'fax', status: 'verified', value: '262-555-0199' }] }, { created_at: '2026-10-16T15:20:00Z' }),
-    newOffice('cl-line-unchecked', me, QUINTERO, { phone: '262-555-0142', location: TREVOR, address_line: '88 Example Avenue, Suite 210' }, UNCHECKED, { created_at: '2026-10-14T13:15:00Z' }),
-    request('cl-line-approved', me, 'Brindlecove Pulmonary Associates', { phone: '262-555-0160' }, null,
-      { created_at: '2026-10-13T13:15:00Z', status: 'Approved', processed_by: 'Dana Whitmore', processed_at: '2026-10-13T16:00:00Z' }),
-  ]
-}
-
 let dataApplied = false
 /** Puts the state's data in the fixture's stores. Once per page load; idempotent. */
 export function applyChangeRequestFromQuery(search?: string): ChangeRequestState | null {
@@ -182,8 +76,6 @@ export function applyChangeRequestFromQuery(search?: string): ChangeRequestState
   if (state.startsWith('drawer-') || state === 'wizard-locations') wrapPickerSearch()
   // This state shows no "This may already be in the directory" alert: the step's subject is the Website field.
   if (state === 'wizard-locations') api.similarOffices = (async () => []) as typeof api.similarOffices
-  if (state.startsWith('panel-')) changeRequests.splice(0, changeRequests.length, ...reviewerRequests())
-  else if (state === 'line-unchecked') changeRequests.splice(0, changeRequests.length, ...senderRequests())
   return state
 }
 
@@ -279,17 +171,6 @@ function stepsFor(state: ChangeRequestState): Step[] {
     case 'drawer-review': return [openDrawer, fillPhone, showBlock, fillName, fillSite(GROUP_SITE), ...pickOffice, review,
       { find: () => document.querySelector('[aria-label="Check your changes"]'), act: () => {} }]
     case 'wizard-locations': return wizardSteps()
-    case 'panel-unchecked': return [{ find: () => document.querySelector('[data-request="cl-panel-unchecked"]') }]
-    case 'panel-late': return [{ find: () => document.querySelector('[data-request="cl-panel-late"]') }]
-    case 'panel-sites': return [{ find: () => document.querySelector(`[data-request="${SITES_ID}"]`) }]
-    // The open request; on a phone the list shows (opening it there would cover the list),
-    // scrolled so the card holding the new "Nothing to compare it with yet" line is in the shot
-    case 'line-unchecked': return window.matchMedia?.('(max-width: 30rem)').matches
-      ? [{
-        find: () => document.querySelector('[data-request="cl-line-unchecked"]'),
-        act: (el) => { const go = () => el.scrollIntoView({ block: 'center' }); go(); for (const ms of [200, 500]) window.setTimeout(go, ms) },
-      }]
-      : [{ find: () => document.querySelector('[data-request="cl-line-unchecked"]') }]
     default: return []
   }
 }

@@ -38,22 +38,12 @@ Set these when you build. Vite reads them from the environment or from a `.env` 
 | `VITE_APP_ORIGIN` | The address your app is served from, used in the link-preview tags in `index.html`. Must be a bare origin such as `https://directory.example.org`. | `http://localhost:5173`. The [public demo's](../deploy/cloudflare/README.md) build stops. |
 | `VITE_APP_NAME` | The product name shown in the page title, the installed app, the loading screen, the in-app text and the guides. See [TRADEMARKS.md](../TRADEMARKS.md). | `ReferralFinderX` |
 | `VITE_CONTACT_EMAIL` | The address the loading screen offers if the app is slow to start. One plain address. | `hello@example.com`, which reaches no one. The public demo's build stops. |
-| `VITE_ENGINE_HIDDEN_WORDS` | Extra words a data engine's history note must never show, separated by commas, for example the names of the tools your own engine uses. Matched as whole words, ignoring case. See "What an engine note shows" below. | None. The built-in rule still applies. |
 | `VITE_AUTH_EMAIL_DOMAIN` | The sign-in domain of accounts made with a username and no email: the API signs them in as `username@` this domain, and the sign-in screen adds it to a bare username. Must equal the domain your API uses. | `users.referralfinderx.internal`, the API's own default. It sits under `.internal`, a name reserved for private use that never resolves, so no host answers it and no mail is sent to it. |
 | `VITE_TURNSTILE_SITE_KEY` | Turns on the Cloudflare Turnstile check on the sign-in screens. The matching secret key belongs to the API. | No check on sign-in |
 | `VITE_MAP_TILES_URL` | The map's basemap: one PMTiles file, as a path on your site (`/map/sample.pmtiles`) or a full `https` address. See "The map" below. | No basemap. The search page is the ordinary directory, with no map. |
 | `CSP_CONNECT_EXTRA` | Extra origins, separated by spaces, that the security policy lets the app connect to. | None |
 
-A value the build cannot use (an origin with a path, a name with markup, more than one address, a hidden word with punctuation, a sign-in domain with a space) stops the build with a message that names the setting.
-
-### What an engine note shows
-
-When your API records a change made by a data engine rather than a person, the history shows the reader the value, the engine's name and the day. If the API's note says more than that, the app holds it back:
-
-- **Always, with nothing set:** a credit to anyone other than the engine ("collected by …", "checked by …"), a batch or trial label ("trial-12", "batch 3") and a web address. A bracket that holds one of these is dropped; if one is left anywhere else in the note, the whole note is replaced by "Applied by the (app name) data hygiene engine. Not a user-submitted request."
-- **Also, if you set `VITE_ENGINE_HIDDEN_WORDS`:** each word you list, in the same way.
-
-A change made by a person always prints exactly as the API sent it.
+A value the build cannot use (an origin with a path, a name with markup, more than one address, a sign-in domain with a space) stops the build with a message that names the setting.
 
 ## A production build
 

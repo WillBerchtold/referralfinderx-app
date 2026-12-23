@@ -23,20 +23,24 @@ describe('PersonName', () => {
     expect(screen.getByText('an unnamed reviewer')).toBeInTheDocument()
   })
 
-  it('prints the data hygiene engine under its own name', () => {
-    const { container } = render(<PersonName name="ReferralFinderX data hygiene engine" />)
-    expect(screen.getByText('ReferralFinderX data hygiene engine')).toBeInTheDocument()
-    expect(container.textContent).toBe('ReferralFinderX data hygiene engine')
+  it.each([
+    'ReferralFinderX (automatic)', 'ReferralFinderX data hygiene engine', 'Data hygiene engine', 'Harvest pipeline',
+  ])('prints "%s" as the one name for what the app does by itself', (name) => {
+    const { container } = render(<PersonName name={name} />)
+    expect(container.textContent).toBe('ReferralFinderX (automatic)')
   })
 
-  it('prints the engine\'s old name "Harvest pipeline" as its new one', () => {
-    const { container } = render(<PersonName name="Harvest pipeline" />)
-    expect(container.textContent).toBe('ReferralFinderX data hygiene engine')
+  it('reads the name a person once shared with it', () => {
+    const { container } = render(<PersonName name="Dana and Rosa Whitmore and Data hygiene engine" />)
+    expect(container.textContent).toBe('Dana and Rosa Whitmore and ReferralFinderX (automatic)')
   })
 
-  it('prints a person who shares a tool\'s name ("Corvale") as sent: only the engine is renamed', () => {
-    render(<PersonName name="Corvale" />)
-    expect(screen.getByText('Corvale')).toBeInTheDocument()
+  it('prints a person\'s name as sent, whatever it is close to', () => {
+    for (const name of ['Corvale', 'Dr. Data hygiene engine', 'Dana and Rosa Whitmore']) {
+      const { container, unmount } = render(<PersonName name={name} />)
+      expect(container.textContent).toBe(name)
+      unmount()
+    }
   })
 
   it('lets the name truncate', () => {

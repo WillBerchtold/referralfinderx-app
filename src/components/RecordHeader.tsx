@@ -65,10 +65,8 @@ function useCheckedOffice(office: Office): { office: Office; press: number } {
  *
  * - The seal line, first, on its own line above the name: the seal the last
  *   check earned and its sentence, 14 muted with the date in bold ink --
- *   "Verified 16 Sep 2026 by the ReferralFinderX data hygiene engine" under
- *   the rosette, "Checked 14 Oct 2026 by your team: Lena Hartlowe" under the
- *   ink team tick (never green: "Verified" is the engine's word alone), or
- *   "Not yet verified" beside the empty outline. It is the first child of the
+ *   "Checked 14 Oct 2026 by your team: Lena Hartlowe" under the ink team tick
+ *   (never green), or "Not yet verified" beside the empty outline. It is the first child of the
  *   name's own wrapping row (`order-first`, the whole line wide), so it sits
  *   above the name in both hosts: RecordHeader, and the drawer's head, where
  *   these marks go in through its `badge` slot. After Mark verified the team

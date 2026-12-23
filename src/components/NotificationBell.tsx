@@ -116,12 +116,8 @@ export default function NotificationBell() {
       )}
       <ul className="max-h-[min(60vh,28rem)] overflow-y-auto">
         {rows.map((n) => {
-          // "Was checked" prints the API's sentence as written and signs it
-          // from `author_name`.
-          const checked = n.type === 'request_checked'
-          // Every message from our side is signed: no name sent, the engine's own.
-          const signer = checked ? ((n.payload.author_name ?? '').trim() || 'Data hygiene engine') : ''
-          const text = checked
+          // An earlier version's notice carries its own sentence.
+          const text = n.type === 'request_checked'
             ? (n.payload.text?.trim() ? { sentence: n.payload.text.trim() } : null)
             : describeNotification(n)
           if (!text) return null
@@ -135,7 +131,6 @@ export default function NotificationBell() {
                 <p className={`text-[var(--ink)] [overflow-wrap:anywhere] ${read ? '' : 'font-semibold'}`}>{text.sentence}</p>
                 <small className={SMALL}>
                   {read ? 'Read · ' : <span className="sr-only">Unread. </span>}
-                  {signer && <><span className="av-signed">{signer}</span>{' · '}</>}
                   <span className="num" title={ticketTimestamp(n.created_at)}>{ticketTime(n.created_at)}</span>
                 </small>
               </div>
