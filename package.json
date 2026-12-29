@@ -30,7 +30,7 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
-    "maplibre-gl": "6.23.0",
+    "maplibre-gl": "6.23.1",
     "oidc-client-ts": "3.5.0",
     "pmtiles": "4.5.0",
     "react": "^19.3.1",
@@ -46,7 +46,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "jsdom": "^31.3.0",
-    "oxlint": "1.98.0",
+    "oxlint": "1.99.0",
     "stylelint": "18.2.0",
     "stylelint-config-standard": "41.1.0",
     "tailwindcss": "^4.3.3",
